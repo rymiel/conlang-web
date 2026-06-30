@@ -24,7 +24,7 @@ export function romanize(word: string): string {
     ["ç", "sj"],
     [/b(\.|$)/g, "p"],
     [/d(\.|$)/g, "t"],
-    [/g(\.|$)/g, "g"],
+    [/g(\.|$)/g, "k"],
     ["ɛ", "ee"],
     ["ɔ", "oo"],
     [/([eo])\1([LMHRF])/g, "$1$2$1"],
