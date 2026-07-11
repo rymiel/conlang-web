@@ -1,6 +1,6 @@
 {
   "name": "proto-fengrim-web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "",
   "main": "index.js",
@@ -15,7 +15,7 @@
     "@blueprintjs/select": "^6.0.0",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.0",
-    "conlang-web-components": "gitlab:rymiel/conlang-web-components#a857a594857066b1c68536ec2f8b7d199a7ca6aa",
+    "conlang-web-components": "gitlab:rymiel/conlang-web-components#75dd7ee0aeade9c0c0565230fce811fde3108906",
     "html-webpack-plugin": "^5.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

@@ -1,6 +1,5 @@
 import {
   Button,
-  ButtonGroup,
   Classes,
   Code,
   ControlGroup,
@@ -21,12 +20,13 @@ import {
   InfoSection,
   InfoTag,
   RichText,
+  SectionEditor,
   useEditContext,
   User,
   useTitle,
   WordSelect,
 } from "conlang-web-components";
-import { ReactElement, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { ReactElement, useCallback, useContext, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { Dictionary, FullEntry, FullMeaning, FullSection, Modern } from "providers/dictionary";
@@ -166,58 +166,6 @@ function SectionableData({ v }: { v: Sectionable }) {
       />
     </InfoSection>
   </>;
-}
-
-type SectionEditorProps = {
-  to?: string;
-  as?: string;
-  name: string;
-  form: ReactNode;
-  preview: ReactNode;
-  buttons?: ReactNode;
-  data: () => Omit<FullSection, keyof ApiBase>;
-};
-function SectionEditor({ to, as, name, form, preview, buttons, data }: SectionEditorProps) {
-  const edit = useEditContext();
-  const dict = useContext(Dictionary);
-
-  if (to === undefined && as === undefined) {
-    throw new Error("One of `as` or `to` must be provided");
-  }
-
-  const doSubmit = () => {
-    API.lang("/section", "POST", { to, as }, data()).then(() => {
-      dict.refresh();
-      edit.closeDrawer();
-    });
-  };
-
-  const doDelete = () => {
-    if (as === undefined) {
-      throw new Error("Cannot delete nonexistent section");
-    }
-    API.lang(`/section/${as}`, "DELETE").then(() => {
-      dict.refresh();
-      edit.closeDrawer();
-    });
-  };
-
-  return <div className="inter sidebar">
-    {to && <p>
-      Adding new {name} section to <Code>{to}</Code>.
-    </p>}
-    {as && <p>
-      Editing {name} section <Code>{as}</Code>.
-    </p>}
-    {form}
-    <ButtonGroup fill>
-      {buttons}
-      <Button fill intent="success" text="Submit" onClick={doSubmit} />
-    </ButtonGroup>
-    <Divider />
-    {preview}
-    {as && <Button fill className="bottom" intent="danger" icon="trash" text="Delete entry" onClick={doDelete} />}
-  </div>;
 }
 
 function TextSectionEditor({

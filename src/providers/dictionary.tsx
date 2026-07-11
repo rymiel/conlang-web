@@ -28,7 +28,7 @@ export interface FullSection extends ApiSection {}
 
 export interface DictionaryData {
   entries: readonly FullEntry[] | null;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 export const Dictionary = createContext<DictionaryData>({
