@@ -29,10 +29,9 @@ export function romanize(word: string): string {
     ["ɔ", "oo"],
     [/([eo])\1([LMHRF])/g, "$1$2$1"],
     ["L", "\u030C"],
-    ["H", "\u0304"],
+    ["H", ""],
     ["R", "\u0301"],
     ["F", "\u0300"],
-    ["M", ""],
     [".", ""],
   ]);
   word = word.normalize("NFC");
