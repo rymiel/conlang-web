@@ -15,7 +15,7 @@
     "@blueprintjs/select": "^6.0.0",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.0",
-    "conlang-web-components": "gitlab:rymiel/conlang-web-components#f1780ee08b4bfee014b3f68dc4423b5ef01be64d",
+    "conlang-web-components": "gitlab:rymiel/conlang-web-components#11ff41b6d5be703cbad73c83a56d0edec2cc0166",
     "html-webpack-plugin": "^5.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -40,5 +40,8 @@
     "webpack-dev-server": "^5.2.0"
   },
   "author": "Emilia Kond",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "allowScripts": {
+    "gitlab:rymiel/conlang-web-components": true
+  }
 }
