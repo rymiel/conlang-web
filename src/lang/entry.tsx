@@ -1,7 +1,11 @@
+import { InputGroup } from "@blueprintjs/core";
 import { uri } from "conlang-web-components";
+import { useContext, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
-import { EditField, EntryStatus, GeneratedField } from "common/types";
+import { EditField, EntryStatus, GeneratedField, NewWordExtra } from "common/types";
 import { FullEntry } from "providers/dictionary";
+import { LangConfig } from "providers/langConfig";
 
 import { Modern, MODERN } from "./modern";
 
@@ -34,4 +38,22 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
 
 export function EntryContent(_props: { entry: FullEntry }) {
   return null;
+}
+
+export function draftClass(_sol: string, _extra: string): string | null {
+  return null;
+}
+
+export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
+  const lang = useContext(LangConfig);
+  const [query, _] = useSearchParams();
+  const [fid, setFid] = useState(query.get("fid") ?? "");
+
+  return {
+    fields: <>
+      <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
+      <span>{lang?.syllable.ipa(sol)}</span>
+    </>,
+    data: { ex: fid === "" ? undefined : fid },
+  };
 }
