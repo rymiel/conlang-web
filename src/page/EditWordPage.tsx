@@ -212,7 +212,9 @@ function EntryEditor({ existing }: { existing: FullEntry }) {
     const data = {
       sol,
       extra,
+      tag: existing.tag,
       ex: fid === "" ? undefined : fid,
+      gloss: existing.gloss,
     };
     API.lang("/word", "POST", { as }, data).then(() => {
       dict.refresh();
