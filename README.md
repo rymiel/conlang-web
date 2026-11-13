@@ -1,3 +1,1 @@
-# Fengrim website
-
-Deployed at https://fengrim.rymiel.space
+# Proto-Fengrim website
