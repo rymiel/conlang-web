@@ -1,8 +1,10 @@
-import { H4, HTMLTable, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
+import { Dialog, DialogBody, H4, HTMLTable, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
 import { useTitle } from "conlang-web-components";
-import { Fragment, useContext } from "react";
+import { Fragment, useContext, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { Dictionary } from "providers/dictionary";
+import { Syllable } from "lang/word";
+import { Dictionary, FullEntry } from "providers/dictionary";
 import { LangConfig } from "providers/langConfig";
 
 function increment(m: Record<string, number>, k: string): Record<string, number> {
@@ -65,9 +67,68 @@ function columns<T>(arr: T[], n: number): T[][] {
   return result;
 }
 
+type SyllMatch = Partial<Syllable>;
+const KEYS = ["initial", "glide", "vowel", "final", "suffix"] as const;
+
+function syllMatches(syll: Syllable, match: SyllMatch): boolean {
+  for (const key of KEYS) {
+    if (match[key] !== undefined && match[key] !== (syll[key] ?? "")) return false;
+  }
+  return true;
+}
+
+function explicitEmpty(s?: string): string {
+  return s === "" ? "∅" : (s ?? "");
+}
+
+function syllMatchToString(rawMatch: SyllMatch): string {
+  const match: SyllMatch = {};
+  for (const key of KEYS) {
+    match[key] = explicitEmpty(rawMatch[key]);
+  }
+
+  let initial = match.initial ?? "";
+  if (rawMatch.initial === undefined && rawMatch.glide !== undefined) initial = "C";
+  const glide = match.glide ?? "";
+  let vowel = match.vowel ?? "";
+  if (rawMatch.vowel === undefined) vowel = "-";
+  const final = match.final ?? "";
+  if (rawMatch.final === undefined && rawMatch.suffix !== undefined) initial = "C";
+  const suffix = rawMatch.suffix ?? "";
+  return `${initial}${glide}${vowel}${final}${suffix}`;
+}
+
+function MatchDialog({ match, close }: { match: SyllMatch | null; close: () => void }) {
+  console.log(match);
+  const entries = useContext(Dictionary).entries ?? [];
+  const config = useContext(LangConfig);
+
+  if (match === null || config === null) return null;
+
+  const matching: Set<FullEntry> = new Set();
+  for (const entry of entries) {
+    for (const syll of config.syllable.syllabifyPhraseFlat(entry.sol)) {
+      if (syllMatches(syll, match)) {
+        matching.add(entry);
+      }
+    }
+  }
+  const name = syllMatchToString(match);
+  return <Dialog isOpen={match !== null} onClose={() => close()} title={<>Matches of {name}</>}>
+    <DialogBody>
+      <ol>
+        {[...matching].map((e) => <li key={e.hash}>
+          <Link to={e.link}>*{e.sol}</Link>
+        </li>)}
+      </ol>
+    </DialogBody>
+  </Dialog>;
+}
+
 function SyllableContent() {
   const { entries } = useContext(Dictionary);
   const config = useContext(LangConfig);
+  const [match, setMatch] = useState<SyllMatch | null>(null);
 
   if (!entries || !config) return <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
 
@@ -81,24 +142,24 @@ function SyllableContent() {
   for (const entry of entries) {
     const sylls = config.syllable.syllabify(entry.sol);
     for (const syll of sylls) {
-      increment(initialTally, syll.initial ?? "∅");
-      increment(glideTally, syll.glide ?? "∅");
+      increment(initialTally, syll.initial ?? "");
+      increment(glideTally, syll.glide ?? "");
       increment(vowelTally, syll.vowel);
-      increment(finalTally, syll.final ?? "∅");
-      increment(suffixTally, syll.suffix ?? "∅");
+      increment(finalTally, syll.final ?? "");
+      increment(suffixTally, syll.suffix ?? "");
     }
   }
 
   const tables = [
-    [initialTally, "Initial", 2],
-    [glideTally, "Glide", 1],
-    [vowelTally, "Vowel", 1],
-    [finalTally, "Final", 1],
-    [suffixTally, "Suffix", 1],
+    [initialTally, "Initial", "initial", 2],
+    [glideTally, "Glide", "glide", 1],
+    [vowelTally, "Vowel", "vowel", 1],
+    [finalTally, "Final", "final", 1],
+    [suffixTally, "Suffix", "suffix", 1],
   ] as const;
 
   return <div className="stats general">
-    {tables.map(([tally, name, size]) => <Fragment key={name}>
+    {tables.map(([tally, name, key, size]) => <Fragment key={name}>
       <div>
         <H4>{name}</H4>
 
@@ -109,14 +170,17 @@ function SyllableContent() {
               size,
             ).map((chunk, i) => <tr key={i}>
               {chunk.map(([k, v]) => <Fragment key={k}>
-                <td>{k}</td>
-                <td>{v}</td>
+                <td>{explicitEmpty(k)}</td>
+                <td>
+                  <a onClick={() => setMatch({ [key]: k })}>{v}</a>
+                </td>
               </Fragment>)}
             </tr>)}
           </tbody>
         </HTMLTable>
       </div>
     </Fragment>)}
+    <MatchDialog match={match} close={() => setMatch(null)} />
   </div>;
 }
 
