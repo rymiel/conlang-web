@@ -18,6 +18,7 @@ export const MENU_LINKS = [
 ] as const;
 
 export const PRIVATE_MENU_LINKS = [
+  ["/validate", "Validate"],
   ["/correspondence", "Correspondence"],
   ["/sound_changes", "Sound Changes"],
   ["/generate", "Generate"],
