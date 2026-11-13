@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Classes,
   Code,
   ControlGroup,
@@ -21,21 +22,24 @@ import {
   InfoTag,
   RichText,
   SectionEditor,
+  TranslationSectionEditor,
   useEditContext,
+  useLanguageTag,
   useTitle,
   WordSelect,
 } from "conlang-web-components";
-import { ReactElement, useCallback, useContext, useEffect, useState } from "react";
+import { PropsWithChildren, ReactElement, useCallback, useContext, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { SectionTitle, SIMPLE_SECTIONS } from "common/sections";
-import { Modern } from "lang/modern";
+import { EXTRA_EDIT_FIELDS, generatedFields } from "lang/entry";
 import { Dictionary, FullEntry, FullMeaning, FullSection } from "providers/dictionary";
 import { API, LANGUAGE } from "api";
 
 function EntryData({ v }: { v: FullEntry }) {
   const edit = useEditContext();
   const dict = useContext(Dictionary);
+  const tag = useLanguageTag();
 
   const doDelete = () => {
     API.lang(`/word/${v.hash}`, "DELETE").then(() => {
@@ -52,9 +56,13 @@ function EntryData({ v }: { v: FullEntry }) {
     <InfoTag left="extra" right={v.extra} onClick={doEdit} />
     <InfoTag left="tag" right={v.tag} onClick={doEdit} />
     <InfoTag left="ex" right={v.ex} onClick={doEdit} />
-    <InfoTag left="mod" right={Modern[v.mod]} generated />
+    <InfoTag left="gloss" right={v.gloss} onClick={doEdit} />
+    {generatedFields(v).map(([left, right]) => <InfoTag key={left} left={left} right={right} generated />)}
+    <InfoTag left="disp" right={v.disp} generated />
     <InfoTag left="ipa" right={v.ipa} generated />
-    <InfoTag left="phon" right={v.phon} generated />
+    {v.phon !== undefined && <InfoTag left="phon" right={v.phon} generated />}
+    {v.script !== undefined && <InfoTag left="script" right={<span lang={tag}>{v.script}</span>} generated />}
+    {v.class !== undefined && <InfoTag left="class" right={v.class} generated />}
     <InfoSection title="meanings">
       {v.meanings.map((m, mi) => <InfoSection title={`[${mi}]`} key={m.hash}>
         <MeaningData v={m} />
@@ -87,7 +95,11 @@ function SectionData({ v }: { v: FullSection }) {
   const sectionDataEditorButton = useCallback((): readonly [ReactElement, () => void] => {
     const open = edit.openDrawer;
     const simple = SIMPLE_SECTIONS.find(([title]) => v.title === title);
-    if (simple !== undefined) {
+    if (v.title === SectionTitle.TRANSLATION) {
+      const handler = () => open(<TranslationSectionEditor as={v.hash} existing={v.content} />);
+      const element = <Button intent="warning" text="Edit translation section" icon="arrow-right" onClick={handler} />;
+      return [element, handler];
+    } else if (simple !== undefined) {
       const [title, name] = simple;
       const handler = () => open(<TextSectionEditor as={v.hash} content={v.content} title={title} />);
       const element = <Button
@@ -136,6 +148,11 @@ function SectionableData({ v }: { v: Sectionable }) {
         content={
           <div>
             <ControlGroup vertical>
+              <Button
+                intent="warning"
+                text="Translation section"
+                onClick={() => edit.openDrawer(<TranslationSectionEditor to={v.hash} />)}
+              />
               {SIMPLE_SECTIONS.map(([title, name]) => <Button
                 intent="warning"
                 text={`${name} section`}
@@ -154,6 +171,43 @@ function SectionableData({ v }: { v: Sectionable }) {
       />
     </InfoSection>
   </>;
+}
+
+function TelephoneGameHelper({ children, onSelect }: PropsWithChildren<{ onSelect: (s: string) => void }>) {
+  const [rein, setRein] = useState(false);
+  const [langName, setLangName] = useState("");
+  const [word, setWord] = useState("");
+  const [author, setAuthor] = useState("");
+  const [link, setLink] = useState("");
+
+  const linkRe = /^.*reddit\.com\/r\/conlangs\/comments\/(\w+)\/biweekly_telephone_game_v3_(\d+)\/(\w+).*$/;
+  const linkSub = link.replace(linkRe, "https://old.reddit.com/r/conlangs/comments/$1/-/$3/?context=10000");
+  const match = link.match(linkRe);
+  const n = match?.[2];
+
+  const authorLink = `https://old.reddit.com/u/${author}`;
+  const base = `${langName} "${word}" by [/u/${author}](${authorLink}), via [Telephone Game #${n}](${linkSub})`;
+  const template = rein
+    ? `Originally from ${base}. Reinterpreted as a native word.`
+    : `From ${base}. Taken as a loanword`;
+
+  return <Popover
+    interactionKind="click"
+    popoverClassName={`${Classes.POPOVER_CONTENT_SIZING} telephone`}
+    placement="bottom"
+    content={
+      <div>
+        <RichText text={template} />
+        <InputGroup value={langName} onValueChange={setLangName} placeholder="Language name" />
+        <InputGroup value={word} onValueChange={setWord} placeholder="Word" />
+        <InputGroup value={author} onValueChange={setAuthor} placeholder="Author" />
+        <InputGroup value={link} onValueChange={setLink} placeholder="Link" />
+        <Checkbox label="Reinterpret as native" checked={rein} onChange={(e) => setRein(e.currentTarget.checked)} />
+        <Button className={Classes.POPOVER_DISMISS} intent="success" text="Apply" onClick={() => onSelect(template)} />
+      </div>
+    }
+    renderTarget={({ isOpen, ...targetProps }) => <div {...targetProps}>{children}</div>}
+  />;
 }
 
 function TextSectionEditor({
@@ -182,6 +236,9 @@ function TextSectionEditor({
   </ControlGroup>;
   const buttons = <>
     <WordSelect onSelect={(t) => setContent((c) => `${c}[${t.hash}] (“${t.meanings[0]?.eng}”)`)} />
+    <TelephoneGameHelper onSelect={(t) => setContent((c) => c + t)}>
+      <Button icon="book" intent="primary" />
+    </TelephoneGameHelper>
   </>;
   const preview = <RichText text={content} on={edit.page} />;
 
@@ -193,16 +250,19 @@ function EntryEditor({ existing }: { existing: FullEntry }) {
   const dict = useContext(Dictionary);
   const [sol, setSol] = useState(existing.sol);
   const [extra, setExtra] = useState(existing.extra);
-  const [fid, setFid] = useState(existing.ex);
+  const [isObsolete, setObsolete] = useState(existing.tag === "obsolete");
+  const [gloss, setGloss] = useState(existing.gloss);
+  const [fields, setFields] = useState(() => EXTRA_EDIT_FIELDS.map(([key]) => existing[key]));
   const as = existing.hash;
 
   const submit = () => {
     const data = {
       sol,
       extra,
-      tag: existing.tag,
-      ex: fid === "" ? undefined : fid,
-      gloss: existing.gloss,
+      tag: isObsolete ? "obsolete" : existing.tag === "obsolete" ? undefined : existing.tag,
+      ex: existing.ex,
+      gloss: gloss === "" ? undefined : gloss,
+      ...Object.fromEntries(EXTRA_EDIT_FIELDS.map(([key], i) => [key, fields[i] === "" ? undefined : fields[i]])),
     };
     API.lang("/word", "POST", { as }, data).then(() => {
       dict.refresh();
@@ -216,7 +276,14 @@ function EntryEditor({ existing }: { existing: FullEntry }) {
     </p>
     <InputGroup onValueChange={setSol} defaultValue={sol} placeholder={LANGUAGE} />
     <InputGroup onValueChange={setExtra} defaultValue={extra} placeholder="Extra" />
-    <InputGroup onValueChange={setFid} defaultValue={fid} placeholder="Fengrim ID" />
+    <InputGroup onValueChange={setGloss} defaultValue={gloss} placeholder="Gloss" />
+    {EXTRA_EDIT_FIELDS.map(([key, placeholder], i) => <InputGroup
+      key={key}
+      onValueChange={(value) => setFields((f) => f.map((old, j) => (j === i ? value : old)))}
+      defaultValue={fields[i]}
+      placeholder={placeholder}
+    />)}
+    <Checkbox onChange={(e) => setObsolete(e.currentTarget.checked)} defaultChecked={isObsolete} label="Obsolete" />
     <Button fill intent="success" text="Submit" onClick={submit} />
   </div>;
 }
