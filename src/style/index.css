@@ -334,23 +334,3 @@ span.edit {
 .translation.focus .interlinear > .original {
   background-color: rgba(255, 255, 0, 0.2);
 }
-
-.validate {
-  display: grid;
-  width: max-content;
-  column-gap: 1rem;
-  grid-template-columns: repeat(11, auto);
-}
-
-.validate .bp6-icon {
-  vertical-align: bottom;
-}
-
-.validate .wide {
-  grid-column: span 3;
-}
-
-.validate .right {
-  text-align: right;
-}
-

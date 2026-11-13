@@ -23,6 +23,7 @@ import { App, toastErrorHandler, toastSuccessHandler } from "App";
 import "@blueprintjs/core/lib/css/blueprint.css";
 import "conlang-web-components/src/style.css";
 import "./style/index.css";
+import "./style/lang.css";
 
 const router = createBrowserRouter([
   {

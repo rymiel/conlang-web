@@ -86,7 +86,7 @@ function EmptyModernEntry({ to: m, status }: { to: SimpleEntry; status?: ReactNo
 
 const ORDER = [Modern.UNKNOWN, Modern.YES, Modern.NO] as const;
 function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly SimpleEntry[] }) {
-  return <div className="validate">
+  return <div className="correspondence">
     {[...proto]
       .sort((a, b) => ORDER.indexOf(a.mod) - ORDER.indexOf(b.mod))
       .map((e) => {
@@ -112,8 +112,8 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
   </div>;
 }
 
-export default function ValidationPage() {
-  useTitle("Validate");
+export default function CorrespondencePage() {
+  useTitle("Correspondence");
   const { entries } = useContext(Dictionary);
   const [modern, setModern] = useState<SimpleEntry[]>([]);
 
