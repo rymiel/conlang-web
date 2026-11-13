@@ -92,14 +92,13 @@ function syllMatchToString(rawMatch: SyllMatch): string {
   const glide = match.glide ?? "";
   let vowel = match.vowel ?? "";
   if (rawMatch.vowel === undefined) vowel = "-";
-  const final = match.final ?? "";
-  if (rawMatch.final === undefined && rawMatch.suffix !== undefined) initial = "C";
+  let final = match.final ?? "";
+  if (rawMatch.final === undefined && rawMatch.suffix !== undefined) final = "C";
   const suffix = rawMatch.suffix ?? "";
   return `${initial}${glide}${vowel}${final}${suffix}`;
 }
 
 function MatchDialog({ match, close }: { match: SyllMatch | null; close: () => void }) {
-  console.log(match);
   const entries = useContext(Dictionary).entries ?? [];
   const config = useContext(LangConfig);
 

@@ -15,7 +15,6 @@ function Editor({ lang }: { lang: LangConfigData }) {
   const [extra, setExtra] = useState("");
   const [eng, setEng] = useState("");
   const [fid, setFid] = useState(query.get("fid") ?? "");
-  console.log(query);
 
   const submit = async () => {
     const data = { sol, extra, ex: fid === "" ? undefined : fid };
