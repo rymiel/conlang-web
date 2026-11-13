@@ -10,15 +10,17 @@ import ConfigPage from "page/ConfigPage";
 import DictionaryPage from "page/DictionaryPage";
 import EditWordPage from "page/EditWordPage";
 import GeneratePage from "page/GeneratePage";
+import IdPage from "page/IdPage";
 import NewWordPage from "page/NewWordPage";
 import SoundChangePage from "page/SoundChangePage";
 import StatsPage from "page/StatsPage";
-import ValidationPage from "page/ValidationPage";
+import TranslationsPage from "page/TranslationsPage";
 import WordPage from "page/WordPage";
 import { Dictionary } from "providers/dictionary";
 import { LangConfig } from "providers/langConfig";
-import { API, LANGUAGE } from "api";
+import { API, LANGUAGE, LANGUAGE_TAG } from "api";
 import { App, toastErrorHandler, toastSuccessHandler } from "App";
+import { SITE_ROUTES } from "routes";
 
 import "@blueprintjs/core/lib/css/blueprint.css";
 import "conlang-web-components/src/style.css";
@@ -46,30 +48,38 @@ const router = createBrowserRouter([
         element: <WordPage />,
       },
       {
+        path: "/id/:hash",
+        element: <IdPage />,
+      },
+      {
         path: "/edit/:hash",
-        element: <EditWordPage />,
+        element: <UserOnly error>
+          <EditWordPage />
+        </UserOnly>,
       },
       {
         path: "/edit/:hash/:edit",
-        element: <EditWordPage />,
+        element: <UserOnly error>
+          <EditWordPage />
+        </UserOnly>,
       },
       {
         path: "/new",
-        element: <NewWordPage />,
+        element: <UserOnly error>
+          <NewWordPage />
+        </UserOnly>,
+      },
+      {
+        path: "/translations",
+        element: <TranslationsPage />,
+      },
+      {
+        path: "/translations/:query",
+        element: <TranslationsPage />,
       },
       {
         path: "/stats",
         element: <StatsPage />,
-      },
-      {
-        path: "/generate",
-        element: <GeneratePage />,
-      },
-      {
-        path: "/config",
-        element: <UserOnly error>
-          <ConfigPage />
-        </UserOnly>,
       },
       {
         path: "/sound_changes",
@@ -78,11 +88,18 @@ const router = createBrowserRouter([
         </UserOnly>,
       },
       {
-        path: "/validate",
+        path: "/generate",
         element: <UserOnly error>
-          <ValidationPage />
+          <GeneratePage />
         </UserOnly>,
       },
+      {
+        path: "/config",
+        element: <UserOnly error>
+          <ConfigPage />
+        </UserOnly>,
+      },
+      ...SITE_ROUTES,
     ],
   },
 ]);
@@ -98,7 +115,7 @@ function Wrapper() {
         api={API}
         error={toastErrorHandler}
         success={toastSuccessHandler}
-        tag="x-pelf"
+        tag={LANGUAGE_TAG}
         language={LANGUAGE}
       >
         <RouterProvider router={router} />
