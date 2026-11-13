@@ -143,14 +143,15 @@ header .bp6-divider {
   font-variant-caps: small-caps;
 }
 
+.flex-row {
+  display: flex;
+  flex-direction: row;
+}
+
 /* fix weird behaviour */
 .bp6-non-ideal-state > .bp6-fill.bp6-button-group {
   flex-grow: 0;
   flex-shrink: 0;
-}
-
-table.bp6-html-table.bp6-compact.dictionary td.dual * {
-  margin: auto;
 }
 
 table.bp6-html-table.bp6-compact.inflection p {
@@ -325,6 +326,11 @@ span.edit {
 .inter.middle {
   width: fit-content;
   margin: 0 auto;
+}
+
+.bp6-popover.bp6-popover-content-sizing.telephone .bp6-popover-content {
+  min-width: 600px;
+  max-width: 600px;
 }
 
 .translation {
