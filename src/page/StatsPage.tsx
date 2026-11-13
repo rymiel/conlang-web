@@ -117,7 +117,7 @@ function MatchDialog({ match, close }: { match: SyllMatch | null; close: () => v
     <DialogBody>
       <ol>
         {[...matching].map((e) => <li key={e.hash}>
-          <Link to={e.link}>*{e.sol}</Link>
+          <Link to={e.link}>{e.disp}</Link>
         </li>)}
       </ol>
     </DialogBody>

@@ -3,8 +3,9 @@ import { RichText, uri, User, useTitle } from "conlang-web-components";
 import { Fragment, ReactElement, useContext, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { SectionTitle, SIMPLE_SECTIONS } from "page/EditWordPage";
-import { Dictionary, FullEntry, FullSection, Modern } from "providers/dictionary";
+import { SectionTitle, SIMPLE_SECTIONS } from "common/sections";
+import { Modern } from "lang/modern";
+import { Dictionary, FullEntry, FullSection } from "providers/dictionary";
 import { LangConfig } from "providers/langConfig";
 
 function SectionContent({ section, on }: { section: FullSection; on: string }) {
@@ -26,14 +27,17 @@ function SectionContent({ section, on }: { section: FullSection; on: string }) {
 
 function WordPageHeader({ entry }: { entry: FullEntry }) {
   return <>
-    <H2>*{entry.sol}</H2>
+    <H2>{entry.disp}</H2>
     <span className="space-right">{entry.phon}</span>
     <span className="space-right">{entry.ipa}</span>
   </>;
 }
 
-function Meaning({ eng }: { eng: string }) {
-  return <p>{eng}</p>;
+function Meaning({ prefix, eng }: { prefix?: string; eng: string }) {
+  return <p>
+    {prefix && <i>({prefix}) </i>}
+    {eng}
+  </p>;
 }
 
 // TODO: move to its own page?
@@ -43,7 +47,7 @@ function useEtymologyUsages(entry: FullEntry, entries: readonly FullEntry[]): Re
   );
   const relevant = etymologies.filter(([_, s]) => s.content.includes(entry.hash));
   return relevant.map(([e, s]) => <Link to={e.link} key={s.hash}>
-    {e.sol}
+    {e.disp}
   </Link>);
 }
 
@@ -105,7 +109,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
     </Tag>}
     <ol>
       {entry.meanings.map((m) => <li key={m.hash}>
-        <Meaning eng={m.eng} />
+        <Meaning prefix={m.prefix} eng={m.eng} />
         {m.sections.length > 0 && <dl>
           {m.sections.map((s) => <dd key={s.hash}>
             <SectionContent section={s} on={entry.hash} />

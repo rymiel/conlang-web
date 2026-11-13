@@ -2,8 +2,9 @@ import { Icon, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
 import { DictionaryList, Meanings, RowRenderer, useTitle } from "conlang-web-components";
 import { useContext } from "react";
 
-import { SIMPLE_SECTIONS } from "page/EditWordPage";
-import { Dictionary, FullEntry, Modern } from "providers/dictionary";
+import { SIMPLE_SECTIONS } from "common/sections";
+import { Modern } from "lang/modern";
+import { Dictionary, FullEntry } from "providers/dictionary";
 
 const rowRender: RowRenderer<FullEntry> = (e) => ({
   eng: <span>
@@ -18,7 +19,6 @@ const rowRender: RowRenderer<FullEntry> = (e) => ({
       ) : undefined,
     )}
   </span>,
-  trans: <i>*{e.sol}</i>,
 });
 
 export default function DictionaryPage() {

@@ -3,12 +3,9 @@ import { ApiData, uri, useTitle } from "conlang-web-components";
 import { ReactNode, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { simpleTransformDictionary } from "lang/dictionary";
+import { Modern, MODERN, MODERN_API, SimpleEntry, SimpleMeaning, simpleTransformDictionary } from "lang/modern";
 import { romanize } from "lang/romanize";
-import { Dictionary, FullEntry, Modern, SimpleEntry, SimpleMeaning } from "providers/dictionary";
-
-const MODERN = "https://fengrim.rymiel.space";
-const MODERN_API = "https://solerian-api.rymiel.space/api/v2/elf/data";
+import { Dictionary, FullEntry } from "providers/dictionary";
 
 const KEYS = ["from", "to", "roman", "target", "status", "mfrom", "mto"] as const;
 function Row(props: { [K in (typeof KEYS)[number]]?: ReactNode }) {
@@ -52,7 +49,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: SimpleEntry }) {
   return <Row
     from={
       <Link to={e.link}>
-        <em>*{e.sol}</em>
+        <em>{e.disp}</em>
       </Link>
     }
     to={e.ipa}
@@ -67,7 +64,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
   return <Row
     from={
       <Link to={e.link}>
-        <em>*{e.sol}</em>
+        <em>{e.disp}</em>
       </Link>
     }
     to={e.ipa}
