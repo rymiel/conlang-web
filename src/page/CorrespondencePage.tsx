@@ -6,8 +6,8 @@ import { Link } from "react-router-dom";
 import { Modern, MODERN, MODERN_API, SimpleEntry, SimpleMeaning, simpleTransformDictionary } from "lang/modern";
 import { romanize } from "lang/romanize";
 
-const KEYS = ["from", "to", "roman", "target", "status", "mfrom", "mto"] as const;
-function Row(props: { [K in (typeof KEYS)[number]]?: ReactNode }) {
+type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
+function Row(props: { [K in RowKey]?: ReactNode }) {
   const widem = props.mfrom && !props.mto;
   return <>
     <span>{props.from}</span>
