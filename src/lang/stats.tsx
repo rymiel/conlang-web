@@ -1,10 +1,8 @@
 import { H4, HTMLTable, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
+import { Dictionary, LangConfig, SlotValues, SyllableSlot } from "conlang-web-components";
 import { FC, useContext } from "react";
 
 import { PartsContent, SyllableContent } from "common/stats";
-import { SlotValues, SyllableSlot } from "common/types";
-import { Dictionary } from "providers/dictionary";
-import { LangConfig } from "providers/langConfig";
 
 import { Syllable } from "./word";
 

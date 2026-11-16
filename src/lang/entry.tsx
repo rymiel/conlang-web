@@ -1,11 +1,15 @@
 import { InputGroup } from "@blueprintjs/core";
-import { uri } from "conlang-web-components";
+import {
+  EditField,
+  EntryStatus,
+  FullEntry,
+  GeneratedField,
+  LangConfig,
+  NewWordExtra,
+  uri,
+} from "conlang-web-components";
 import { useContext, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-
-import { EditField, EntryStatus, GeneratedField, NewWordExtra } from "common/types";
-import { FullEntry } from "providers/dictionary";
-import { LangConfig } from "providers/langConfig";
 
 import { Modern, MODERN } from "./modern";
 

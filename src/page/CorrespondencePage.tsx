@@ -1,11 +1,10 @@
 import { Icon, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
-import { ApiData, uri, useTitle } from "conlang-web-components";
+import { ApiData, Dictionary, FullEntry, uri, useTitle } from "conlang-web-components";
 import { ReactNode, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Modern, MODERN, MODERN_API, SimpleEntry, SimpleMeaning, simpleTransformDictionary } from "lang/modern";
 import { romanize } from "lang/romanize";
-import { Dictionary, FullEntry } from "providers/dictionary";
 
 const KEYS = ["from", "to", "roman", "target", "status", "mfrom", "mto"] as const;
 function Row(props: { [K in (typeof KEYS)[number]]?: ReactNode }) {

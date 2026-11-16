@@ -1,6 +1,4 @@
-import { ApiData, ApiMeaning, ApiSection, ApiWord, entrySort, uri } from "conlang-web-components";
-
-import { FullSection } from "providers/dictionary";
+import { ApiData, ApiMeaning, ApiSection, ApiWord, entrySort, FullSection, uri } from "conlang-web-components";
 
 export const MODERN = "https://fengrim.rymiel.space";
 export const MODERN_API = "https://solerian-api.rymiel.space/api/v2/elf/data";

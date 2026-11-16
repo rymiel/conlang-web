@@ -1,9 +1,7 @@
 import { Tag } from "@blueprintjs/core";
+import { FullEntry, ReverseLookup, ReverseResult } from "conlang-web-components";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-
-import { ReverseLookup, ReverseResult } from "common/types";
-import { FullEntry } from "providers/dictionary";
 
 function Terminal({ entry }: { entry: FullEntry }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
