@@ -14,11 +14,11 @@ function Row(props: { [K in (typeof KEYS)[number]]?: ReactNode }) {
     <span>{props.from && props.to && "→"}</span>
     <span>{props.to}</span>
     <span>{props.to && props.roman && "→"}</span>
-    <span className="right">{props.roman}</span>
+    <span className="correspondence-roman">{props.roman}</span>
     <span>{props.target && props.roman && "="}</span>
     <span>{props.target}</span>
     <span>{props.status}</span>
-    <span className={widem ? "wide" : ""}>{props.mfrom}</span>
+    <span className={widem ? "correspondence-wide" : ""}>{props.mfrom}</span>
     {!widem && <span>{props.mfrom && props.mto && "→"}</span>}
     {!widem && <span>{props.mto}</span>}
   </>;
@@ -128,7 +128,7 @@ export default function CorrespondencePage() {
   if (entries === null) {
     return <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
   } else {
-    return <div className="inter">
+    return <div className="page-content">
       <Content proto={entries} modern={modern} />
     </div>;
   }

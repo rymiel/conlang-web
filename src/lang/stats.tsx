@@ -79,7 +79,7 @@ function ToneSplitContent() {
     }
   }
 
-  return <div className="stats rhyme">
+  return <div className="stats-section stats-rhyme">
     <div>
       <H4>Tone splits</H4>
       <HTMLTable compact striped>

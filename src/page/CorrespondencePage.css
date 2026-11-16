@@ -9,10 +9,10 @@
   vertical-align: bottom;
 }
 
-.correspondence .wide {
+.correspondence-wide {
   grid-column: span 3;
 }
 
-.correspondence .right {
+.correspondence-roman {
   text-align: right;
 }
