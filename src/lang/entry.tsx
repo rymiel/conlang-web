@@ -40,14 +40,6 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
   }
 }
 
-export function EntryContent(_props: { entry: FullEntry }) {
-  return null;
-}
-
-export function draftClass(_sol: string, _extra: string): string | null {
-  return null;
-}
-
 export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
   const lang = useContext(LangConfig);
   const [query, _] = useSearchParams();
