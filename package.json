@@ -16,7 +16,7 @@
     "@blueprintjs/select": "^6.4.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "conlang-web-components": "gitlab:rymiel/conlang-web-components#5682e90d1786e3b7c9fca2e0d3c4750f3a52843b",
+    "conlang-web-components": "npm:@rymiel/conlang-web-components@3.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
@@ -36,8 +36,5 @@
     "vite": "^8.3.5"
   },
   "author": "Emilia Kond",
-  "license": "UNLICENSED",
-  "allowScripts": {
-    "gitlab:rymiel/conlang-web-components": true
-  }
+  "license": "UNLICENSED"
 }
