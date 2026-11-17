@@ -1,13 +1,6 @@
-import { H4, HTMLTable, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
-import {
-  Dictionary,
-  LangConfig,
-  PartsContent,
-  SlotValues,
-  SyllableContent,
-  SyllableSlot,
-} from "conlang-web-components";
-import { FC, useContext } from "react";
+import { H4, HTMLTable } from "@blueprintjs/core";
+import { PartsContent, SlotValues, SyllableContent, SyllableSlot, useData } from "conlang-web-components";
+import { FC } from "react";
 
 import { Syllable } from "./word";
 
@@ -33,9 +26,7 @@ function slotMatchName(match: Partial<SlotValues>): string {
 }
 
 function SyllableSection() {
-  const config = useContext(LangConfig);
-
-  if (!config) return <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
+  const { config } = useData();
 
   const data = config.syllable.config;
   const slots: readonly SyllableSlot[] = [
@@ -51,10 +42,7 @@ function SyllableSection() {
 }
 
 function ToneSplitContent() {
-  const { entries } = useContext(Dictionary);
-  const config = useContext(LangConfig);
-
-  if (!entries || !config) return <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
+  const { entries, config } = useData();
 
   const voiced = new RegExp(config.soundChange.config.groups["D"] ?? "[]");
   const table = {

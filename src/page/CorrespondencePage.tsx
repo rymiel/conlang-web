@@ -1,6 +1,6 @@
-import { Icon, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
-import { ApiData, Dictionary, FullEntry, uri } from "conlang-web-components";
-import { ReactNode, useContext, useEffect, useState } from "react";
+import { Icon } from "@blueprintjs/core";
+import { ApiData, FullEntry, uri, useData } from "conlang-web-components";
+import { ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Modern, MODERN, MODERN_API, SimpleEntry, SimpleMeaning, simpleTransformDictionary } from "lang/modern";
@@ -112,7 +112,7 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 }
 
 export default function CorrespondencePage() {
-  const { entries } = useContext(Dictionary);
+  const { entries } = useData();
   const [modern, setModern] = useState<SimpleEntry[]>([]);
 
   useEffect(() => {
@@ -124,11 +124,7 @@ export default function CorrespondencePage() {
     })();
   }, []);
 
-  if (entries === null) {
-    return <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
-  } else {
-    return <div className="page-content">
-      <Content proto={entries} modern={modern} />
-    </div>;
-  }
+  return <div className="page-content">
+    <Content proto={entries} modern={modern} />
+  </div>;
 }

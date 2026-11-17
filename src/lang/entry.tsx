@@ -1,14 +1,6 @@
 import { InputGroup } from "@blueprintjs/core";
-import {
-  EditField,
-  EntryStatus,
-  FullEntry,
-  GeneratedField,
-  LangConfig,
-  NewWordExtra,
-  uri,
-} from "conlang-web-components";
-import { useContext, useState } from "react";
+import { EditField, EntryStatus, FullEntry, GeneratedField, NewWordExtra, uri, useData } from "conlang-web-components";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Modern, MODERN } from "./modern";
@@ -41,14 +33,14 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
 }
 
 export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
-  const lang = useContext(LangConfig);
+  const { config: lang } = useData();
   const [query, _] = useSearchParams();
   const [fid, setFid] = useState(query.get("fid") ?? "");
 
   return {
     fields: <>
       <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
-      <span>{lang?.syllable.ipa(sol)}</span>
+      <span>{lang.syllable.ipa(sol)}</span>
     </>,
     data: { ex: fid === "" ? undefined : fid },
   };
