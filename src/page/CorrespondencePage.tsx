@@ -1,5 +1,5 @@
 import { Icon, NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
-import { ApiData, Dictionary, FullEntry, uri, useTitle } from "conlang-web-components";
+import { ApiData, Dictionary, FullEntry, uri } from "conlang-web-components";
 import { ReactNode, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -112,7 +112,6 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 }
 
 export default function CorrespondencePage() {
-  useTitle("Correspondence");
   const { entries } = useContext(Dictionary);
   const [modern, setModern] = useState<SimpleEntry[]>([]);
 
