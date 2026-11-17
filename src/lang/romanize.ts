@@ -1,4 +1,4 @@
-import { gsub } from "conlang-web-components";
+import { gsub } from "@rymiel/conlang-web-components";
 
 export function romanize(word: string): string {
   if (word.startsWith("[")) word = word.slice(1);

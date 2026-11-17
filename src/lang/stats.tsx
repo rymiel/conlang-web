@@ -1,5 +1,5 @@
 import { H4, HTMLTable } from "@blueprintjs/core";
-import { PartsContent, SlotValues, SyllableContent, SyllableSlot, useData } from "conlang-web-components";
+import { PartsContent, SlotValues, SyllableContent, SyllableSlot, useData } from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
 import { Syllable } from "./word";

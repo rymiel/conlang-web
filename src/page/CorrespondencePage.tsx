@@ -1,5 +1,5 @@
 import { Icon } from "@blueprintjs/core";
-import { ApiData, FullEntry, uri, useData } from "conlang-web-components";
+import { ApiData, FullEntry, uri, useData } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 

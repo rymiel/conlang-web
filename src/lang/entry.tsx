@@ -1,5 +1,13 @@
 import { InputGroup } from "@blueprintjs/core";
-import { EditField, EntryStatus, FullEntry, GeneratedField, NewWordExtra, uri, useData } from "conlang-web-components";
+import {
+  EditField,
+  EntryStatus,
+  FullEntry,
+  GeneratedField,
+  NewWordExtra,
+  uri,
+  useData,
+} from "@rymiel/conlang-web-components";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 

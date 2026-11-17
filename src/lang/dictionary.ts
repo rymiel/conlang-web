@@ -1,8 +1,8 @@
-import { ApiWord, DerivedFields, LangConfigData } from "conlang-web-components";
+import { ApiWord, DerivedFields, LangConfigData } from "@rymiel/conlang-web-components";
 
 import { Modern } from "./modern";
 
-declare module "conlang-web-components" {
+declare module "@rymiel/conlang-web-components" {
   interface LangEntryFields {
     mod: Modern;
     phon: string;

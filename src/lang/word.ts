@@ -1,4 +1,4 @@
-import { phraseConvert, sentenceConvert } from "conlang-web-components";
+import { phraseConvert, sentenceConvert } from "@rymiel/conlang-web-components";
 
 export interface SyllableConfig {
   readonly initial: readonly string[];
