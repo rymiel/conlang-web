@@ -1,6 +1,6 @@
 {
   "name": "proto-fengrim-web",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "description": "",
@@ -15,7 +15,7 @@
   "dependencies": {
     "@blueprintjs/core": "^6.23.0",
     "@blueprintjs/select": "^6.4.2",
-    "@rymiel/conlang-web-components": "3.1.1",
+    "@rymiel/conlang-web-components": "3.1.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "react": "^19.3.1",

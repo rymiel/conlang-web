@@ -1,9 +1,9 @@
 import { Icon } from "@blueprintjs/core";
-import { ApiData, FullEntry, uri, useData } from "@rymiel/conlang-web-components";
+import { BaseEntry, FullEntry, FullMeaning, showError, uri, useData } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Modern, MODERN, MODERN_API, SimpleEntry, SimpleMeaning, simpleTransformDictionary } from "lang/modern";
+import { loadModernEntries, Modern, MODERN } from "lang/modern";
 import { romanize } from "lang/romanize";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
@@ -24,7 +24,7 @@ function Row(props: { [K in RowKey]?: ReactNode }) {
   </>;
 }
 
-function meaning(meanings: SimpleMeaning[]): string {
+function meaning(meanings: FullMeaning[]): string {
   return meanings.map((m) => m.eng).join("; ");
 }
 
@@ -32,7 +32,7 @@ function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
 
-function Entry({ from: e, to: m }: { from: FullEntry; to?: SimpleEntry }) {
+function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
   const loading = <span>[ ... ]</span>;
   let target, mto;
   target = mto = loading;
@@ -74,7 +74,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
   />;
 }
 
-function EmptyModernEntry({ to: m, status }: { to: SimpleEntry; status?: ReactNode }) {
+function EmptyModernEntry({ to: m, status }: { to: BaseEntry; status?: ReactNode }) {
   return <Row
     roman={<Link to={uri`/new?fid=${m.hash}`}>[ + ]</Link>}
     target={<Link to={m.link}>{m.sol}</Link>}
@@ -84,7 +84,7 @@ function EmptyModernEntry({ to: m, status }: { to: SimpleEntry; status?: ReactNo
 }
 
 const ORDER = [Modern.UNKNOWN, Modern.YES, Modern.NO] as const;
-function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly SimpleEntry[] }) {
+function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly BaseEntry[] }) {
   return <div className="correspondence">
     {[...proto]
       .sort((a, b) => ORDER.indexOf(a.mod) - ORDER.indexOf(b.mod))
@@ -113,15 +113,21 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 
 export default function CorrespondencePage() {
   const { entries } = useData();
-  const [modern, setModern] = useState<SimpleEntry[]>([]);
+  const [modern, setModern] = useState<BaseEntry[]>([]);
 
   useEffect(() => {
-    (async () => {
-      const response = await fetch(MODERN_API);
-      const data = (await response.json()) as ApiData;
-      const entries = simpleTransformDictionary(data, MODERN);
-      setModern(entries);
-    })();
+    let ignore = false;
+    loadModernEntries().then(
+      (entries) => {
+        setModern(entries);
+      },
+      (error: unknown) => {
+        showError(error);
+      },
+    );
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   return <div className="page-content">
