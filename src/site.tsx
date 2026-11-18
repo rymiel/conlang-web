@@ -17,6 +17,7 @@ export const SITE = defineSite({
   menuLinks: [
     ["/", "Home"],
     ["/stats", "Stats"],
+    ["/docs", "Docs"],
   ],
   privateMenuLinks: [
     ["/validate", "Validate"],
