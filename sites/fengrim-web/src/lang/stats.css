@@ -1,0 +1,15 @@
+.rhyme-divider {
+  border-right: solid 1px rgba(255, 255, 255, 0.2);
+}
+
+.rhyme-group-end {
+  border-bottom: solid 1px rgba(255, 255, 255, 0.2);
+}
+
+.stats-rhyme td {
+  text-align: center;
+}
+
+.rhyme-empty {
+  color: #f6f7f999;
+}
