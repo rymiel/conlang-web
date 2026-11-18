@@ -1,14 +1,9 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "strict": true,
     "sourceMap": true,
-    "module": "esnext",
-    "target": "es2022",
-    "jsx": "react-jsx",
     "outDir": "build/",
     "rootDir": "./src",
-    "moduleResolution": "bundler",
-    "noErrorTruncation": true,
     "declaration": true
   },
   "include": ["./src/**/*", "./test/**/*"],

@@ -1,17 +1,12 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "strict": true,
     "noEmit": true,
-    "module": "esnext",
-    "target": "es2021",
-    "jsx": "react-jsx",
-    "moduleResolution": "bundler",
     "rootDir": "./src",
     "paths": {
       "*": ["./src/*"]
     },
-    "types": ["vite/client"],
-    "noErrorTruncation": true
+    "types": ["vite/client"]
   },
   "include": ["./src/**/*", "./test/**/*"],
   "exclude": ["./build/**/*"]
