@@ -1,0 +1,49 @@
+.dictionary-table th,
+.dictionary-table td {
+  padding-bottom: 4px;
+  padding-top: 4px;
+  vertical-align: middle;
+}
+
+.dictionary-table td .bp6-icon {
+  vertical-align: bottom;
+  margin-left: 0.3rem;
+  margin-right: 0.3rem;
+}
+
+.dictionary-table td:has(> .dictionary-row-link) {
+  padding: 0;
+  min-height: 34px;
+}
+
+.dictionary-row-link {
+  color: inherit;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  padding: 4px 11px;
+  align-items: center;
+}
+
+.dictionary-row-link:hover {
+  text-decoration: none;
+}
+
+@media (max-width: 690px) {
+  .dictionary-row-link {
+    min-height: 34px;
+  }
+}
+
+@media (max-width: 520px) {
+  .dictionary-pronunciation {
+    display: none;
+  }
+}
+
+.dictionary-sticky {
+  padding: 0.5rem 0;
+  margin: 0.5rem 0;
+  position: sticky;
+  background-color: #252a31;
+}

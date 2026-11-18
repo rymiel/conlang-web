@@ -1,0 +1,18 @@
+.stats-section {
+  display: flex;
+  flex-direction: row;
+  column-gap: 1rem;
+  padding-bottom: 1rem;
+}
+
+.stats-section h4 {
+  text-align: center;
+}
+
+.stats-general tr :nth-child(odd) {
+  text-align: right;
+}
+
+.stats-general td:nth-child(even):not(:last-child) {
+  border-right: solid rgba(255, 255, 255, 0.2);
+}

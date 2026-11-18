@@ -1,0 +1,53 @@
+{
+  "name": "@rymiel/conlang-web-components",
+  "version": "3.1.2",
+  "description": "",
+  "license": "UNLICENSED",
+  "author": "Emilia Kond",
+  "type": "module",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "scripts": {
+    "build": "rm -rf build && tsc",
+    "prepack": "npm run build",
+    "lint": "eslint --max-warnings 0 src"
+  },
+  "files": [
+    "build/",
+    "src/"
+  ],
+  "dependencies": {
+    "@json-edit-react/themes": "^1.0.0",
+    "json-edit-react": "^2.0.5",
+    "mdast-util-find-and-replace": "^3.0.2",
+    "react-markdown": "^10.1.0",
+    "react-string-replace": "^2.0.1"
+  },
+  "peerDependencies": {
+    "@blueprintjs/core": "^6.23.0",
+    "@blueprintjs/select": "^6.4.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^6.0.0 || ^7.0.0"
+  },
+  "devDependencies": {
+    "@blueprintjs/core": "^6.23.0",
+    "@blueprintjs/eslint-plugin": "^6.2.1",
+    "@blueprintjs/select": "^6.4.2",
+    "@eslint/js": "^9.39.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0"
+  },
+  "publishConfig": {
+    "@rymiel:registry": "https://gitlab.com/api/v4/projects/69944965/packages/npm/"
+  }
+}

@@ -1,0 +1,15 @@
+a[rel~="external"] .bp6-icon {
+  margin: 0.25rem;
+}
+
+.missing-link {
+  color: #ff4242;
+}
+
+.missing-link:hover {
+  color: #ef8174;
+}
+
+.missing-link:active {
+  color: #f8a397;
+}

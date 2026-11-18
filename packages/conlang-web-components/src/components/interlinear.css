@@ -1,0 +1,26 @@
+.gloss-abbr {
+  font-variant: small-caps;
+  font-variant-numeric: lining-nums;
+  text-transform: lowercase;
+}
+
+.interlinear-text,
+.interlinear-script,
+.interlinear-word-source {
+  font-style: italic;
+}
+
+.interlinear-ipa,
+.interlinear-translation {
+  clear: left;
+}
+
+.interlinear-word {
+  float: left;
+  margin-bottom: 0.3rem;
+  margin-right: 0.7em;
+}
+
+.interlinear-word p {
+  margin: 0;
+}

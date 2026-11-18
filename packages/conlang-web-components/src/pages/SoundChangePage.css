@@ -1,0 +1,45 @@
+.sound-change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.sound-change-link-cell {
+  text-align: center;
+}
+
+.sound-change-link,
+.sound-change-link a,
+.sound-change-link p {
+  width: 100%;
+}
+
+.sound-change-link a {
+  display: inline-flex;
+  gap: 0.2rem;
+  justify-content: space-between;
+}
+
+.sound-change-popover .bp6-popover-content {
+  padding: 20px;
+}
+
+.sound-change-steps {
+  display: grid;
+  width: max-content;
+  height: min-content;
+  column-gap: 1rem;
+  grid-template-columns: repeat(3, auto);
+}
+
+.sound-change-steps-title {
+  grid-column: 1 / span 3;
+}
+
+.sound-change-diff {
+  display: flex;
+}
+
+.sound-change-diff > .sound-change-steps:first-child .sound-change-steps-title {
+  text-align: right;
+}

@@ -1,0 +1,126 @@
+@import "@blueprintjs/core/lib/css/blueprint.css" layer(blueprint);
+@import "./components/interlinear.css";
+@import "./pages/ConfigPage.css";
+@import "./components/richText.css";
+@import "./pages/SoundChangePage.css";
+@import "./components/dictionary.css";
+@import "./components/editor.css";
+@import "./components/PendingFieldset.css";
+@import "./site/render.css";
+@import "./site/display.css";
+@import "./site/stats.css";
+@import "./pages/StatsPage.css";
+@import "./pages/WordPage.css";
+@import "./pages/DictionaryPage.css";
+@import "./pages/EditWordPage.css";
+@import "./pages/TranslationsPage.css";
+
+@font-face {
+  font-family: "Andika";
+  src: url("./site/AndikaNewBasic-Custom-R.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Andika";
+  src: url("./site/AndikaNewBasic-Custom-B.ttf") format("truetype");
+  font-weight: bold;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Andika";
+  src: url("./site/AndikaNewBasic-Custom-I.ttf") format("truetype");
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Andika";
+  src: url("./site/AndikaNewBasic-Custom-BI.ttf") format("truetype");
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --bp-typography-family-default: "Andika", blueprint-icons-16, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: auto;
+  height: 100%;
+  min-height: 100vh;
+  margin: 0;
+}
+
+body {
+  margin: 0;
+}
+
+.page-content {
+  padding: 8px 12px;
+  scroll-behavior: smooth;
+}
+
+main,
+.bp6-portal {
+  font-size: 18px;
+}
+
+a {
+  transition: all 180ms;
+}
+
+body.bp6-dark {
+  background-color: #252a31;
+}
+
+.bp6-toast-container {
+  position: fixed;
+}
+
+.small-caps {
+  font-variant-caps: small-caps;
+}
+
+.fill-height {
+  height: 100%;
+}
+
+.fit-width {
+  width: fit-content;
+}
+
+abbr {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+h1 .bp6-icon,
+h2 .bp6-icon,
+h3 .bp6-icon,
+h4 .bp6-icon {
+  vertical-align: bottom;
+}
+
+.edit-link {
+  font-size: small;
+  font-style: normal;
+  font-weight: normal;
+  margin-left: 1rem;
+}
+
+.bp6-input::placeholder {
+  color: #dce0e5;
+}

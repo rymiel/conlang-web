@@ -1,0 +1,94 @@
+/* DefaultEditor */
+
+.bp6-dark .config-page .jer-editor-container textarea,
+.bp6-dark .config-page .jer-editor-container input {
+  background-color: whitesmoke;
+}
+
+/* WeightedGroupsEditor */
+
+.weighted-groups-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.weighted-groups-editor .bp6-section-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 0.25rem;
+}
+
+.weighted-groups-editor .bp6-section {
+  width: fit-content;
+  height: fit-content;
+}
+
+/* WeightedEditor */
+
+.weighted-editor input {
+  font-family: monospace;
+  width: calc(52px + 3ch);
+}
+
+.weighted-editor .bp6-numeric-input input {
+  width: calc(20px + 3ch);
+}
+
+/* KeyValueEditor */
+
+.key-value-editor .bp6-form-group {
+  margin: 0;
+}
+
+/* KeyValueEditor abbr */
+
+.abbr-editor label,
+.abbr-editor .key-value-new input {
+  font-variant: small-caps;
+  font-variant-numeric: lining-nums;
+  text-transform: lowercase;
+}
+
+/* KeyValueEditor sound_change */
+
+.sound-change-editor input {
+  font-family: monospace;
+}
+
+/* DocsEditor */
+
+.docs-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.docs-editor textarea,
+.docs-editor-preview {
+  height: 75vh;
+}
+
+.docs-editor textarea {
+  font-family: monospace;
+  resize: none;
+}
+
+.docs-editor-preview {
+  overflow: auto;
+}
+
+.docs-editor-preview > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 690px) {
+  .docs-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-editor textarea,
+  .docs-editor-preview {
+    height: 50vh;
+  }
+}
