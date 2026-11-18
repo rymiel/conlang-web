@@ -1,0 +1,16 @@
+.inflection p {
+  margin-bottom: 0;
+}
+
+.inflection thead th {
+  border-bottom: 3px solid;
+}
+
+.inflection-label {
+  font-weight: bold;
+}
+
+.inflection-divider {
+  border-right: 3px solid;
+  text-align: right;
+}

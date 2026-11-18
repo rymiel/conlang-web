@@ -1,0 +1,8 @@
+.exceptional-forms {
+  display: flex;
+  flex-direction: row;
+}
+
+.exceptional-form {
+  margin-bottom: 0;
+}

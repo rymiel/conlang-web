@@ -1,0 +1,43 @@
+.stats-classes {
+  display: grid;
+  grid-template-areas:
+    "noun-title noun-title divider verb-title verb-title"
+    "noun-left  noun-right divider verb-left  verb-right";
+  grid-column-gap: 1rem;
+  grid-row-gap: 0px;
+  width: fit-content;
+}
+
+.noun-stats-title {
+  grid-area: noun-title;
+  text-align: center;
+}
+
+.noun-stats-left {
+  grid-area: noun-left;
+  height: fit-content;
+}
+
+.noun-stats-right {
+  grid-area: noun-right;
+  height: fit-content;
+}
+
+.class-stats-divider {
+  grid-area: divider;
+}
+
+.verb-stats-title {
+  grid-area: verb-title;
+  text-align: center;
+}
+
+.verb-stats-left {
+  grid-area: verb-left;
+  height: fit-content;
+}
+
+.verb-stats-right {
+  grid-area: verb-right;
+  height: fit-content;
+}
