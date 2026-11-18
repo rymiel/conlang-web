@@ -1,0 +1,39 @@
+{
+  "name": "conlang-web",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "sites/*"
+  ],
+  "scripts": {
+    "serve:proto": "npm run serve -w sites/proto-fengrim-web",
+    "serve:fengrim": "npm run serve -w sites/fengrim-web",
+    "serve:solerian": "npm run serve -w sites/solerian-web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint --max-warnings 0 .",
+    "format:check": "prettier-no-jsx-parens --check .",
+    "build": "npm run build -w sites"
+  },
+  "devDependencies": {
+    "@blueprintjs/eslint-plugin": "^6.2.1",
+    "@eslint/js": "^9.39.5",
+    "@ianvs/prettier-plugin-sort-imports": "^4.3.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.3.3",
+    "prettier-no-jsx-parens": "^3.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.3.5"
+  },
+  "author": "Emilia Kond",
+  "license": "UNLICENSED"
+}

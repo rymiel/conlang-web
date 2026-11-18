@@ -1,0 +1,5 @@
+*.html
+.prettierrc
+*.md
+**/build/
+package-lock.json
