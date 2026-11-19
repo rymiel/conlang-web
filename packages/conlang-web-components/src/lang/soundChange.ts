@@ -90,7 +90,7 @@ export class SoundChangeInstance {
     }
 
     return {
-      steps: steps.map((w) => `[${w.map(i => this.#finalize(i, flags)).join(" ")}]`),
+      steps: steps.map((w) => `[${w.map((i) => this.#finalize(i, flags)).join(" ")}]`),
       indices,
     };
   }

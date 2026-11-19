@@ -1,6 +1,6 @@
 {
   "printWidth": 120,
-  "plugins": ["@ianvs/prettier-plugin-sort-imports"],
+  "plugins": ["@ianvs/prettier-plugin-sort-imports", "./prettier-no-jsx-parens.mjs"],
   "importOrderTypeScriptVersion": "5.0.0",
   "importOrder": [
     "<BUILTIN_MODULES>",

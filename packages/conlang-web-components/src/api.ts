@@ -7,7 +7,7 @@ export class CustomApiError extends Error {
 }
 
 type HTTPMethod = "GET" | "POST" | "DELETE";
-type FormLike = FormData | Record<string, string | undefined>
+type FormLike = FormData | Record<string, string | undefined>;
 type Body = FormLike | string;
 
 const normalize = (endpoint: string) => (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint);
@@ -36,8 +36,8 @@ export class ApiClient {
     return this.#baseFetch(`/api/v0/${normalize(endpoint)}`, method, body);
   }
 
-  async lang<T>(endpoint: string, method?: HTTPMethod, body?: Body): Promise<T>
-  async lang<T>(endpoint: string, method?: HTTPMethod, body?: FormLike, json?: object): Promise<T>
+  async lang<T>(endpoint: string, method?: HTTPMethod, body?: Body): Promise<T>;
+  async lang<T>(endpoint: string, method?: HTTPMethod, body?: FormLike, json?: object): Promise<T>;
   async lang<T>(endpoint: string, method?: HTTPMethod, body?: Body, json?: object): Promise<T> {
     return this.#baseFetch(`/api/v2/${this.#language}/${normalize(endpoint)}`, method, body, json);
   }
@@ -101,6 +101,7 @@ const DEFAULT_PROD_BASE = "https://solerian-api.rymiel.space";
 export function createApiClient(config: ApiClientConfig): ApiClient {
   const dev = config.base?.dev ?? `http://${document.location.hostname}:3000`;
   const prod = config.base?.prod ?? DEFAULT_PROD_BASE;
-  const base = (document.location.hostname === "localhost" || document.location.hostname.startsWith("192.168.")) ? dev : prod;
+  const base =
+    document.location.hostname === "localhost" || document.location.hostname.startsWith("192.168.") ? dev : prod;
   return new ApiClient({ ...config, base });
 }
