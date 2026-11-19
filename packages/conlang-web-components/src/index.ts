@@ -1,6 +1,6 @@
 export { createApiClient, CustomApiError } from "./api";
 export * from "./apiTypes";
-export { Abbr, InterlinearLines, InterlinearGloss } from "./components/interlinear";
+export { Abbr, type InterlinearLines, InterlinearGloss } from "./components/interlinear";
 export {
   InfoTag,
   InfoSection,
@@ -13,10 +13,16 @@ export {
 export { RichText } from "./components/richText";
 export { entryHasMatch, WordSelect } from "./components/wordSelect";
 export { AnchorButton } from "./components/button";
-export { DictionaryList, DictionaryRowValues, RowRenderer, Meanings, ExtraCell } from "./components/dictionary";
+export {
+  DictionaryList,
+  type DictionaryRowValues,
+  type RowRenderer,
+  Meanings,
+  ExtraCell,
+} from "./components/dictionary";
 export { default as UserOnly } from "./components/UserOnly";
 export { default as GlossSelect } from "./components/GlossSelect";
-export { KeyValue, configOrEmpty, DEFAULT_KEY_VALUE } from "./providers/config";
+export { type KeyValue, configOrEmpty, DEFAULT_KEY_VALUE } from "./providers/config";
 export { User, Login, Logout } from "./providers/user";
 export { entrySort, prefixSplit } from "./providers/dictionary";
 export type {
@@ -53,13 +59,13 @@ export { showError, showSuccess } from "./site/toast";
 export type { SiteVersions } from "./site/render";
 export { renderSite } from "./site/render";
 export { columns, increment, PartsContent, seedTally, SyllableContent } from "./site/stats";
-export { gsub, GSubMap, sub, SubMap, uri, zip } from "./util";
-export { GenerationConfig, GenerationInstance, DEFAULT_GENERATION } from "./lang/generation";
+export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
+export { type GenerationConfig, GenerationInstance, DEFAULT_GENERATION } from "./lang/generation";
 export {
-  IPATransform,
-  Change,
-  SoundChangeSteps,
-  SoundChangeConfig,
+  type IPATransform,
+  type Change,
+  type SoundChangeSteps,
+  type SoundChangeConfig,
   SoundChangeInstance,
   DEFAULT_SOUND_CHANGE,
 } from "./lang/soundChange";
