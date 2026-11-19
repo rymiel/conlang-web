@@ -116,7 +116,6 @@ export default function CorrespondencePage() {
   const [modern, setModern] = useState<BaseEntry[]>([]);
 
   useEffect(() => {
-    let ignore = false;
     loadModernEntries().then(
       (entries) => {
         setModern(entries);
@@ -125,9 +124,6 @@ export default function CorrespondencePage() {
         showError(error);
       },
     );
-    return () => {
-      ignore = true;
-    };
   }, []);
 
   return <div className="page-content">
