@@ -448,7 +448,7 @@ describe("the design doc's worked examples", () => {
     lenis: ["b", "d", "g"],
     fortis: ["p", "t", "k"],
     tone: ["L", "H", "R", "F"],
-    mark: ["̌", "", "́", "̀"],
+    mark: ["\u030c", "", "\u0301", "\u0300"],
   };
   const set = load(
     {

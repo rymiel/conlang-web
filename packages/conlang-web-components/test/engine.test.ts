@@ -1,0 +1,400 @@
+import { describe, expect, it } from "vitest";
+
+import { MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
+import { Flags } from "../src/lang/soundChange";
+
+type Groups = PipelinesConfig["groups"];
+
+function load(pipelines: Record<string, string>, groups: Groups = {}) {
+  const set = new PipelineSet({ groups, pipelines, enabled: [] });
+  expect(set.errors).toEqual([]);
+  return set;
+}
+
+function run(source: string, word: string, groups: Groups = {}, flags: Flags = {}) {
+  return load({ p: source }, groups).run("p", word, flags);
+}
+
+function runError(pipelines: Record<string, string>, word: string): PipelineRunError {
+  const set = load(pipelines);
+  try {
+    set.run("p", word);
+  } catch (err) {
+    if (err instanceof PipelineRunError) return err;
+    throw err;
+  }
+  throw new Error("The pipeline didn't fail");
+}
+
+describe("rules", () => {
+  it("replace every match, left to right, without overlapping", () => {
+    expect(run("a -> x", "banana")).toBe("bxnxnx");
+    expect(run("aa -> x", "aaa")).toBe("xa");
+  });
+
+  it("run in order, each on the previous step's result", () => {
+    expect(run("a -> b\nb -> c", "ab")).toBe("cc");
+  });
+
+  it("see the string as it was before the step in their lookbehinds", () => {
+    expect(run("a -> b / b _", "baa")).toBe("bba");
+    expect(run("a -> b / _ a", "aaa")).toBe("bba");
+  });
+
+  it("number capture groups in the left context before those in from", () => {
+    expect(run("(c) -> $2$1 / (x) _", "xc")).toBe("xcx");
+    expect(run("(c) -> [$1] / (x) _", "xc")).toBe("x[x]");
+  });
+
+  it("expand replacement patterns", () => {
+    expect(run("(a)(b) -> $2$1", "abab")).toBe("baba");
+    expect(run("(?<v>[ei]) -> $<v>$<v>", "tie")).toBe("tiiee");
+    expect(run("b -> [$&]", "abc")).toBe("a[b]c");
+    expect(run("a -> $$", "ba")).toBe("b$");
+  });
+
+  it("insert with ∅ and delete with ∅", () => {
+    expect(run("∅ -> j / i _ a", "ia")).toBe("ija");
+    expect(run("h -> ∅", "aha")).toBe("aa");
+    expect(run("∅ -> -", "ab")).toBe("-a-b-");
+  });
+
+  it("leave a word with no match unchanged", () => {
+    expect(run("x -> y", "abc")).toBe("abc");
+  });
+
+  it("expand groups", () => {
+    expect(run("{V} -> ∅ / {V} _", "baoe", { vowel: "aeiou", V: "[{vowel}]" })).toBe("ba");
+    expect(run("{D} -> T", "dzad", { D: ["d", "dz"] })).toBe("TaT");
+  });
+});
+
+describe("@first and @last", () => {
+  it("replace only the first or the last match", () => {
+    expect(run("@first\na -> x", "banana")).toBe("bxnana");
+    expect(run("@last\na -> x", "banana")).toBe("bananx");
+  });
+
+  it("choose from the matches a plain rule would replace", () => {
+    expect(run("@last\naa -> x", "aaa")).toBe("xa");
+    expect(run("@first\naa -> x", "aaa")).toBe("xa");
+    expect(run("@last\naa -> x", "aaaa")).toBe("aax");
+  });
+
+  it("expand replacement patterns, with $` and $' seeing the whole string", () => {
+    expect(run("@last\n(b)(c) -> $2$1", "abcabc")).toBe("abcacb");
+    expect(run("@last\nb -> [$`|$']", "abcabc")).toBe("abca[abca|c]c");
+    expect(run("@first\nb -> [$`|$']", "abcabc")).toBe("a[a|cabc]cabc");
+  });
+
+  it("respect contexts", () => {
+    expect(run("@last\na -> A / x _", "xayxaya")).toBe("xayxAya");
+    expect(run("@first\na -> A / _ y", "axayay")).toBe("axAyay");
+  });
+
+  it("work with empty matches", () => {
+    expect(run("@first\n∅ -> ' / [ae] _", "bae")).toBe("ba'e");
+    expect(run("@last\n∅ -> ' / [ae] _", "bae")).toBe("bae'");
+    expect(run("@last\n∅ -> -", "ab")).toBe("ab-");
+  });
+
+  it("leave a word with no match unchanged", () => {
+    expect(run("@first\nx -> y", "abc")).toBe("abc");
+    expect(run("@last\nx -> y", "abc")).toBe("abc");
+  });
+
+  it("can run again on the same rule", () => {
+    const set = load({ p: "@last\na -> x" });
+    expect(set.run("p", "aa")).toBe("ax");
+    expect(set.run("p", "aaaa")).toBe("aaax");
+    expect(set.run("p", "a")).toBe("x");
+  });
+});
+
+describe("tables", () => {
+  const groups: Groups = {
+    plain: ["pʰ", "p", "b"],
+    lenited: ["p", "b", "m"],
+    voiced: ["dz", "d"],
+    voiceless: ["ts", "t"],
+    tone: ["L", "H"],
+    mark: ["\u030c", ""],
+  };
+
+  it("replace everything in one pass, so an output is never matched again", () => {
+    expect(run("{plain} -> {lenited}", "pʰapab", groups)).toBe("pabam");
+  });
+
+  it("try longer items first", () => {
+    expect(run("{voiced} -> {voiceless}", "dzad", groups)).toBe("tsat");
+  });
+
+  it("work in reverse", () => {
+    expect(run("{voiceless} -> {voiced}", "tsat", groups)).toBe("dzad");
+  });
+
+  it("delete a match whose item on the to side is empty", () => {
+    expect(run("{tone} -> {mark}", "aLaH", groups).normalize("NFC")).toBe("ǎa");
+  });
+
+  it("don't expand replacement patterns", () => {
+    expect(run("{a} -> {b}", "xy", { a: ["x"], b: ["$&$&"] })).toBe("$&$&y");
+  });
+
+  it("take contexts, @first and @last", () => {
+    expect(run("{voiced} -> {voiceless} / _ $", "dzad", groups)).toBe("dzat");
+    expect(run("@first\n{voiced} -> {voiceless}", "dzad", groups)).toBe("tsad");
+    expect(run("@last\n{voiced} -> {voiceless}", "dzad", groups)).toBe("dzat");
+  });
+});
+
+describe("conditions", () => {
+  it("@if and @unless search the whole string", () => {
+    expect(run("@if b\na -> x", "abc")).toBe("xbc");
+    expect(run("@if q\na -> x", "abc")).toBe("abc");
+    expect(run("@unless b\na -> x", "abc")).toBe("abc");
+    expect(run("@unless q\na -> x", "abc")).toBe("xbc");
+  });
+
+  it("test the string as it is when the step is reached", () => {
+    expect(run("a -> b\n@if a\nb -> c", "a")).toBe("b");
+    expect(run("a -> b\n@if b\nb -> c", "a")).toBe("c");
+  });
+
+  it("expand groups", () => {
+    expect(run("@if ^{C}+$\n∅ -> a / ^ _", "tk", { C: "[^aeiou]" })).toBe("atk");
+  });
+
+  it("@flag tests whether a flag is set", () => {
+    const set = load({ p: "@flag x\na -> X\n@flag !x\nb -> B" });
+    expect(set.run("p", "ab", { x: true })).toBe("Xb");
+    expect(set.run("p", "ab", { x: false })).toBe("aB");
+    expect(set.run("p", "ab", {})).toBe("aB");
+  });
+
+  it("all have to hold", () => {
+    const set = load({ p: "@flag x\n@if a\n@unless c\na -> X" });
+    expect(set.run("p", "ab", { x: true })).toBe("Xb");
+    expect(set.run("p", "ab", {})).toBe("ab");
+    expect(set.run("p", "abc", { x: true })).toBe("abc");
+    expect(set.run("p", "b", { x: true })).toBe("b");
+  });
+
+  it("apply only to the step after them", () => {
+    expect(run("@if q\na -> x\na -> y", "a")).toBe("y");
+  });
+
+  it("can be used again after a test with a match", () => {
+    const set = load({ p: "@if a\na -> x" });
+    expect(set.run("p", "a")).toBe("x");
+    expect(set.run("p", "a")).toBe("x");
+  });
+});
+
+describe("calls", () => {
+  it("run another pipeline and continue with its result", () => {
+    expect(load({ p: "a -> b\n@call q\nc -> d", q: "b -> c" }).run("p", "a")).toBe("d");
+  });
+
+  it("can take conditions", () => {
+    const set = load({ p: "@flag x\n@call q", q: "a -> b" });
+    expect(set.run("p", "a", { x: true })).toBe("b");
+    expect(set.run("p", "a")).toBe("a");
+  });
+
+  it("can recurse", () => {
+    expect(run("@first\n[a-z] -> ∅\n@if [a-z]\n@call p", "abc")).toBe("");
+    expect(run("@first\na -> b\n@if a\n@call p", "aaa")).toBe("bbb");
+  });
+
+  it("pass flags along", () => {
+    expect(load({ p: "@call q", q: "@flag x\na -> b" }).run("p", "a", { x: true })).toBe("b");
+  });
+});
+
+describe("@unicode", () => {
+  it("normalizes the string", () => {
+    expect(run("@unicode NFD", "á")).toBe("a\u0301");
+    expect(run("@unicode NFC", "a\u0301")).toBe("á");
+    expect(run("@unicode NFKC", "\ufb01")).toBe("fi");
+    expect(run("@unicode NFKD", "\u01c6")).toBe("dz\u030c");
+  });
+});
+
+describe("limits", () => {
+  it(`allow ${MAX_STEPS} steps, counting every step reached`, () => {
+    expect(run(Array(MAX_STEPS).fill("@if q\na -> b").join("\n"), "a")).toBe("a");
+  });
+
+  it("count steps whose conditions don't hold", () => {
+    const err = runError(
+      {
+        p: Array(MAX_STEPS + 1)
+          .fill("@if q\na -> b")
+          .join("\n"),
+      },
+      "a",
+    );
+    expect(err.message).toBe(`More than ${MAX_STEPS} steps ran.`);
+    expect(err.callStack).toEqual([{ pipeline: "p", line: 2 * MAX_STEPS + 2 }]);
+  });
+
+  it(`stop after ${MAX_STEPS} steps, with the call stack`, () => {
+    const err = runError(
+      {
+        p: "@call q\n@call q",
+        q: Array(MAX_STEPS - 3)
+          .fill("x -> y")
+          .join("\n"),
+      },
+      "a",
+    );
+    expect(err.message).toBe(`More than ${MAX_STEPS} steps ran.`);
+    expect(err.callStack).toEqual([
+      { pipeline: "p", line: 2 },
+      { pipeline: "q", line: 2 },
+    ]);
+  });
+
+  it(`stop calls nested more than ${MAX_CALL_DEPTH} deep, with the call stack`, () => {
+    const err = runError({ p: "a -> a\n@call q", q: "@call q" }, "a");
+    expect(err.message).toBe(`Calls are nested more than ${MAX_CALL_DEPTH} deep.`);
+    expect(err.callStack).toHaveLength(MAX_CALL_DEPTH + 1);
+    expect(err.callStack.slice(0, 3)).toEqual([
+      { pipeline: "p", line: 2 },
+      { pipeline: "q", line: 1 },
+      { pipeline: "q", line: 1 },
+    ]);
+  });
+
+  it("count steps per run, not per pipeline set", () => {
+    const set = load({ p: Array(MAX_STEPS).fill("a -> b").join("\n") });
+    expect(set.run("p", "a")).toBe("b");
+    expect(set.run("p", "a")).toBe("b");
+  });
+});
+
+describe("running", () => {
+  it("refuses while the pipelines have errors", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: { p: "a -> b", q: "@bogus" }, enabled: [] });
+    expect(() => set.run("p", "a")).toThrow("The pipelines can't run while they have errors.");
+    expect(() => set.trace("p", "a")).toThrow("The pipelines can't run while they have errors.");
+  });
+
+  it("refuses a pipeline that doesn't exist", () => {
+    expect(() => load({}).run("p", "a")).toThrow('There\'s no pipeline called "p".');
+  });
+});
+
+describe("traces", () => {
+  it("record each step that changed the string", () => {
+    const set = load({ p: "# c\na -> b\nx -> y\n\nb -> c" });
+    expect(set.trace("p", "a")).toEqual({
+      result: "c",
+      steps: [
+        { pipeline: "p", line: 2, result: "b" },
+        { pipeline: "p", line: 5, result: "c" },
+      ],
+    });
+  });
+
+  it("skip steps whose conditions don't hold", () => {
+    expect(load({ p: "@if q\na -> b" }).trace("p", "a")).toEqual({ result: "a", steps: [] });
+  });
+
+  it("nest the steps of a call under it", () => {
+    const set = load({ p: "a -> b\n@call q\n@call r", q: "x -> y\nb -> c\n@call r", r: "c -> d" });
+    expect(set.trace("p", "a")).toEqual({
+      result: "d",
+      steps: [
+        { pipeline: "p", line: 1, result: "b" },
+        {
+          pipeline: "p",
+          line: 2,
+          result: "d",
+          calls: [
+            { pipeline: "q", line: 2, result: "c" },
+            { pipeline: "q", line: 3, result: "d", calls: [{ pipeline: "r", line: 1, result: "d" }] },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("give the same result as running", () => {
+    const set = load({ p: "@first\n[a-z] -> ∅\n@if [a-z]\n@call p" });
+    expect(set.trace("p", "abc").result).toBe(set.run("p", "abc"));
+  });
+});
+
+describe("the design doc's worked examples", () => {
+  const groups: Groups = {
+    full: "àeiouy",
+    stressed: ["á", "é", "í", "ó", "ú", "ý"],
+    marked: ["à'", "e'", "i'", "o'", "u'", "y'"],
+    voiced: ["dz", "b", "d", "g", "v", "z", "ɣ"],
+    voiceless: ["ts", "p", "t", "k", "f", "s", "x"],
+    ipa: ["cʰ", "c", "tsʰ", "pʰ", "tʰ", "kʰ", "sʰ", "ts", "p", "t", "k", "ɲ", "ç", "ɛ", "ɔ"],
+    roman: ["tj", "dj", "c", "p", "t", "k", "x", "z", "b", "d", "g", "nj", "sj", "ee", "oo"],
+    lenis: ["b", "d", "g"],
+    fortis: ["p", "t", "k"],
+    tone: ["L", "H", "R", "F"],
+    mark: ["\u030c", "", "\u0301", "\u0300"],
+  };
+  const set = load(
+    {
+      normalize: "{stressed} -> {marked}\n@call normalize_marked\n{marked} -> {stressed}",
+      normalize_marked: [
+        "@first",
+        "@unless [{full}]",
+        "a -> à",
+        "",
+        "@if '",
+        "@if ^[^{full}]*[{full}][^{full}]*$",
+        "' -> ∅",
+        "",
+        "@first",
+        "@unless '",
+        "@if [{full}].*[{full}]",
+        "∅ -> ' / [{full}] _",
+      ].join("\n"),
+      devoicing: "{voiced} -> {voiceless}",
+      romanize: [
+        "{ipa} -> {roman}",
+        "{lenis} -> {fortis} / _ (?:\\.|$)",
+        "([eo])\\1([LMHRF]) -> $1$2$1",
+        "{tone} -> {mark}",
+        "\\. -> ∅",
+        "@unicode NFC",
+      ].join("\n"),
+    },
+    groups,
+  );
+
+  it.each([
+    ["tat", "tàt"],
+    ["tàt", "tàt"],
+    ["teti", "téti"],
+    ["tetí", "tetí"],
+    ["tí", "ti"],
+    ["tá", "tà"],
+    ["sà", "sà"],
+  ])("Solerian normalize: %s → %s", (input, output) => {
+    expect(set.run("normalize", input)).toBe(output);
+  });
+
+  it("proto devoicing", () => {
+    expect(set.run("devoicing", "dzabɣ")).toBe("tsapx");
+  });
+
+  it.each([
+    ["pʰa", "pa"],
+    ["pa", "ba"],
+    ["paH.tsʰaL", "bacǎ"],
+    ["tad", "dat"],
+    ["teLe", "děe"],
+    ["tʰɛR", "tée"],
+  ])("proto romanize: %s → %s", (input, output) => {
+    expect(set.run("romanize", input)).toBe(output);
+  });
+});
