@@ -1,0 +1,512 @@
+import { describe, expect, it } from "vitest";
+
+import { PipelineGroup, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
+
+type Groups = PipelinesConfig["groups"];
+
+const GROUPS: Groups = {
+  vowel: "aeiou",
+  V: "[{vowel}]",
+  voiced: ["dz", "b", "d"],
+  voiceless: ["ts", "p", "t"],
+  tone: ["L", "H", "R"],
+  mark: ["\u030c", "", "\u0301"],
+};
+
+function load(pipelines: Record<string, string>, groups: Groups = GROUPS, enabled: string[] = []) {
+  return new PipelineSet({ groups, pipelines, enabled });
+}
+
+function parse(source: string, groups: Groups = GROUPS) {
+  const set = load({ p: source }, groups);
+  return { set, parsed: set.get("p")!, errors: set.errors.map((e) => [e.line, e.message]) };
+}
+
+function errors(source: string, groups: Groups = GROUPS) {
+  return parse(source, groups).errors;
+}
+
+function step(source: string, groups: Groups = GROUPS) {
+  const { parsed, errors } = parse(source, groups);
+  expect(errors).toEqual([]);
+  expect(parsed.steps).toHaveLength(1);
+  return parsed.steps[0];
+}
+
+function action(source: string, groups: Groups = GROUPS) {
+  return step(source, groups).action;
+}
+
+function show(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value, (_, v) => (v instanceof RegExp ? String(v) : v)));
+}
+
+function groupErrors(groups: Record<string, unknown>) {
+  return new PipelineSet({ groups: groups as Groups, pipelines: {}, enabled: [] }).errors;
+}
+
+describe("lines", () => {
+  it("classifies each line by its first character after trimming", () => {
+    const { parsed } = parse("  # a comment  \n\n  a -> b  \n@unicode NFC\r\n");
+    expect(parsed.lines).toEqual([
+      { kind: "comment", line: 1, text: "a comment" },
+      { kind: "blank", line: 2 },
+      { kind: "rule", line: 3, rule: { from: "a", to: "b", left: null, right: null }, table: false },
+      { kind: "unicode", line: 4, form: "NFC" },
+      { kind: "blank", line: 5 },
+    ]);
+  });
+
+  it("treats an escaped # or @ as the start of a rule", () => {
+    expect(show(action("\\# -> x"))).toMatchObject({ kind: "rule", from: "\\#", regex: "/\\#/g" });
+    expect(show(action("\\@ -> x"))).toMatchObject({ kind: "rule", from: "\\@", regex: "/\\@/g" });
+  });
+
+  it("records the line of each step", () => {
+    const { parsed } = parse("# c\n\na -> b\n@first\nc -> d");
+    expect(parsed.steps.map((s) => s.line)).toEqual([3, 5]);
+  });
+});
+
+describe("rules", () => {
+  it("compiles from -> to into a global regex", () => {
+    expect(action("a -> b")).toEqual({ kind: "rule", from: "a", to: "b", left: null, right: null, regex: /a/g });
+  });
+
+  it("compiles the context into a lookbehind and a lookahead", () => {
+    expect(show(action("a -> b / x _ y"))).toMatchObject({ left: "x", right: "y", regex: "/(?<=x)a(?=y)/g" });
+    expect(show(action("a -> b / x _"))).toMatchObject({ left: "x", right: null, regex: "/(?<=x)a/g" });
+    expect(show(action("a -> b / _ y"))).toMatchObject({ left: null, right: "y", regex: "/a(?=y)/g" });
+    expect(show(action("a -> b / _"))).toMatchObject({ left: null, right: null, regex: "/a/g" });
+  });
+
+  it("reads ∅ alone as empty on either side of the arrow", () => {
+    expect(show(action("∅ -> j / i _"))).toMatchObject({ from: "", to: "j", regex: "/(?<=i)/g" });
+    expect(action("x -> ∅")).toMatchObject({ from: "x", to: "" });
+    expect(show(action("[∅] -> x"))).toMatchObject({ from: "[∅]", regex: "/[∅]/g" });
+  });
+
+  it("splits at the first spaced arrow and slash", () => {
+    expect(action("a -> b -> c")).toMatchObject({ from: "a", to: "b -> c" });
+    expect(action("a -> b / c / x _")).toMatchObject({ to: "b", left: "c / x" });
+  });
+
+  it("allows / and _ inside regexes", () => {
+    expect(action("a/b_c -> d / x_y _ z")).toMatchObject({ from: "a/b_c", left: "x_y", right: "z" });
+  });
+
+  it("keeps to as a replacement string", () => {
+    expect(action("(a)(b) -> $2$1")).toMatchObject({ to: "$2$1" });
+    expect(action("a -> {unknown}")).toMatchObject({ to: "{unknown}" });
+  });
+
+  it("reports a rule without a spaced arrow", () => {
+    expect(errors("a->b")).toEqual([[1, 'A rule needs " -> ", with a space on each side.']]);
+  });
+
+  it("reports a context without exactly one standalone _", () => {
+    expect(errors("a -> b / x y")).toEqual([
+      [1, 'The context needs a "_" with a space or the line\'s edge on each side.'],
+    ]);
+    expect(errors("a -> b / x_y")).toEqual([
+      [1, 'The context needs a "_" with a space or the line\'s edge on each side.'],
+    ]);
+    expect(errors("a -> b / _ x _")).toEqual([[1, 'The context has more than one "_".']]);
+  });
+
+  it("reports an invalid regex", () => {
+    expect(errors("(a -> b")).toEqual([[1, "Invalid regular expression: /(a/g: Unterminated group"]]);
+    expect(errors("a -> b / [x _")).toEqual([
+      [1, "Invalid regular expression: /(?<=[x)a/g: Unterminated character class"],
+    ]);
+  });
+
+  it("reports a to that names a group outside a table", () => {
+    expect(errors("x -> {voiced}")).toEqual([
+      [1, 'Groups aren\'t expanded in "to", except in a table, {list} -> {list}.'],
+    ]);
+    expect(errors("{vowel} -> {V}")).toEqual([
+      [1, 'Groups aren\'t expanded in "to", except in a table, {list} -> {list}.'],
+    ]);
+  });
+
+  it("doesn't use a step that has errors", () => {
+    expect(parse("a->b\n(c -> d").parsed.steps).toEqual([]);
+  });
+});
+
+describe("string groups", () => {
+  it("are substituted as is, recursively", () => {
+    expect(show(action("{V} -> x / {vowel} _"))).toMatchObject({ regex: "/(?<=aeiou)[aeiou]/g" });
+  });
+
+  it("don't capture quantifiers or escaped braces", () => {
+    expect(show(action("{V}{1,2} -> x"))).toMatchObject({ regex: "/[aeiou]{1,2}/g" });
+    expect(show(action("a{3} -> x"))).toMatchObject({ regex: "/a{3}/g" });
+    expect(show(action("\\{V} -> x"))).toMatchObject({ regex: "/\\{V}/g" });
+  });
+
+  it("report an unknown group in a rule", () => {
+    expect(errors("{nope} -> x")).toEqual([[1, "Unknown group {nope}."]]);
+    expect(errors("a -> b / {nope} _")).toEqual([[1, "Unknown group {nope}."]]);
+  });
+
+  it("report an unknown group inside a group", () => {
+    expect(groupErrors({ A: "x{nope}" })).toEqual([{ group: "A", message: "Unknown group {nope}." }]);
+  });
+
+  it("report a group that refers to itself", () => {
+    expect(groupErrors({ A: "{A}" })).toEqual([{ group: "A", message: "{A} refers to itself." }]);
+    expect(groupErrors({ A: "{B}", B: "x{A}" })).toEqual([
+      { group: "A", message: "{A} refers to itself." },
+      { group: "B", message: "{B} refers to itself." },
+    ]);
+  });
+
+  it("can be nested 20 deep, but no deeper", () => {
+    const chain = (length: number) => {
+      const names = Array.from(
+        { length },
+        (_, i) => `g_${String.fromCharCode(97 + (i % 26))}${"z".repeat(Math.floor(i / 26))}`,
+      );
+      return Object.fromEntries(names.map((n, i) => [n, i + 1 < length ? `{${names[i + 1]}}` : "x"]));
+    };
+    expect(groupErrors(chain(21))).toEqual([]);
+    expect(groupErrors(chain(22))).toEqual([{ group: "g_a", message: "Groups are nested more than 20 deep." }]);
+  });
+
+  it("are reported once, and rules using a broken group are skipped silently", () => {
+    const { set, parsed } = parse("{A} -> x\n[{B}] -> y\nb -> c", { A: "{A}", B: "[{L}]", L: ["l"] });
+    expect(set.errors).toEqual([
+      { group: "A", message: "{A} refers to itself." },
+      { group: "B", message: "The list group {L} can't be used inside […]." },
+    ]);
+    expect(parsed.steps.map((s) => s.line)).toEqual([3]);
+  });
+});
+
+describe("list groups", () => {
+  it("become an alternation, longest items first, escaped", () => {
+    expect(show(action("{L} -> x", { L: ["a", "a.b", "ab"] }))).toMatchObject({ regex: "/(?:a\\.b|ab|a)/g" });
+  });
+
+  it("can be used through a string group", () => {
+    expect(show(action("{D}h -> x", { D: "{voiced}", voiced: ["b", "dz"] }))).toMatchObject({ regex: "/(?:dz|b)h/g" });
+  });
+
+  it("can't be used inside a character class", () => {
+    expect(errors("[{voiced}] -> x")).toEqual([[1, "The list group {voiced} can't be used inside […]."]]);
+    expect(errors("[{D}] -> x", { D: "{voiced}", voiced: ["b"] })).toEqual([
+      [1, "The list group {voiced} can't be used inside […]."],
+    ]);
+    expect(groupErrors({ A: "[{L}]", L: ["a"] })).toEqual([
+      { group: "A", message: "The list group {L} can't be used inside […]." },
+    ]);
+  });
+
+  it("can be used after a character class closes", () => {
+    expect(show(action("[ab]{voiced} -> x"))).toMatchObject({ regex: "/[ab](?:dz|b|d)/g" });
+    expect(show(action("[\\]]{voiced} -> x"))).toMatchObject({ regex: "/[\\]](?:dz|b|d)/g" });
+  });
+
+  it("with an empty item can only be a table's to side", () => {
+    const message = 'The list group {mark} has an empty item, so it can only be the "to" side of a table.';
+    expect(errors("{mark} -> x")).toEqual([[1, message]]);
+    expect(errors("a -> b / {mark} _")).toEqual([[1, message]]);
+    expect(errors("@if {mark}\na -> b")).toEqual([[1, message]]);
+    expect(errors("{tone} -> {mark}")).toEqual([]);
+  });
+
+  it("report duplicate items, no items, and items that aren't strings", () => {
+    expect(groupErrors({ L: ["a", "b", "a", "a"] })).toEqual([
+      { group: "L", message: '"a" is in the list more than once.' },
+    ]);
+    expect(groupErrors({ L: ["", ""] })).toEqual([{ group: "L", message: '"∅" is in the list more than once.' }]);
+    expect(groupErrors({ L: [] })).toEqual([{ group: "L", message: "The list has no items." }]);
+    expect(groupErrors({ L: ["a", 1] })).toEqual([
+      { group: "L", message: "A group must be a string or a list of strings." },
+    ]);
+  });
+});
+
+describe("group names", () => {
+  it("allow only letters and _", () => {
+    const message = (name: string) => `"${name}" isn't a valid group name. Use letters and _.`;
+    expect(groupErrors({ ok_Name: "x" })).toEqual([]);
+    expect(groupErrors({ a1: "x" })).toEqual([{ group: "a1", message: message("a1") }]);
+    expect(groupErrors({ "a-b": "x" })).toEqual([{ group: "a-b", message: message("a-b") }]);
+  });
+
+  it("report a value that isn't a string or a list", () => {
+    expect(groupErrors({ A: 3 })).toEqual([{ group: "A", message: "A group must be a string or a list of strings." }]);
+  });
+});
+
+describe("tables", () => {
+  it("replace each item of one list group with the item at the same position in another", () => {
+    const table = action("{voiced} -> {voiceless}");
+    expect(show(table)).toMatchObject({ kind: "table", from: "{voiced}", to: "{voiceless}", regex: "/(?:dz|b|d)/g" });
+    expect(table.kind === "table" && [...table.map]).toEqual([
+      ["dz", "ts"],
+      ["b", "p"],
+      ["d", "t"],
+    ]);
+  });
+
+  it("work in reverse", () => {
+    const table = action("{voiceless} -> {voiced}");
+    expect(table.kind === "table" && [...table.map]).toEqual([
+      ["ts", "dz"],
+      ["p", "b"],
+      ["t", "d"],
+    ]);
+  });
+
+  it("take a context", () => {
+    expect(show(action("{voiced} -> {voiceless} / _ (?:\\.|$)"))).toMatchObject({
+      kind: "table",
+      right: "(?:\\.|$)",
+      regex: "/(?:dz|b|d)(?=(?:\\.|$))/g",
+    });
+  });
+
+  it("allow empty items on the to side", () => {
+    const table = action("{tone} -> {mark}");
+    expect(table.kind === "table" && table.map.get("H")).toBe("");
+  });
+
+  it("need lists of the same length", () => {
+    expect(errors("{voiced} -> {tone}", { voiced: ["dz", "b", "d", "g"], tone: ["L", "H"] })).toEqual([
+      [1, "{voiced} has 4 items, but {tone} has 2."],
+    ]);
+  });
+
+  it("can't have an empty item on the from side", () => {
+    expect(errors("{mark} -> {tone}")).toEqual([
+      [1, 'The list group {mark} has an empty item, so it can only be the "to" side of a table.'],
+    ]);
+  });
+
+  it("are only formed from two list groups", () => {
+    expect(show(action("{voiced} -> x"))).toMatchObject({ kind: "rule", regex: "/(?:dz|b|d)/g" });
+    expect(parse("{voiced} -> {voiceless}").parsed.lines[0]).toMatchObject({ kind: "rule", table: true });
+    expect(parse("{voiced} -> x").parsed.lines[0]).toMatchObject({ kind: "rule", table: false });
+  });
+});
+
+describe("modifiers", () => {
+  it("@first and @last set the position of the next rule or table", () => {
+    expect(step("@first\na -> b").position).toBe("first");
+    expect(step("@last\n{voiced} -> {voiceless}").position).toBe("last");
+    expect(step("a -> b").position).toBeNull();
+  });
+
+  it("@if and @unless compile a regex with groups expanded", () => {
+    expect(step("@if {V}\na -> b").conditions).toEqual([{ kind: "if", regex: /[aeiou]/ }]);
+    expect(step("@unless '\na -> b").conditions).toEqual([{ kind: "unless", regex: /'/ }]);
+  });
+
+  it("take the rest of the line as their value", () => {
+    expect(step("@if a b\nc -> d").conditions).toEqual([{ kind: "if", regex: /a b/ }]);
+  });
+
+  it("@flag tests a flag, or its absence with !", () => {
+    expect(step("@flag stress\na -> b").conditions).toEqual([{ kind: "flag", name: "stress", negated: false }]);
+    expect(step("@flag !nostress\na -> b").conditions).toEqual([{ kind: "flag", name: "nostress", negated: true }]);
+  });
+
+  it("stack, and apply to the step after them", () => {
+    const s = step("@first\n@flag x\n@if a\n@unless b\nc -> d");
+    expect(s.line).toBe(5);
+    expect(s.position).toBe("first");
+    expect(s.conditions.map((c) => c.kind)).toEqual(["flag", "if", "unless"]);
+  });
+
+  it("apply to calls and @unicode, except @first and @last", () => {
+    expect(load({ p: "@flag x\n@call q", q: "" }).get("p")!.steps[0]).toMatchObject({
+      action: { kind: "call", name: "q" },
+      conditions: [{ kind: "flag", name: "x", negated: false }],
+    });
+    expect(step("@if a\n@unicode NFD")).toMatchObject({ action: { kind: "unicode", form: "NFD" } });
+    expect(errors("@first\n@unicode NFC")).toEqual([[1, "@first applies only to rules and tables."]]);
+    expect(load({ p: "@last\n@call p" }).errors).toEqual([
+      { pipeline: "p", line: 1, message: "@last applies only to rules and tables." },
+    ]);
+  });
+
+  it("report @first and @last on one step, or either twice", () => {
+    expect(errors("@first\n@last\na -> b")).toEqual([[2, "A step can have only one of @first and @last."]]);
+    expect(errors("@last\n@last\na -> b")).toEqual([
+      [2, "@last is repeated."],
+      [2, "A step can have only one of @first and @last."],
+    ]);
+  });
+
+  it("report a wrong value", () => {
+    expect(errors("@first x\na -> b")).toEqual([[1, "@first takes no value."]]);
+    expect(errors("@if\na -> b")).toEqual([[1, "@if needs a value."]]);
+    expect(errors("@unless (\na -> b")).toEqual([[1, "Invalid regular expression: /(/: Unterminated group"]]);
+    expect(errors("@flag a-b\na -> b")).toEqual([[1, '"a-b" isn\'t a valid flag name. Use letters, digits and _.']]);
+    expect(errors("@flag !\na -> b")).toEqual([[1, '"" isn\'t a valid flag name. Use letters, digits and _.']]);
+  });
+
+  it("drop their step when they have errors", () => {
+    expect(parse("@if (\na -> b").parsed.steps).toEqual([]);
+  });
+
+  it("must be followed directly by a step", () => {
+    expect(errors("@first\n# c\na -> b")).toEqual([
+      [1, "@first must be followed directly by a step, but a comment comes first."],
+    ]);
+    expect(errors("@if x\n\na -> b")).toEqual([
+      [1, "@if must be followed directly by a step, but a blank line comes first."],
+    ]);
+    expect(errors("a -> b\n@flag x\n@last")).toEqual([
+      [2, "@flag must be followed directly by a step, but the pipeline ends first."],
+      [3, "@last must be followed directly by a step, but the pipeline ends first."],
+    ]);
+  });
+
+  it("aren't reported again when their step is invalid", () => {
+    expect(errors("@first\na->b")).toEqual([[2, 'A rule needs " -> ", with a space on each side.']]);
+    expect(errors("@first\n@bogus\na -> b")).toEqual([[2, "Unknown directive @bogus."]]);
+  });
+});
+
+describe("steps", () => {
+  it("@call runs a pipeline that exists, including itself", () => {
+    const set = load({ p: "@call q\n@call p", q: "a -> b" });
+    expect(set.errors).toEqual([]);
+    expect(set.get("p")!.steps.map((s) => s.action)).toEqual([
+      { kind: "call", name: "q" },
+      { kind: "call", name: "p" },
+    ]);
+  });
+
+  it("@call reports a missing pipeline or name", () => {
+    expect(errors("@call nowhere")).toEqual([[1, 'There\'s no pipeline called "nowhere".']]);
+    expect(errors("@call")).toEqual([[1, "@call needs a pipeline name."]]);
+  });
+
+  it("@unicode takes one of the four normalization forms", () => {
+    for (const form of ["NFC", "NFD", "NFKC", "NFKD"]) {
+      expect(action(`@unicode ${form}`)).toEqual({ kind: "unicode", form });
+    }
+    expect(errors("@unicode nfc")).toEqual([[1, "@unicode needs one of NFC, NFD, NFKC, NFKD."]]);
+    expect(errors("@unicode")).toEqual([[1, "@unicode needs one of NFC, NFD, NFKC, NFKD."]]);
+  });
+
+  it("report unknown directives", () => {
+    expect(errors("@bogus")).toEqual([[1, "Unknown directive @bogus."]]);
+    expect(errors("@")).toEqual([[1, "A directive needs a name after @."]]);
+  });
+});
+
+describe("the pipeline set", () => {
+  it("collects errors from every pipeline, with their names", () => {
+    const set = load({ a: "x->y", b: "@bogus" });
+    expect(set.errors).toEqual([
+      { pipeline: "a", line: 1, message: 'A rule needs " -> ", with a space on each side.' },
+      { pipeline: "b", line: 1, message: "Unknown directive @bogus." },
+    ]);
+  });
+
+  it("checks pipeline names and sources", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: { "a-b": "", c: 3 as unknown as string }, enabled: [] });
+    expect(set.errors).toEqual([
+      { pipeline: "a-b", message: '"a-b" isn\'t a valid pipeline name. Use letters, digits and _.' },
+      { pipeline: "c", message: "A pipeline's source must be a string." },
+    ]);
+    expect(set.has("a-b")).toBe(true);
+    expect(set.has("c")).toBe(false);
+  });
+
+  it("checks that enabled pipelines exist", () => {
+    const set = load({ a: "" }, {}, ["a", "gone"]);
+    expect(set.errors).toEqual([{ message: '"enabled" lists "gone", but there\'s no such pipeline.' }]);
+    expect([...set.enabled]).toEqual(["a", "gone"]);
+  });
+
+  it("gives each pipeline's parsed lines and steps", () => {
+    const set = load({ a: "x -> y" });
+    expect(set.has("a")).toBe(true);
+    expect(set.has("b")).toBe(false);
+    expect(set.get("a")!.steps).toHaveLength(1);
+    expect(set.get("b")).toBeUndefined();
+  });
+});
+
+describe("the design doc's worked examples", () => {
+  const groups: Record<string, PipelineGroup> = {
+    full: "àeiouy",
+    stressed: ["á", "é", "í", "ó", "ú", "ý"],
+    marked: ["à'", "e'", "i'", "o'", "u'", "y'"],
+    voiced: ["dz", "b", "d", "g", "v", "z", "ɣ"],
+    voiceless: ["ts", "p", "t", "k", "f", "s", "x"],
+    ipa: ["cʰ", "c", "tsʰ", "pʰ", "tʰ", "kʰ", "sʰ", "ts", "p", "t", "k", "ɲ", "ç", "ɛ", "ɔ"],
+    roman: ["tj", "dj", "c", "p", "t", "k", "x", "z", "b", "d", "g", "nj", "sj", "ee", "oo"],
+    lenis: ["b", "d", "g"],
+    fortis: ["p", "t", "k"],
+    tone: ["L", "H", "R", "F"],
+    mark: ["̌", "", "́", "̀"],
+  };
+  const set = load(
+    {
+      normalize: "{stressed} -> {marked}\n@call normalize_marked\n{marked} -> {stressed}",
+      normalize_marked: [
+        "@first",
+        "@unless [{full}]",
+        "a -> à",
+        "",
+        "@if '",
+        "@if ^[^{full}]*[{full}][^{full}]*$",
+        "' -> ∅",
+        "",
+        "@first",
+        "@unless '",
+        "@if [{full}].*[{full}]",
+        "∅ -> ' / [{full}] _",
+      ].join("\n"),
+      devoicing: "{voiced} -> {voiceless}",
+      romanize: [
+        "{ipa} -> {roman}",
+        "{lenis} -> {fortis} / _ (?:\\.|$)",
+        "([eo])\\1([LMHRF]) -> $1$2$1",
+        "{tone} -> {mark}",
+        "\\. -> ∅",
+        "@unicode NFC",
+      ].join("\n"),
+    },
+    groups,
+  );
+
+  it("load without errors", () => {
+    expect(set.errors).toEqual([]);
+  });
+
+  it("parse Solerian normalize", () => {
+    expect(set.get("normalize")!.steps.map((s) => s.action.kind)).toEqual(["table", "call", "table"]);
+    expect(show(set.get("normalize_marked")!.steps)).toEqual([
+      expect.objectContaining({ line: 3, position: "first", conditions: [{ kind: "unless", regex: "/[àeiouy]/" }] }),
+      expect.objectContaining({
+        line: 7,
+        position: null,
+        conditions: [
+          { kind: "if", regex: "/'/" },
+          { kind: "if", regex: "/^[^àeiouy]*[àeiouy][^àeiouy]*$/" },
+        ],
+      }),
+      expect.objectContaining({
+        line: 12,
+        position: "first",
+        action: expect.objectContaining({ from: "", to: "'", regex: "/(?<=[àeiouy])/g" }),
+      }),
+    ]);
+  });
+
+  it("parse proto romanize", () => {
+    const steps = set.get("romanize")!.steps;
+    expect(steps.map((s) => s.action.kind)).toEqual(["table", "table", "rule", "table", "rule", "unicode"]);
+    expect(show(steps[0].action)).toMatchObject({ regex: "/(?:tsʰ|cʰ|pʰ|tʰ|kʰ|sʰ|ts|c|p|t|k|ɲ|ç|ɛ|ɔ)/g" });
+  });
+});
