@@ -19,7 +19,7 @@
   "scripts": {
     "build": "rm -rf build && tsc",
     "prepack": "npm run build",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc -p test",
     "lint": "eslint --max-warnings 0 src"
   },
   "files": [

@@ -6,6 +6,6 @@
     "rootDir": "./src",
     "declaration": true
   },
-  "include": ["./src/**/*", "./test/**/*"],
+  "include": ["./src/**/*"],
   "exclude": ["./build/**/*"]
 }
