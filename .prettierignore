@@ -3,3 +3,4 @@
 *.md
 **/build/
 package-lock.json
+.gitlab-ci.yml

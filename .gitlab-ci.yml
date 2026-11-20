@@ -1,0 +1,59 @@
+stages:
+  - build
+  - test
+  - package
+  - deploy
+
+build:
+  image: node:latest
+  stage: build
+  needs: []
+  script:
+    - npm -v && node -v
+    - npm ci
+    - npm run build
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - node_modules/
+      - sites/*/build/
+
+test:
+  image: node:latest
+  stage: test
+  needs:
+    - build
+  allow_failure: true
+  script:
+    - npm run lint
+    - npm run format:check
+    - npm run test
+
+package:
+  stage: package
+  needs:
+    - build
+  script:
+    - cd $CI_PROJECT_DIR/sites/proto-fengrim-web/build && zip -r $CI_PROJECT_DIR/proto-fengrim.zip .
+    - cd $CI_PROJECT_DIR/sites/fengrim-web/build && zip -r $CI_PROJECT_DIR/fengrim.zip .
+    - cd $CI_PROJECT_DIR/sites/solerian-web/build && zip -r $CI_PROJECT_DIR/solerian.zip .
+    - cd $CI_PROJECT_DIR
+    - echo "FORWARD_PROJECT_ID=${CI_PROJECT_ID}" >> build.env
+    - cat build.env
+  artifacts:
+    paths:
+      - proto-fengrim.zip
+      - fengrim.zip
+      - solerian.zip
+    reports:
+      dotenv: build.env
+
+# deploy-proto-fengrim:
+#   stage: deploy
+#   trigger:
+#     project: rymiel/proto-fengrim-web
+#     forward:
+#       pipeline_variables: true
+    
