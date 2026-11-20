@@ -6,12 +6,10 @@ import { generatedFields } from "lang/entry";
 import { useReverseLookup } from "lang/reverse";
 import { STATS_SECTIONS } from "lang/stats";
 
-declare const WEB_VERSION: string;
-
 export const SITE = defineSite({
   language: "Fengrim",
   tag: "x-elf",
-  api: createApiClient({ language: "elf", version: WEB_VERSION }),
+  api: createApiClient({ language: "elf" }),
   languageConfig,
   deriveFields,
   menuLinks: [

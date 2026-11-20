@@ -1,9 +1,7 @@
 import { ApiData, BaseEntry, createApiClient, transformEntries } from "@rymiel/conlang-web-components";
 
-declare const WEB_VERSION: string;
-
 export const MODERN = "https://fengrim.rymiel.space";
-export const MODERN_API = createApiClient({ language: "elf", version: WEB_VERSION });
+export const MODERN_API = createApiClient({ language: "elf" });
 
 export enum Modern {
   NO,

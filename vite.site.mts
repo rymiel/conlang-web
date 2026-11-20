@@ -1,11 +1,16 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { defaultClientConditions, defineConfig, UserConfig } from "vite";
+import { defineConfig, UserConfig } from "vite";
 
-function readVersion(path: string): string {
-  return JSON.parse(readFileSync(path, "utf8")).version;
+function buildInfo() {
+  const { CI_COMMIT_SHA, CI_COMMIT_SHORT_SHA, CI_COMMIT_TIMESTAMP, CI_PROJECT_URL } = process.env;
+  if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL) return null;
+  return {
+    commit: CI_COMMIT_SHORT_SHA,
+    date: CI_COMMIT_TIMESTAMP.slice(0, 10),
+    url: `${CI_PROJECT_URL}/-/commit/${CI_COMMIT_SHA}`,
+  };
 }
 
 export function siteConfig(dir: string): UserConfig {
@@ -13,13 +18,8 @@ export function siteConfig(dir: string): UserConfig {
     root: resolve(dir, "src"),
     publicDir: resolve(dir, "static"),
     plugins: [react()],
-    resolve: { tsconfigPaths: true, conditions: ["source", ...defaultClientConditions] },
-    define: {
-      WEB_VERSION: JSON.stringify(readVersion(resolve(dir, "package.json"))),
-      CWC_VERSION: JSON.stringify(
-        readVersion(resolve(import.meta.dirname, "packages/conlang-web-components/package.json")),
-      ),
-    },
+    resolve: { tsconfigPaths: true },
+    define: { BUILD_INFO: JSON.stringify(buildInfo()) },
     server: { port: 3002, strictPort: true, host: true },
     build: { outDir: resolve(dir, "build"), emptyOutDir: true, assetsDir: "static" },
   });

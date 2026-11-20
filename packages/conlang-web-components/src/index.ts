@@ -56,7 +56,6 @@ export { useData, useSite } from "./site/context";
 export { defineSite } from "./site/define";
 export { transformEntries } from "./site/transform";
 export { showError, showSuccess } from "./site/toast";
-export type { SiteVersions } from "./site/render";
 export { renderSite } from "./site/render";
 export { columns, increment, PartsContent, seedTally, SyllableContent } from "./site/stats";
 export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";

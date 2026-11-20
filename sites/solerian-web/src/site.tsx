@@ -8,12 +8,10 @@ import { STATS_SECTIONS } from "lang/stats";
 import { useValidationCandidates, validateLocal, validationValue } from "lang/validation";
 import NumbersPage from "page/NumbersPage";
 
-declare const WEB_VERSION: string;
-
 export const SITE = defineSite({
   language: "Solerian",
   tag: "x-sol",
-  api: createApiClient({ language: "solerian", version: WEB_VERSION }),
+  api: createApiClient({ language: "solerian" }),
   languageConfig,
   deriveFields,
   menuLinks: [

@@ -6,12 +6,10 @@ import { entryStatus, EXTRA_EDIT_FIELDS, generatedFields, useNewWordExtra } from
 import { STATS_SECTIONS } from "lang/stats";
 import CorrespondencePage from "page/CorrespondencePage";
 
-declare const WEB_VERSION: string;
-
 export const SITE = defineSite({
   language: "Proto-Fengrim",
   tag: "x-pelf",
-  api: createApiClient({ language: "proto-elf", version: WEB_VERSION }),
+  api: createApiClient({ language: "proto-elf" }),
   languageConfig,
   deriveFields,
   menuLinks: [

@@ -1,3 +1,5 @@
+import { buildInfo } from "./site/build";
+
 export class CustomApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -18,18 +20,15 @@ interface ApiClientConfig {
     prod?: string;
   };
   language: string;
-  version: string;
 }
 
 export class ApiClient {
   #base: string;
   #language: string;
-  #version: string;
 
-  constructor(config: { base: string; language: string; version: string }) {
+  constructor(config: { base: string; language: string }) {
     this.#base = config.base;
     this.#language = config.language;
-    this.#version = config.version;
   }
 
   async general<T>(endpoint: string, method?: HTTPMethod, body?: Body): Promise<T> {
@@ -50,7 +49,7 @@ export class ApiClient {
     if (key !== null) {
       headers.set("Authorization", key);
     }
-    headers.set("X-Solerian-Client", `cwc/1.0 ${this.#language}/${this.#version} rymiel`);
+    headers.set("X-Solerian-Client", `cwc/2.0 ${this.#language}/${buildInfo()?.commit ?? "dev"} rymiel`);
 
     if (body instanceof FormData) {
       formBody = body;

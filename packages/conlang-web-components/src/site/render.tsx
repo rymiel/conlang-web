@@ -27,15 +27,11 @@ import UserOnly from "../components/UserOnly";
 import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
 import { Login, Logout, User, UserProvider } from "../providers/user";
+import { buildInfo } from "./build";
 import { SiteContext, useSite } from "./context";
 import { SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
 import { RouteHandle, Site } from "./types";
-
-export interface SiteVersions {
-  readonly webVersion: string;
-  readonly cwcVersion: string;
-}
 
 function Menu() {
   const { menuLinks, privateMenuLinks } = useSite();
@@ -78,7 +74,15 @@ function usePageTitle(): string | undefined {
   return undefined;
 }
 
-function App({ children, versions }: PropsWithChildren<{ versions: SiteVersions }>) {
+function Build() {
+  const build = buildInfo();
+  if (!build) return "dev build";
+  return <>
+    build <a href={build.url}>{build.commit}</a> ({build.date})
+  </>;
+}
+
+function App({ children }: PropsWithChildren) {
   const { language, api } = useSite();
   const [version, setVersion] = useState<string | null>(null);
   const user = useContext(User);
@@ -125,8 +129,7 @@ function App({ children, versions }: PropsWithChildren<{ versions: SiteVersions 
     <footer className={Classes.DARK}>
       <small>
         <p>
-          <span className="small-caps">{language}</span> by rymiel, web version {versions.webVersion}, cwc version{" "}
-          {versions.cwcVersion}
+          <span className="small-caps">{language}</span> by rymiel, <Build />
           {version && `, api version ${version}`}
         </p>
       </small>
@@ -134,12 +137,12 @@ function App({ children, versions }: PropsWithChildren<{ versions: SiteVersions 
   </>;
 }
 
-export function renderSite(site: Site, versions: SiteVersions) {
+export function renderSite(site: Site) {
   const router = createBrowserRouter([
     {
       path: "/",
-      element: <App versions={versions} />,
-      errorElement: <App versions={versions}>
+      element: <App />,
+      errorElement: <App>
         <ErrorPage />
       </App>,
       children: [...SHARED_ROUTES, ...site.routes],
