@@ -16,14 +16,13 @@ default:
       paths:
         - node_modules/
         - .npm/
-  before_script:
-    - npm ci --cache .npm --prefer-offline
 
 build:
   stage: build
   needs: []
   script:
     - npm -v && node -v
+    - npm ci --cache .npm --prefer-offline
     - npm run build
 
 test:
@@ -54,10 +53,13 @@ package:
     reports:
       dotenv: build.env
 
-# deploy-proto-fengrim:
-#   stage: deploy
-#   trigger:
-#     project: rymiel/proto-fengrim-web
-#     forward:
-#       pipeline_variables: true
+deploy-proto-fengrim:
+  stage: deploy
+  needs:
+    - package
+  trigger:
+    project: rymiel/proto-fengrim-web
+    branch: deploy
+    forward:
+      pipeline_variables: true
     
