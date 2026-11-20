@@ -550,7 +550,6 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
         />
         <div className="pipelines-nav">
           <Button
-            variant="minimal"
             alignText="start"
             fill
             icon="variable"
@@ -567,7 +566,6 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
           {names.map((name) => <div className="pipelines-nav-row" key={name}>
             <Button
-              variant="minimal"
               alignText="start"
               fill
               icon="flow-linear"
