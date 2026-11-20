@@ -1,3 +1,5 @@
+import type { Flags } from "./soundChange";
+
 export type PipelineGroup = string | readonly string[];
 
 export interface PipelinesConfig {
@@ -14,6 +16,8 @@ const FLAG_NAME = /^[A-Za-z0-9_]+$/;
 const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
 const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
 const MAX_DEPTH = 20;
+export const MAX_STEPS = 10_000;
+export const MAX_CALL_DEPTH = 1_000;
 const EMPTY = "∅";
 
 export const UNICODE_FORMS = ["NFC", "NFD", "NFKC", "NFKD"] as const;
@@ -450,6 +454,121 @@ function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
   return expander;
 }
 
+export interface StackFrame {
+  readonly pipeline: string;
+  readonly line: number;
+}
+
+export class PipelineRunError extends Error {
+  readonly callStack: readonly StackFrame[];
+
+  constructor(message: string, callStack: readonly StackFrame[]) {
+    super(message);
+    this.name = "PipelineRunError";
+    this.callStack = callStack;
+  }
+}
+
+export interface TraceStep {
+  readonly pipeline: string;
+  readonly line: number;
+  readonly result: string;
+  readonly calls?: readonly TraceStep[];
+}
+
+export interface Trace {
+  readonly result: string;
+  readonly steps: readonly TraceStep[];
+}
+
+const stickyCopies = new WeakMap<RegExp, RegExp>();
+
+function sticky(regex: RegExp): RegExp {
+  let copy = stickyCopies.get(regex);
+  if (copy === undefined) {
+    copy = new RegExp(regex.source, regex.flags.replace("g", "") + "y");
+    stickyCopies.set(regex, copy);
+  }
+  return copy;
+}
+
+function replaceAt(
+  word: string,
+  regex: RegExp,
+  position: Position | null,
+  replace: (word: string, regex: RegExp) => string,
+): string {
+  if (position === null) return replace(word, regex);
+  const matches = [...word.matchAll(regex)];
+  if (matches.length === 0) return word;
+  const copy = sticky(regex);
+  copy.lastIndex = (position === "first" ? matches[0] : matches[matches.length - 1]).index;
+  return replace(word, copy);
+}
+
+function holds(condition: Condition, word: string, flags: Flags): boolean {
+  switch (condition.kind) {
+    case "if":
+      return condition.regex.test(word);
+    case "unless":
+      return !condition.regex.test(word);
+    case "flag":
+      return (flags[condition.name] === true) !== condition.negated;
+  }
+}
+
+class PipelineRunner {
+  readonly #pipelines: ReadonlyMap<string, ParsedPipeline>;
+  readonly #flags: Flags;
+  #steps = 0;
+
+  constructor(pipelines: ReadonlyMap<string, ParsedPipeline>, flags: Flags) {
+    this.#pipelines = pipelines;
+    this.#flags = flags;
+  }
+
+  public run(name: string, word: string, stack: readonly StackFrame[], trace: TraceStep[] | null): string {
+    const pipeline = this.#pipelines.get(name);
+    if (pipeline === undefined) throw new Error(`There's no pipeline called "${name}".`);
+    for (const step of pipeline.steps) {
+      if (++this.#steps > MAX_STEPS) {
+        throw new PipelineRunError(`More than ${MAX_STEPS} steps ran.`, [
+          ...stack,
+          { pipeline: name, line: step.line },
+        ]);
+      }
+      if (!step.conditions.every((c) => holds(c, word, this.#flags))) continue;
+      const before = word;
+      const calls: TraceStep[] | null = trace !== null && step.action.kind === "call" ? [] : null;
+      word = this.#apply(name, step, word, stack, calls);
+      if (trace !== null && word !== before) {
+        const traced = { pipeline: name, line: step.line, result: word };
+        trace.push(calls === null ? traced : { ...traced, calls });
+      }
+    }
+    return word;
+  }
+
+  #apply(name: string, step: Step, word: string, stack: readonly StackFrame[], calls: TraceStep[] | null): string {
+    const action = step.action;
+    switch (action.kind) {
+      case "rule":
+        return replaceAt(word, action.regex, step.position, (w, r) => w.replace(r, action.to));
+      case "table":
+        return replaceAt(word, action.regex, step.position, (w, r) => w.replace(r, (m) => action.map.get(m) ?? m));
+      case "unicode":
+        return word.normalize(action.form);
+      case "call": {
+        const inner = [...stack, { pipeline: name, line: step.line }];
+        if (inner.length > MAX_CALL_DEPTH) {
+          throw new PipelineRunError(`Calls are nested more than ${MAX_CALL_DEPTH} deep.`, inner);
+        }
+        return this.run(action.name, word, inner, calls);
+      }
+    }
+  }
+}
+
 export class PipelineSet {
   readonly #pipelines = new Map<string, ParsedPipeline>();
   readonly errors: readonly PipelineError[];
@@ -487,5 +606,20 @@ export class PipelineSet {
 
   public get(name: string): ParsedPipeline | undefined {
     return this.#pipelines.get(name);
+  }
+
+  #runner(flags: Flags): PipelineRunner {
+    if (this.errors.length > 0) throw new Error("The pipelines can't run while they have errors.");
+    return new PipelineRunner(this.#pipelines, flags);
+  }
+
+  public run(name: string, word: string, flags: Flags = {}): string {
+    return this.#runner(flags).run(name, word, [], null);
+  }
+
+  public trace(name: string, word: string, flags: Flags = {}): Trace {
+    const steps: TraceStep[] = [];
+    const result = this.#runner(flags).run(name, word, [], steps);
+    return { result, steps };
   }
 }
