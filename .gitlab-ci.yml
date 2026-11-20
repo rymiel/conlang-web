@@ -4,24 +4,30 @@ stages:
   - package
   - deploy
 
-build:
+default:
   image: node:latest
+  cache:
+    - key: build-${CI_JOB_ID}
+      paths:
+        - sites/*/build/
+    - key:
+        files:
+          - package-lock.json
+      paths:
+        - node_modules/
+        - .npm/
+  before_script:
+    - npm ci --cache .npm --prefer-offline
+
+build:
   stage: build
   needs: []
   script:
     - npm -v && node -v
     - npm ci
     - npm run build
-  cache:
-    key:
-      files:
-        - package-lock.json
-    paths:
-      - node_modules/
-      - sites/*/build/
 
 test:
-  image: node:latest
   stage: test
   needs:
     - build
@@ -40,7 +46,7 @@ package:
     - cd $CI_PROJECT_DIR/sites/fengrim-web/build && zip -r $CI_PROJECT_DIR/fengrim.zip .
     - cd $CI_PROJECT_DIR/sites/solerian-web/build && zip -r $CI_PROJECT_DIR/solerian.zip .
     - cd $CI_PROJECT_DIR
-    - echo "FORWARD_PROJECT_ID=${CI_PROJECT_ID}" >> build.env
+    - echo "FORWARD_JOB_ID=${CI_JOB_ID}" >> build.env
     - cat build.env
   artifacts:
     paths:
