@@ -62,4 +62,24 @@ deploy-proto-fengrim:
     branch: deploy
     forward:
       pipeline_variables: true
+
+deploy-fengrim:
+  stage: deploy
+  needs:
+    - package
+  trigger:
+    project: rymiel/fengrim-web
+    branch: deploy
+    forward:
+      pipeline_variables: true
+
+deploy-solerian:
+  stage: deploy
+  needs:
+    - package
+  trigger:
+    project: rymiel/solerian-web
+    branch: deploy
+    forward:
+      pipeline_variables: true
     
