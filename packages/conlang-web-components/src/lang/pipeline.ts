@@ -12,7 +12,7 @@ export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, pipelines: {}, e
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
-const FLAG_NAME = /^[A-Za-z0-9_]+$/;
+export const FLAG_NAME = /^[A-Za-z0-9_]+$/;
 const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
 const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
 const MAX_DEPTH = 20;
@@ -611,6 +611,18 @@ export class PipelineSet {
 
   public get(name: string): ParsedPipeline | undefined {
     return this.#pipelines.get(name);
+  }
+
+  public get flags(): readonly string[] {
+    const names = new Set<string>();
+    for (const pipeline of this.#pipelines.values()) {
+      for (const line of pipeline.lines) {
+        if (line.kind !== "modifier" || line.name !== "flag" || line.value === null) continue;
+        const name = line.value.replace(/^!/, "");
+        if (FLAG_NAME.test(name)) names.add(name);
+      }
+    }
+    return [...names].sort();
   }
 
   #runner(flags: Flags): PipelineRunner {

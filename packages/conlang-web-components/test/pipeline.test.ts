@@ -427,6 +427,11 @@ describe("the pipeline set", () => {
     expect([...set.enabled]).toEqual(["a", "gone"]);
   });
 
+  it("lists the flags that @flag lines use, sorted, once each", () => {
+    const set = load({ a: "@flag x\n@flag !beta\na -> b", b: "@flag !x\n@flag alpha\nc -> d\n@flag a-b\nx -> y" });
+    expect(set.flags).toEqual(["alpha", "beta", "x"]);
+  });
+
   it("gives each pipeline's parsed lines and steps", () => {
     const set = load({ a: "x -> y" });
     expect(set.has("a")).toBe(true);

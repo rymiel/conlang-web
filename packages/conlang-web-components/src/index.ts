@@ -77,6 +77,7 @@ export {
   type TraceStep,
   type StackFrame,
   type SoundChangeHooks,
+  FLAG_NAME,
   PipelineRunError,
   PipelineSet,
   DEFAULT_PIPELINES,
