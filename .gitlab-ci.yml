@@ -41,17 +41,16 @@ package:
   needs:
     - build
   script:
-    - cd $CI_PROJECT_DIR/sites/proto-fengrim-web/build && zip -r $CI_PROJECT_DIR/proto-fengrim.zip .
-    - cd $CI_PROJECT_DIR/sites/fengrim-web/build && zip -r $CI_PROJECT_DIR/fengrim.zip .
-    - cd $CI_PROJECT_DIR/sites/solerian-web/build && zip -r $CI_PROJECT_DIR/solerian.zip .
-    - cd $CI_PROJECT_DIR
+    - tar -cvzf proto-fengrim.tar.gz -C sites/proto-fengrim-web/build/ .
+    - tar -cvzf fengrim.tar.gz -C sites/fengrim-web/build/ .
+    - tar -cvzf solerian.tar.gz -C sites/solerian-web/build/ .
     - echo "FORWARD_JOB_ID=${CI_JOB_ID}" >> build.env
     - cat build.env
   artifacts:
     paths:
-      - proto-fengrim.zip
-      - fengrim.zip
-      - solerian.zip
+      - proto-fengrim.tar.gz
+      - fengrim.tar.gz
+      - solerian.tar.gz
     reports:
       dotenv: build.env
 
