@@ -7,7 +7,16 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["**/build/", "**/vite.config.mts", "vite.site.mts", "eslint.config.mjs", "prettier-no-jsx-parens.mjs"] },
+  {
+    ignores: [
+      "**/build/",
+      "**/vite.config.mts",
+      "vite.site.mts",
+      "vitest.config.mts",
+      "eslint.config.mjs",
+      "prettier-no-jsx-parens.mjs",
+    ],
+  },
   js.configs.recommended,
   react.configs.flat.recommended,
   react.configs.flat["jsx-runtime"],
