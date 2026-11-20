@@ -3,6 +3,7 @@ import {
   configOrEmpty,
   DEFAULT_SOUND_CHANGE,
   LanguageConfig,
+  SoundChangeHooks,
   SoundChangeInstance,
 } from "@rymiel/conlang-web-components";
 
@@ -18,12 +19,16 @@ declare module "@rymiel/conlang-web-components" {
 
 export function languageConfig(config: ApiConfig): LanguageConfig {
   const syllable = new SyllableInstance(configOrEmpty(config.syllable, DEFAULT_SYLLABLE));
+  const soundChangeHooks: SoundChangeHooks = {
+    initialize: (word) => syllablesToIPA(syllable.syllabify(word)),
+    finalize: (word) => word,
+  };
   const soundChange = new SoundChangeInstance(
     configOrEmpty(config.sound_change, DEFAULT_SOUND_CHANGE),
-    (word: string) => syllablesToIPA(syllable.syllabify(word)),
-    (word: string) => word,
+    soundChangeHooks.initialize,
+    soundChangeHooks.finalize,
   );
   const script = () => "no script :("; //TODO
   const hasScript = false;
-  return { soundChange, syllable, script, hasScript };
+  return { soundChange, soundChangeHooks, syllable, script, hasScript };
 }

@@ -3,6 +3,7 @@ import {
   configOrEmpty,
   DEFAULT_SOUND_CHANGE,
   LanguageConfig,
+  SoundChangeHooks,
   SoundChangeInstance,
 } from "@rymiel/conlang-web-components";
 
@@ -12,9 +13,8 @@ import { LegacySoundChangeConfig, LegacySoundChangeInstance } from "lang/soundCh
 import { applyKnownStress } from "./inflection";
 
 export function languageConfig(config: ApiConfig): LanguageConfig {
-  const soundChange = new SoundChangeInstance(
-    configOrEmpty(config.sound_change, DEFAULT_SOUND_CHANGE),
-    (word: string, { markStress }) => {
+  const soundChangeHooks: SoundChangeHooks = {
+    initialize: (word, { markStress }) => {
       word = word.toLowerCase();
       if (markStress) {
         word = applyKnownStress(word);
@@ -30,7 +30,7 @@ export function languageConfig(config: ApiConfig): LanguageConfig {
       }
       return LEGACY_SOUND_CHANGE.preUnromanize(word);
     },
-    (word: string, { markStress }) => {
+    finalize: (word, { markStress }) => {
       if (markStress === undefined) {
         if (word.includes("‿")) {
           let [prefix, rest] = word.split("‿");
@@ -42,10 +42,15 @@ export function languageConfig(config: ApiConfig): LanguageConfig {
       }
       return LEGACY_SOUND_CHANGE.syllabify(word, markStress);
     },
+  };
+  const soundChange = new SoundChangeInstance(
+    configOrEmpty(config.sound_change, DEFAULT_SOUND_CHANGE),
+    soundChangeHooks.initialize,
+    soundChangeHooks.finalize,
   );
   const script = scriptMultiUnicode;
   const hasScript = true;
-  return { soundChange, script, hasScript };
+  return { soundChange, soundChangeHooks, script, hasScript };
 }
 
 const LEGACY_SOUND_CHANGE_CONFIG: LegacySoundChangeConfig = {

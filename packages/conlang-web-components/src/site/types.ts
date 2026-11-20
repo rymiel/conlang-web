@@ -5,6 +5,7 @@ import { Params, RouteObject } from "react-router-dom";
 import { ApiClient } from "../api";
 import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord } from "../apiTypes";
 import { GenerationInstance } from "../lang/generation";
+import { SoundChangeHooks } from "../lang/pipeline";
 import { SoundChangeInstance } from "../lang/soundChange";
 import { KeyValue } from "../providers/config";
 
@@ -49,6 +50,7 @@ export interface LangData {
 export interface LangConfigData extends LangConfigFields {
   config: ApiConfig;
   soundChange: SoundChangeInstance;
+  soundChangeHooks: SoundChangeHooks;
   generation: GenerationInstance;
   abbreviations: KeyValue;
   parts: KeyValue;
@@ -58,7 +60,8 @@ export interface LangConfigData extends LangConfigFields {
   hasScript: boolean;
 }
 
-export type LanguageConfig = Pick<LangConfigData, "soundChange" | "script" | "hasScript"> & LangConfigFields;
+export type LanguageConfig = Pick<LangConfigData, "soundChange" | "soundChangeHooks" | "script" | "hasScript"> &
+  LangConfigFields;
 
 export type DerivedFields = Pick<FullEntry, "disp" | "ipa"> & LangEntryFields;
 

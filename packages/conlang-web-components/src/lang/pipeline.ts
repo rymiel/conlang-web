@@ -454,6 +454,11 @@ function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
   return expander;
 }
 
+export interface SoundChangeHooks {
+  readonly initialize: (word: string, flags: Flags) => string;
+  readonly finalize: (word: string, flags: Flags) => string;
+}
+
 export interface StackFrame {
   readonly pipeline: string;
   readonly line: number;
