@@ -20,6 +20,7 @@ import { useBlocker } from "react-router-dom";
 import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
+import { importLegacySoundChange } from "../lang/legacyImport";
 import {
   DEFAULT_PIPELINES,
   GROUP_NAME,
@@ -32,7 +33,7 @@ import {
   PipelinesConfig,
   PipelineSet,
 } from "../lang/pipeline";
-import { Change, DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
+import { DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
 import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -85,24 +86,6 @@ function textToList(text: string): readonly string[] {
     .map((i) => i.trim())
     .filter((i) => i !== "")
     .map((i) => (i === EMPTY_ITEM ? "" : i));
-}
-
-function legacyRuleToString([from, to, left, right]: Change): string {
-  from = from === "" ? "∅" : from;
-  to = to === "" ? "∅" : to;
-  if (left === null && right === null) {
-    return `${from} -> ${to}`;
-  } else {
-    left = left === null ? "" : ` ${left}`;
-    right = right === null ? "" : ` ${right}`;
-    return `${from} -> ${to} /${left} _${right}`;
-  }
-}
-
-function importLegacy(legacy: SoundChangeConfig): Pick<PipelinesConfig, "groups" | "pipelines"> {
-  const groups = Object.entries(legacy.groups).filter((e): e is [string, string] => e[1] !== undefined);
-  const source = legacy.changes.map(legacyRuleToString).join("\n");
-  return { groups: Object.fromEntries(groups), pipelines: { sound_change: source } };
 }
 
 function NameInput({ name, check, onRename }: { name: string; check: NameCheck; onRename: (name: string) => void }) {
@@ -523,7 +506,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
     }));
 
   const runImport = () => {
-    setDraft((d) => ({ ...d, ...importLegacy(legacy) }));
+    setDraft((d) => ({ ...d, ...importLegacySoundChange(legacy) }));
     setGeneration((g) => g + 1);
     setSelected("sound_change");
   };
