@@ -1,31 +1,17 @@
 {
   "name": "@rymiel/conlang-web-components",
-  "version": "3.1.3",
-  "description": "",
+  "private": true,
   "license": "UNLICENSED",
   "author": "Emilia Kond",
   "type": "module",
-  "main": "build/index.js",
-  "types": "build/index.d.ts",
   "exports": {
-    ".": {
-      "source": "./src/index.ts",
-      "types": "./build/index.d.ts",
-      "default": "./build/index.js"
-    },
-    "./src/*": "./src/*",
-    "./package.json": "./package.json"
+    ".": "./src/index.ts",
+    "./src/*": "./src/*"
   },
   "scripts": {
-    "build": "rm -rf build && tsc",
-    "prepack": "npm run build",
-    "typecheck": "tsc --noEmit -p . && tsc -p test",
+    "typecheck": "tsc -p .",
     "lint": "eslint --max-warnings 0 src"
   },
-  "files": [
-    "build/",
-    "src/"
-  ],
   "dependencies": {
     "@json-edit-react/themes": "^1.0.0",
     "json-edit-react": "^2.0.5",
@@ -46,8 +32,5 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5"
-  },
-  "publishConfig": {
-    "@rymiel:registry": "https://gitlab.com/api/v4/projects/69944965/packages/npm/"
   }
 }
