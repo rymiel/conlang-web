@@ -160,6 +160,78 @@
   font-size: 0.9em;
 }
 
+.pipeline-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: flex-start;
+}
+
+.pipeline-editor {
+  flex: 1 1 28rem;
+  min-width: 0;
+}
+
+.pipeline-try {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.pipeline-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.pipeline-flags .bp6-checkbox {
+  margin: 0;
+}
+
+.pipeline-flags .pipeline-new {
+  width: 12rem;
+}
+
+.pipeline-try-result {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.1em;
+}
+
+.pipeline-try > .pipeline-try-result {
+  font-size: 1.4em;
+}
+
+.pipeline-try-word + .pipeline-try-word {
+  border-top: 1px solid rgb(128 128 128 / 0.25);
+  margin-top: 0.75rem;
+}
+
+.pipeline-try-stack {
+  font-family: monospace;
+  margin-top: 0.25rem;
+}
+
+.pipeline-trace {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.25rem;
+  align-items: baseline;
+}
+
+.pipeline-trace-line {
+  overflow-wrap: anywhere;
+}
+
+.pipeline-trace-pipeline {
+  font-size: 0.7em;
+}
+
+.pipeline-trace-result {
+  white-space: nowrap;
+}
+
 @media (max-width: 690px) {
   .pipelines {
     grid-template-columns: minmax(0, 1fr);

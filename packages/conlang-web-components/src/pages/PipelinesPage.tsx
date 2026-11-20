@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Callout,
+  Checkbox,
   Classes,
   Code,
   ControlGroup,
@@ -23,6 +24,7 @@ import PendingFieldset from "../components/PendingFieldset";
 import { importLegacySoundChange } from "../lang/legacyImport";
 import {
   DEFAULT_PIPELINES,
+  FLAG_NAME,
   GROUP_NAME,
   ParsedPipeline,
   ParsedRule,
@@ -30,10 +32,15 @@ import {
   PipelineError,
   PipelineGroup,
   PipelineLine,
+  PipelineRunError,
   PipelinesConfig,
   PipelineSet,
+  SoundChangeHooks,
+  StackFrame,
+  Trace,
+  TraceStep,
 } from "../lang/pipeline";
-import { DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
+import { DEFAULT_SOUND_CHANGE, Flags, SoundChangeConfig } from "../lang/soundChange";
 import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -431,6 +438,141 @@ function PipelineEditor(props: PipelineEditorProps) {
   </div>;
 }
 
+interface WordRun {
+  readonly word: string;
+  readonly start: string;
+  readonly trace: Trace | null;
+  readonly end: string | null;
+  readonly error: Error | null;
+}
+
+function runWord(set: PipelineSet, name: string, word: string, flags: Flags, hooks: SoundChangeHooks | null): WordRun {
+  let start = word;
+  try {
+    start = hooks === null ? word : hooks.initialize(word, flags);
+    const trace = set.trace(name, start, flags);
+    const end = hooks === null ? trace.result : hooks.finalize(trace.result, flags);
+    return { word, start, trace, end, error: null };
+  } catch (err) {
+    return { word, start, trace: null, end: null, error: err instanceof Error ? err : new Error(String(err)) };
+  }
+}
+
+function formatStack(stack: readonly StackFrame[]): string {
+  const frames = stack.map((f) => `${f.pipeline}:${f.line}`);
+  if (frames.length <= 8) return frames.join(" → ");
+  return [...frames.slice(0, 4), `… ${frames.length - 7} more …`, ...frames.slice(-3)].join(" → ");
+}
+
+interface TraceRowsProps {
+  steps: readonly TraceStep[];
+  set: PipelineSet;
+  depth: number;
+  onCall: (name: string) => void;
+}
+function TraceRows({ steps, set, depth, onCall }: TraceRowsProps) {
+  return steps.map((step, i) => {
+    const line = set.get(step.pipeline)?.lines[step.line - 1];
+    return <Fragment key={i}>
+      <span className="pipeline-line-number">
+        {depth > 0 && <span className="pipeline-trace-pipeline">{step.pipeline}:</span>}
+        {step.line}
+      </span>
+      <div className="pipeline-trace-line" style={{ paddingLeft: `${depth}rem` }}>
+        {line !== undefined && <LineContent line={line} onCall={onCall} />}
+      </div>
+      <span className="pipeline-trace-result">{step.calls === undefined && step.result}</span>
+      {step.calls !== undefined && <TraceRows steps={step.calls} set={set} depth={depth + 1} onCall={onCall} />}
+    </Fragment>;
+  });
+}
+
+function TraceNote({ label, result }: { label: string; result?: string }) {
+  return <>
+    <span />
+    <i className={Classes.TEXT_MUTED}>{label}</i>
+    <span className="pipeline-trace-result">{result}</span>
+  </>;
+}
+
+interface WordTraceProps {
+  run: WordRun;
+  set: PipelineSet;
+  hooks: boolean;
+  onCall: (name: string) => void;
+}
+function WordTrace({ run, set, hooks, onCall }: WordTraceProps) {
+  const { word, start, trace, end, error } = run;
+  return <div className="pipeline-try-word">
+    <p className="pipeline-try-result">
+      {word} → <b>{end ?? "?"}</b>
+    </p>
+    {error !== null ? (
+      <Callout intent="danger" icon="error" className="pipeline-errors">
+        {error.message}
+        {error instanceof PipelineRunError && <div className="pipeline-try-stack">{formatStack(error.callStack)}</div>}
+      </Callout>
+    ) : (
+      <div className="pipeline-trace">
+        {hooks && <TraceNote label="initialize" result={start} />}
+        {trace !== null && <TraceRows steps={trace.steps} set={set} depth={0} onCall={onCall} />}
+        {trace !== null && trace.steps.length === 0 && <TraceNote label="no changes" />}
+        {hooks && trace !== null && end !== trace.result && <TraceNote label="finalize" result={end ?? ""} />}
+      </div>
+    )}
+  </div>;
+}
+
+interface TryPanelProps {
+  set: PipelineSet;
+  name: string;
+  hooks: SoundChangeHooks | null;
+  blocked: string | null;
+  input: string;
+  setInput: (input: string) => void;
+  flags: Flags;
+  flagNames: readonly string[];
+  setFlag: (name: string, on: boolean) => void;
+  addFlag: (name: string) => void;
+  onCall: (name: string) => void;
+}
+function TryPanel(props: TryPanelProps) {
+  const { set, name, hooks, blocked, input, setInput, flags, flagNames, setFlag, addFlag, onCall } = props;
+  const words = input.split(" ").filter((w) => w !== "");
+  const runs = blocked === null ? words.map((w) => runWord(set, name, w, flags, hooks)) : [];
+  const flagCheck = nameCheck(FLAG_NAME, "letters, digits and _", flagNames);
+
+  return <div className="pipeline-try">
+    <InputGroup
+      size="large"
+      value={input}
+      placeholder={`Try ${name} on a word or a phrase…`}
+      spellCheck={false}
+      onValueChange={setInput}
+      rightElement={
+        input === "" ? undefined : (
+          <Button variant="minimal" icon="cross" intent="danger" aria-label="Clear" onClick={() => setInput("")} />
+        )
+      }
+    />
+    <div className="pipeline-flags">
+      {flagNames.map((f) => <Checkbox
+        key={f}
+        inline
+        label={f}
+        checked={flags[f] === true}
+        onChange={(e) => setFlag(f, e.currentTarget.checked)}
+      />)}
+      <NewName check={flagCheck} placeholder="Add a flag" onCreate={addFlag} />
+    </div>
+    {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
+    {runs.length > 1 && <p className="pipeline-try-result">
+      {input.trim()} → <b>{runs.map((r) => r.end ?? "?").join(" ")}</b>
+    </p>}
+    {runs.map((run, i) => <WordTrace key={i} run={run} set={set} hooks={hooks !== null} onCall={onCall} />)}
+  </div>;
+}
+
 function Status({ modified, errors }: { modified: boolean; errors: number }) {
   if (!modified && errors === 0) return null;
   return <span className="pipelines-status">
@@ -447,8 +589,11 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const [confirmForget, setConfirmForget] = useState(false);
+  const [tryInput, setTryInput] = useState("");
+  const [flags, setFlags] = useState<Flags>({});
+  const [extraFlags, setExtraFlags] = useState<readonly string[]>([]);
   const [saving, runSave] = useAction();
-  const { refresh } = useData();
+  const { refresh, config } = useData();
   const { api } = useSite();
 
   const dirty = !sameConfig(draft, saved);
@@ -597,20 +742,41 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
             setGroups={(groups) => setDraft((d) => ({ ...d, groups }))}
           />
         ) : (
-          <PipelineEditor
-            key={`${generation}:${current}`}
-            name={current}
-            source={draft.pipelines[current]}
-            parsed={set.get(current)}
-            errors={errorsFor(current)}
-            editing={editing.has(current)}
-            check={pipelineCheck}
-            setEditing={(on) => setPipelineEditing(current, on)}
-            setSource={(source) => setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [current]: source } }))}
-            onRename={(to) => renamePipeline(current, to)}
-            onDelete={() => deletePipeline(current)}
-            onCall={(name) => set.has(name) && setSelected(name)}
-          />
+          <div className="pipeline-workspace">
+            <PipelineEditor
+              key={`${generation}:${current}`}
+              name={current}
+              source={draft.pipelines[current]}
+              parsed={set.get(current)}
+              errors={errorsFor(current)}
+              editing={editing.has(current)}
+              check={pipelineCheck}
+              setEditing={(on) => setPipelineEditing(current, on)}
+              setSource={(source) => setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [current]: source } }))}
+              onRename={(to) => renamePipeline(current, to)}
+              onDelete={() => deletePipeline(current)}
+              onCall={(name) => set.has(name) && setSelected(name)}
+            />
+            <TryPanel
+              set={set}
+              name={current}
+              hooks={current === "sound_change" ? config.soundChangeHooks : null}
+              blocked={
+                editing.has(current)
+                  ? "Validate the pipeline to try it."
+                  : set.errors.length > 0
+                    ? `Fix ${plural(set.errors.length, "error")} to try the pipeline.`
+                    : null
+              }
+              input={tryInput}
+              setInput={setTryInput}
+              flags={flags}
+              flagNames={[...set.flags, ...extraFlags.filter((f) => !set.flags.includes(f))]}
+              setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
+              addFlag={(name) => setExtraFlags((f) => [...f, name])}
+              onCall={(name) => set.has(name) && setSelected(name)}
+            />
+          </div>
         )}
       </div>
     </div>
