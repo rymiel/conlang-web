@@ -5,7 +5,6 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build-prod": "npm run build",
     "build": "tsc --noEmit -p . && vite build",
     "serve": "vite",
     "preview": "vite preview",
