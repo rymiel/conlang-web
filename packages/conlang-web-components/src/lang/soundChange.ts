@@ -61,7 +61,7 @@ export class SoundChangeInstance {
     console.log(this.#changes, groups);
   }
 
-  private singleWordSoundChange(word: string, flags: Flags = {}): string {
+  public soundChangeWord(word: string, flags: Flags = {}): string {
     word = this.#initialize(word, flags);
     word = gsub(word, this.#changes);
     word = this.#finalize(word, flags);
@@ -96,13 +96,13 @@ export class SoundChangeInstance {
   }
 
   public soundChange(word: string, flags: Flags = {}): string {
-    const words = word.split(" ").map((i) => this.singleWordSoundChange(i, flags));
+    const words = word.split(" ").map((i) => this.soundChangeWord(i, flags));
 
     return `[${words.join(" ")}]`;
   }
 
   public soundChangeSentence(sentence: string, flags: Flags = {}): string {
-    const convertWord = (word: string) => this.singleWordSoundChange(word, flags);
+    const convertWord = (word: string) => this.soundChangeWord(word, flags);
     return "[" + sentenceConvert(sentence, convertWord) + "]";
   }
 

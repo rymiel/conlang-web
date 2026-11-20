@@ -44,6 +44,15 @@
   margin: 0;
 }
 
+.pipelines-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  font-size: 0.85em;
+}
+
 .pipeline-code,
 .pipeline-code input {
   font-family: monospace;
@@ -252,6 +261,14 @@
 
 .pipeline-results-mode {
   font-weight: 600;
+}
+
+.pipeline-results-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .pipeline-results-scroll {

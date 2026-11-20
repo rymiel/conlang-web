@@ -48,13 +48,15 @@ import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
-import { FullEntry } from "../site/types";
+import { LegacyPipeline } from "../site/types";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
 type NameCheck = (name: string) => string | null;
 
 const EMPTY_ITEM = "∅";
+const OLD_INPUTS = "@old";
+const PAGE_ROWS = 200;
 
 function renameKey<T>(record: Named<T>, from: string, to: string): Named<T> {
   return Object.fromEntries(Object.entries(record).map(([k, v]) => [k === from ? to : k, v]));
@@ -631,10 +633,41 @@ function FlagsBar({ flags, flagNames, setFlag, addFlag }: FlagsBarProps) {
   </div>;
 }
 
+type OldCode = LegacyPipeline["run"];
+
+interface OldRun {
+  readonly end: string | null;
+  readonly error: string | null;
+}
+
+function runOld(run: OldCode, phrase: string | null, flags: Flags): OldRun {
+  if (phrase === null) return { end: null, error: "The input pipeline failed." };
+  try {
+    const words = phrase.split(" ").filter((w) => w !== "");
+    return { end: words.map((w) => run(w, flags)).join(" "), error: null };
+  } catch (err) {
+    return { end: null, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+function OldResult({ run }: { run: OldRun }) {
+  return (
+    run.end ?? <span className="pipeline-error" title={run.error ?? undefined}>
+      error
+    </span>
+  );
+}
+
+function oldNote(old: OldRun, end: string | null): string {
+  if (old.end !== null && old.end === end) return "same as old code";
+  return `old code: ${old.end ?? `error (${old.error})`}`;
+}
+
 interface TryPanelProps {
   set: PipelineSet;
   name: string;
   savedSet: PipelineSet | null;
+  oldCode: OldCode | null;
   hooks: SoundChangeHooks;
   blocked: string | null;
   input: string;
@@ -642,10 +675,38 @@ interface TryPanelProps {
   flags: Flags;
   onCall: (name: string) => void;
 }
-function TryPanel({ set, savedSet, name, hooks, blocked, input, setInput, flags, onCall }: TryPanelProps) {
+function TryPanel(props: TryPanelProps) {
+  const { set, savedSet, oldCode, name, hooks, blocked, input, setInput, flags, onCall } = props;
   const phrase = blocked === null ? runPhrase(set, name, input, flags, hooks) : null;
   const saved = phrase === null || savedSet === null ? null : runPhrase(savedSet, name, input, flags, hooks);
   const runs = phrase?.runs ?? [];
+  const end = runs.map((r) => r.end ?? "?").join(" ");
+  const old = phrase === null || oldCode === null ? null : runOld(oldCode, input, flags);
+
+  const traces = (phrase: PhraseRun) => {
+    if (oldCode !== null) {
+      return phrase.runs.map((r, i) => <WordTrace
+        key={i}
+        run={r}
+        set={set}
+        hooks={phrase.hooks}
+        note={oldNote(runOld(oldCode, r.word, flags), r.end)}
+        onCall={onCall}
+      />);
+    }
+    if (saved !== null && savedSet !== null) {
+      return phrase.runs.map((r, i) => <WordDiff
+        key={i}
+        saved={saved.runs[i]}
+        draft={r}
+        savedSet={savedSet}
+        draftSet={set}
+        hooks={phrase.hooks}
+        onCall={onCall}
+      />);
+    }
+    return <PhraseTrace run={phrase} set={set} onCall={onCall} />;
+  };
 
   return <div className="pipeline-try">
     <InputGroup
@@ -662,32 +723,28 @@ function TryPanel({ set, savedSet, name, hooks, blocked, input, setInput, flags,
     />
     {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
     {runs.length > 1 && <p className="pipeline-try-result">
-      {input.trim()} → <b>{runs.map((r) => r.end ?? "?").join(" ")}</b>
-      {saved !== null && phraseKey(saved) !== phraseKey(phrase) && <span
-        className={`pipeline-try-note ${Classes.TEXT_MUTED}`}
-      >
-        saved: {saved.runs.map((r) => r.end ?? "?").join(" ")}
-      </span>}
-    </p>}
-    {phrase !== null &&
-      (saved === null || savedSet === null ? (
-        <PhraseTrace run={phrase} set={set} onCall={onCall} />
+      {input.trim()} → <b>{end}</b>
+      {old !== null ? (
+        <span className={`pipeline-try-note ${Classes.TEXT_MUTED}`}>{oldNote(old, phrase?.end ?? null)}</span>
       ) : (
-        phrase.runs.map((r, i) => <WordDiff
-          key={i}
-          saved={saved.runs[i]}
-          draft={r}
-          savedSet={savedSet}
-          draftSet={set}
-          hooks={phrase.hooks}
-          onCall={onCall}
-        />)
-      ))}
+        saved !== null &&
+        phraseKey(saved) !== phraseKey(phrase) && <span className={`pipeline-try-note ${Classes.TEXT_MUTED}`}>
+          saved: {saved.runs.map((r) => r.end ?? "?").join(" ")}
+        </span>
+      )}
+    </p>}
+    {phrase !== null && traces(phrase)}
   </div>;
 }
 
+interface RowInput {
+  readonly key: string;
+  readonly text: string;
+}
+
 interface ResultRow {
-  readonly entry: FullEntry;
+  readonly key: string;
+  readonly word: string;
   readonly input: PhraseRun | null;
   readonly output: PhraseRun | null;
 }
@@ -696,14 +753,18 @@ function runRow(
   set: PipelineSet,
   name: string,
   source: string | null,
-  entry: FullEntry,
+  { key, text: word }: RowInput,
   flags: Flags,
   hooks: SoundChangeHooks,
 ): ResultRow {
-  const input = source === null ? null : runPhrase(set, source, entry.sol, flags, hooks);
-  const text = input === null ? entry.sol : input.end;
+  const input = source === null ? null : runPhrase(set, source, word, flags, hooks);
+  const text = input === null ? word : input.end;
   const output = text === null ? null : runPhrase(set, name, text, flags, hooks);
-  return { entry, input, output };
+  return { key, word, input, output };
+}
+
+function rowText(row: ResultRow): string | null {
+  return row.input === null ? row.word : row.input.end;
 }
 
 function shownRun(row: ResultRow): PhraseRun {
@@ -769,37 +830,59 @@ function Result({ run }: { run: PhraseRun | null }) {
   return run.end ?? <span className="pipeline-error">?</span>;
 }
 
-function SavedAndDraft({ saved, draft }: { saved: ReactNode; draft: ReactNode }) {
+function Compared({ before, after }: { before: ReactNode; after: ReactNode }) {
   return <>
-    <div className="pipeline-saved">{saved}</div>
-    <div>{draft}</div>
+    <div className="pipeline-saved">{before}</div>
+    <div>{after}</div>
   </>;
 }
 
 interface ResultsTableProps {
-  entries: readonly FullEntry[];
+  inputs: readonly RowInput[];
   set: PipelineSet;
   savedSet: PipelineSet | null;
   name: string;
   source: string | null;
+  sourceValue: string;
+  oldInputsLabel: string | null;
   pipelines: Named<string>;
-  setSource: (source: string | null) => void;
+  setSource: (value: string) => void;
+  hasOldCode: boolean;
+  compareOld: boolean;
+  setCompareOld: (compare: boolean) => void;
+  oldCode: OldCode | null;
   flags: Flags;
   hooks: SoundChangeHooks;
   note: string | null;
   onCall: (name: string) => void;
 }
 const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
-  const { entries, set, savedSet, name, source, pipelines, setSource, flags, hooks, note, onCall } = props;
+  const { inputs, set, savedSet, name, source, sourceValue, oldInputsLabel, pipelines, setSource } = props;
+  const { hasOldCode, compareOld, setCompareOld, oldCode, flags, hooks, note, onCall } = props;
   const [ignoreNoChanges, setIgnoreNoChanges] = useState(false);
+  const [limit, setLimit] = useState(PAGE_ROWS);
+  const [limitFor, setLimitFor] = useState({ inputs, name });
+  if (limitFor.inputs !== inputs || limitFor.name !== name) {
+    setLimitFor({ inputs, name });
+    setLimit(PAGE_ROWS);
+  }
 
   const rows = useMemo(
-    () => entries.map((e) => runRow(set, name, source, e, flags, hooks)),
-    [entries, set, name, source, flags, hooks],
+    () => inputs.map((i) => runRow(set, name, source, i, flags, hooks)),
+    [inputs, set, name, source, flags, hooks],
   );
   const savedRows = useMemo(
-    () => (savedSet === null ? null : entries.map((e) => runRow(savedSet, name, source, e, flags, hooks))),
-    [entries, savedSet, name, source, flags, hooks],
+    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, source, i, flags, hooks))),
+    [inputs, savedSet, name, source, flags, hooks],
+  );
+  const oldDiffering = useMemo(
+    () =>
+      oldCode === null
+        ? null
+        : rows
+            .map((row) => ({ row, old: runOld(oldCode, rowText(row), flags) }))
+            .filter(({ row, old }) => old.end === null || old.end !== row.output?.end),
+    [rows, oldCode, flags],
   );
   const differing = useMemo(
     () =>
@@ -818,12 +901,14 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
   const visible = ignoreNoChanges
     ? rows.filter((r) => r.output === null || r.output.end === null || r.output.changes > 0)
     : rows;
+  const total = (oldDiffering ?? differing ?? visible).length;
 
   return <div className="pipeline-results">
     <div className="pipeline-results-controls">
       <FormGroup inline label="Input" className="pipeline-results-input">
-        <HTMLSelect value={source ?? ""} onChange={(e) => setSource(e.currentTarget.value || null)}>
+        <HTMLSelect value={sourceValue} onChange={(e) => setSource(e.currentTarget.value)}>
           <option value="">Dictionary</option>
+          {oldInputsLabel !== null && <option value={OLD_INPUTS}>{oldInputsLabel}</option>}
           {Object.keys(pipelines)
             .filter((n) => n !== name)
             .map((n) => <option key={n} value={n}>
@@ -831,7 +916,13 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
             </option>)}
         </HTMLSelect>
       </FormGroup>
-      {differing === null && <Checkbox
+      {hasOldCode && <Checkbox
+        inline
+        checked={compareOld}
+        label="Compare with old code"
+        onChange={(e) => setCompareOld(e.currentTarget.checked)}
+      />}
+      {differing === null && oldDiffering === null && <Checkbox
         inline
         checked={ignoreNoChanges}
         labelElement={
@@ -843,9 +934,14 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
       />}
     </div>
     {note !== null && <p className={Classes.TEXT_MUTED}>{note}</p>}
+    {oldDiffering !== null && <p className="pipeline-results-mode">
+      {oldDiffering.length === 0
+        ? `None of the ${plural(rows.length, "word")} differ from the old code.`
+        : `${oldDiffering.length} of ${plural(rows.length, "word")} differ from the old code.`}
+    </p>}
     {differing !== null && <p className="pipeline-results-mode">
       {differing.length === 0
-        ? "No words differ from the saved pipelines."
+        ? `None of the ${plural(rows.length, "word")} differ from the saved pipelines.`
         : `${differing.length} of ${plural(rows.length, "word")} differ from the saved pipelines.`}
     </p>}
     <div className="pipeline-results-scroll">
@@ -859,9 +955,9 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
           </tr>
         </thead>
         <tbody>
-          {differing === null
-            ? visible.map((row) => <tr key={row.entry.hash}>
-                <td>{row.entry.sol}</td>
+          {oldDiffering !== null
+            ? oldDiffering.slice(0, limit).map(({ row, old }) => <tr key={row.key}>
+                <td>{row.word}</td>
                 {source !== null && <td>
                   <Result run={row.input} />
                 </td>}
@@ -869,28 +965,52 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
                   <ChangesLink row={row} set={set} onCall={onCall} />
                 </td>
                 <td>
-                  <Result run={row.output} />
+                  <Compared before={<OldResult run={old} />} after={<Result run={row.output} />} />
                 </td>
               </tr>)
-            : differing.map(({ saved, draft }) => <tr key={draft.entry.hash}>
-                <td>{draft.entry.sol}</td>
-                {source !== null && <td>
-                  {saved.input?.end === draft.input?.end ? (
-                    <Result run={draft.input} />
-                  ) : (
-                    <SavedAndDraft saved={<Result run={saved.input} />} draft={<Result run={draft.input} />} />
-                  )}
-                </td>}
-                <td>
-                  <DiffLink saved={saved} draft={draft} savedSet={savedSet!} draftSet={set} onCall={onCall} />
-                </td>
-                <td>
-                  <SavedAndDraft saved={<Result run={saved.output} />} draft={<Result run={draft.output} />} />
-                </td>
-              </tr>)}
+            : differing === null
+              ? visible.slice(0, limit).map((row) => <tr key={row.key}>
+                  <td>{row.word}</td>
+                  {source !== null && <td>
+                    <Result run={row.input} />
+                  </td>}
+                  <td>
+                    <ChangesLink row={row} set={set} onCall={onCall} />
+                  </td>
+                  <td>
+                    <Result run={row.output} />
+                  </td>
+                </tr>)
+              : differing.slice(0, limit).map(({ saved, draft }) => <tr key={draft.key}>
+                  <td>{draft.word}</td>
+                  {source !== null && <td>
+                    {saved.input?.end === draft.input?.end ? (
+                      <Result run={draft.input} />
+                    ) : (
+                      <Compared before={<Result run={saved.input} />} after={<Result run={draft.input} />} />
+                    )}
+                  </td>}
+                  <td>
+                    <DiffLink saved={saved} draft={draft} savedSet={savedSet!} draftSet={set} onCall={onCall} />
+                  </td>
+                  <td>
+                    <Compared before={<Result run={saved.output} />} after={<Result run={draft.output} />} />
+                  </td>
+                </tr>)}
         </tbody>
       </HTMLTable>
     </div>
+    {total > limit && <div className="pipeline-results-more">
+      <span className={Classes.TEXT_MUTED}>
+        Showing {limit} of {plural(total, "row")}.
+      </span>
+      <Button
+        text={`Show ${Math.min(PAGE_ROWS, total - limit)} more`}
+        variant="minimal"
+        intent="primary"
+        onClick={() => setLimit((l) => l + PAGE_ROWS)}
+      />
+    </div>}
   </div>;
 });
 
@@ -904,7 +1024,7 @@ function Status({ modified, errors }: { modified: boolean; errors: number }) {
   </span>;
 }
 
-function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChangeConfig }) {
+function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacySoundChange: SoundChangeConfig }) {
   const [draft, setDraft] = useState(saved);
   const [generation, setGeneration] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -914,9 +1034,11 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
   const [flags, setFlags] = useState<Flags>({});
   const [extraFlags, setExtraFlags] = useState<readonly string[]>([]);
   const [sources, setSources] = useState<Named<string>>({});
+  const [compareOld, setCompareOld] = useState(false);
   const [saving, runSave] = useAction();
   const { refresh, config, entries } = useData();
-  const { api } = useSite();
+  const { api, legacyPipelines } = useSite();
+  const legacyCode = useMemo(() => legacyPipelines(config), [legacyPipelines, config]);
 
   const dirty = !sameConfig(draft, saved);
   const blocker = useBlocker(
@@ -937,9 +1059,24 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
-  const canImport = names.length === 0 && Object.keys(draft.groups).length === 0 && legacy.changes.length > 0;
-  const source =
-    current !== null && sources[current] !== current && sources[current] in draft.pipelines ? sources[current] : null;
+  const canImport =
+    names.length === 0 && Object.keys(draft.groups).length === 0 && legacySoundChange.changes.length > 0;
+  const oldCode = current === null ? undefined : legacyCode[current];
+  const oldInputs = oldCode?.inputs;
+  const chosen = current === null ? "" : (sources[current] ?? (oldInputs === undefined ? "" : OLD_INPUTS));
+  const source = chosen !== current && chosen in draft.pipelines ? chosen : null;
+  const useOldInputs = chosen === OLD_INPUTS && oldInputs !== undefined;
+  const sourceValue = source ?? (useOldInputs ? OLD_INPUTS : "");
+  const compareWithOld = compareOld && oldCode !== undefined;
+  const withoutPipeline = Object.keys(legacyCode).filter((n) => !(n in draft.pipelines));
+
+  const rowInputs = useMemo(
+    () =>
+      useOldInputs
+        ? [...new Set(oldInputs.words(entries))].filter((w) => w !== "").map((w) => ({ key: w, text: w }))
+        : entries.map((e) => ({ key: e.hash, text: e.sol })),
+    [useOldInputs, oldInputs, entries],
+  );
   const flagNames = [...set.flags, ...extraFlags.filter((f) => !set.flags.includes(f))];
   const blocked =
     current === null
@@ -952,8 +1089,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
 
   const selectPipeline = useCallback((name: string) => set.has(name) && setSelected(name), [set]);
   const setSource = useCallback(
-    (s: string | null) =>
-      current !== null && setSources((all) => (s === null ? withoutKey(all, current) : { ...all, [current]: s })),
+    (value: string) => current !== null && setSources((all) => ({ ...all, [current]: value })),
     [current],
   );
 
@@ -1007,7 +1143,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
     }));
 
   const runImport = () => {
-    setDraft((d) => ({ ...d, ...importLegacySoundChange(legacy) }));
+    setDraft((d) => ({ ...d, ...importLegacySoundChange(legacySoundChange) }));
     setGeneration((g) => g + 1);
     setSelected("sound_change");
   };
@@ -1087,6 +1223,12 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
           {names.length === 0 && <p className={Classes.TEXT_MUTED}>No pipelines yet.</p>}
         </div>
         <NewName check={pipelineCheck} placeholder="New pipeline" onCreate={createPipeline} />
+        {withoutPipeline.length > 0 && <div className="pipelines-candidates">
+          <span className={Classes.TEXT_MUTED}>Old code with no pipeline yet:</span>
+          {withoutPipeline.map((n) => <Tag key={n} minimal interactive icon="plus" onClick={() => createPipeline(n)}>
+            {n}
+          </Tag>)}
+        </div>}
         {canImport && <Button text="Import from sound_change" icon="import" fill onClick={runImport} />}
       </aside>
       <div className="pipelines-main">
@@ -1122,7 +1264,8 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
               />
               <TryPanel
                 set={set}
-                savedSet={comparison.savedSet}
+                savedSet={compareWithOld ? null : comparison.savedSet}
+                oldCode={compareWithOld ? oldCode.run : null}
                 name={current}
                 hooks={config.soundChangeHooks}
                 blocked={blocked}
@@ -1133,16 +1276,22 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
               />
               <Divider className="pipeline-output-divider" />
               {blocked === null && <ResultsTable
-                entries={entries}
+                inputs={rowInputs}
                 set={set}
-                savedSet={comparison.savedSet}
+                savedSet={compareWithOld ? null : comparison.savedSet}
                 name={current}
                 source={source}
+                sourceValue={sourceValue}
+                oldInputsLabel={oldInputs?.label ?? null}
                 pipelines={draft.pipelines}
                 setSource={setSource}
+                hasOldCode={oldCode !== undefined}
+                compareOld={compareOld}
+                setCompareOld={setCompareOld}
+                oldCode={compareWithOld ? oldCode.run : null}
                 flags={flags}
                 hooks={config.soundChangeHooks}
-                note={comparison.note}
+                note={compareWithOld ? null : comparison.note}
                 onCall={selectPipeline}
               />}
             </div>
@@ -1179,9 +1328,9 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
 export default function PipelinesPage() {
   const { config } = useData();
   const saved = useMemo(() => configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES), [config.config.pipelines]);
-  const legacy = configOrEmpty(config.config.sound_change, DEFAULT_SOUND_CHANGE);
+  const legacySoundChange = configOrEmpty(config.config.sound_change, DEFAULT_SOUND_CHANGE);
 
   return <div className="page-content">
-    <Content saved={saved} legacy={legacy} />
+    <Content saved={saved} legacySoundChange={legacySoundChange} />
   </div>;
 }

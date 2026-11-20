@@ -6,7 +6,7 @@ import { ApiClient } from "../api";
 import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord } from "../apiTypes";
 import { GenerationInstance } from "../lang/generation";
 import { SoundChangeHooks } from "../lang/pipeline";
-import { SoundChangeInstance } from "../lang/soundChange";
+import { Flags, SoundChangeInstance } from "../lang/soundChange";
 import { KeyValue } from "../providers/config";
 
 export interface OptionalEntryFields {
@@ -64,6 +64,16 @@ export type LanguageConfig = Pick<LangConfigData, "soundChange" | "soundChangeHo
   LangConfigFields;
 
 export type DerivedFields = Pick<FullEntry, "disp" | "ipa"> & LangEntryFields;
+
+export interface LegacyPipeline {
+  readonly run: (word: string, flags: Flags) => string;
+  readonly inputs?: {
+    readonly label: string;
+    readonly words: (entries: readonly FullEntry[]) => readonly string[];
+  };
+}
+
+export type LegacyPipelines = { readonly [name: string]: LegacyPipeline };
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
 
@@ -139,6 +149,7 @@ export interface SiteDefinition {
   readonly validationValue?: (word: string) => string;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[]) => ValidationFailure[];
+  readonly legacyPipelines?: (lang: LangConfigData) => LegacyPipelines;
 }
 
 export interface Site extends Required<Omit<SiteDefinition, "languageConfig" | "deriveFields">> {

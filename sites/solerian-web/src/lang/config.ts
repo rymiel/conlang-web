@@ -2,6 +2,7 @@ import {
   ApiConfig,
   configOrEmpty,
   DEFAULT_SOUND_CHANGE,
+  Flags,
   LanguageConfig,
   SoundChangeHooks,
   SoundChangeInstance,
@@ -12,9 +13,14 @@ import { LegacySoundChangeConfig, LegacySoundChangeInstance } from "lang/soundCh
 
 import { applyKnownStress } from "./inflection";
 
+function stressFlag({ markStress, stress, nostress }: Flags): boolean | undefined {
+  return markStress ?? (stress ? true : nostress ? false : undefined);
+}
+
 export function languageConfig(config: ApiConfig): LanguageConfig {
   const soundChangeHooks: SoundChangeHooks = {
-    initialize: (word, { markStress }) => {
+    initialize: (word, flags) => {
+      const markStress = stressFlag(flags);
       word = word.toLowerCase();
       if (markStress) {
         word = applyKnownStress(word);
@@ -30,7 +36,8 @@ export function languageConfig(config: ApiConfig): LanguageConfig {
       }
       return LEGACY_SOUND_CHANGE.preUnromanize(word);
     },
-    finalize: (word, { markStress }) => {
+    finalize: (word, flags) => {
+      let markStress = stressFlag(flags);
       if (markStress === undefined) {
         if (word.includes("‿")) {
           let [prefix, rest] = word.split("‿");

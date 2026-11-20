@@ -72,6 +72,7 @@ export function defineSite({ languageConfig, deriveFields, ...site }: SiteDefini
     validationValue: (word) => word,
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
+    legacyPipelines: () => ({}),
     ...site,
     transformConfig: createTransformConfig(languageConfig),
     transformDictionary: createTransformDictionary(deriveFields),

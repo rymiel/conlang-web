@@ -153,6 +153,7 @@ function applyFrom(
   part: Part,
   pattern: Patterns[Part],
   markStress = true,
+  normalize = applyNormalize,
 ): GenericForms {
   const stressSuffix = isStressed(ending) || fullVowelCount(baseRoot) == 0;
   const suffixes = (FORM_SUFFIXES[part] as UnknownForms)[pattern];
@@ -187,7 +188,7 @@ function applyFrom(
       suffix = suffix.toLowerCase();
     }
 
-    return markStress ? applyNormalize(root + suffix) : applyDestress(root + suffix);
+    return markStress ? normalize(root + suffix) : applyDestress(root + suffix);
   };
 
   return {
@@ -196,13 +197,17 @@ function applyFrom(
   };
 }
 
-export function applyFromSeparatedRoot({ match, part, type }: SeparatedRoot, markStress = true): GenericForms {
+export function applyFromSeparatedRoot(
+  { match, part, type }: SeparatedRoot,
+  markStress = true,
+  normalize = applyNormalize,
+): GenericForms {
   const word = match.input;
   const cutoff = match[1]?.length ?? 0;
   const root = word.slice(0, -cutoff);
   const suffix = word.slice(-cutoff);
   const special = match[2] ?? "";
-  return applyFrom(root, suffix, special, part, type, markStress);
+  return applyFrom(root, suffix, special, part, type, markStress, normalize);
 }
 
 export interface InflectableEntry {
@@ -231,11 +236,11 @@ export function formsFromEntry(entry: InflectableEntry, part: Part): [forms: Gen
   return [forms, stress];
 }
 
-export function formsFromDirect(word: string, stress: boolean, part: Part): GenericForms {
+export function formsFromDirect(word: string, stress: boolean, part: Part, normalize = applyNormalize): GenericForms {
   const s = separateRoot(word, part);
   if (s === null) {
     throw new Error(`${Part[part]} failed to separate root`);
   }
 
-  return applyFromSeparatedRoot(s, stress);
+  return applyFromSeparatedRoot(s, stress, normalize);
 }

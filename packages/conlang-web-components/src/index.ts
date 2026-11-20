@@ -37,6 +37,8 @@ export type {
   LangData,
   LanguageConfig,
   DerivedFields,
+  LegacyPipeline,
+  LegacyPipelines,
   GeneratedField,
   EditField,
   ReverseResult,
@@ -62,6 +64,7 @@ export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
 export { type GenerationConfig, GenerationInstance, DEFAULT_GENERATION } from "./lang/generation";
 export {
   type IPATransform,
+  type Flags,
   type Change,
   type SoundChangeSteps,
   type SoundChangeConfig,
