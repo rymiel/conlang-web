@@ -107,6 +107,7 @@ export interface NewWordExtra {
 export interface ValidationCandidate {
   readonly key: string;
   readonly label: string;
+  readonly word: string;
   readonly value: string;
   readonly link?: string;
   readonly entry?: FullEntry;

@@ -47,6 +47,7 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
       entries.map((e) => ({
         key: e.hash,
         label: `"${e.sol}"`,
+        word: e.sol,
         value: validationValue(e.sol),
         link: uri`/reverse/${e.sol}`,
         entry: e,

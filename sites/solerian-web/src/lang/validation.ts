@@ -23,6 +23,7 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
         .map((e) => ({
           key: e.hash,
           label: `"${e.sol}"`,
+          word: e.sol,
           value: validationValue(e.sol),
           link: uri`/reverse/${e.sol}`,
           entry: e,
@@ -32,6 +33,7 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
         .map((i) => ({
           key: `"${i.original.hash}"-${i.form}`,
           label: `"${i.sol}" (${i.form} of ${i.original.sol})`,
+          word: i.sol,
           value: validationValue(i.sol),
           link: uri`/reverse/${i.sol}`,
         })),
