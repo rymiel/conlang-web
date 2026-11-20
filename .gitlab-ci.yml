@@ -7,7 +7,7 @@ stages:
 default:
   image: node:latest
   cache:
-    - key: build-${CI_JOB_ID}
+    - key: build-${CI_PIPELINE_ID}
       paths:
         - sites/*/build/
     - key:
@@ -24,7 +24,6 @@ build:
   needs: []
   script:
     - npm -v && node -v
-    - npm ci
     - npm run build
 
 test:
