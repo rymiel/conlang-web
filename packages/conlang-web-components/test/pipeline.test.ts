@@ -441,6 +441,97 @@ describe("the pipeline set", () => {
   });
 });
 
+function checks(checks: Record<string, unknown>, pipelines: Record<string, string> = {}) {
+  return new PipelineSet({ groups: GROUPS, pipelines, enabled: [], checks: checks as PipelinesConfig["checks"] });
+}
+
+describe("checks", () => {
+  it("reports load errors on the check", () => {
+    const set = checks({
+      "a-b": { require: "x", message: "m" },
+      both: { require: "x", forbid: "y", message: "m" },
+      neither: { message: "m" },
+      noMessage: { forbid: "x", message: " " },
+      input: { input: "gone", forbid: "x", message: "m" },
+      group: { forbid: "{nope}", message: "m" },
+      regex: { forbid: "(", message: "m" },
+      empty: { require: "", message: "m" },
+      extra: { forbid: "x", message: "m", requires: "y" },
+      list: { forbid: "x", message: "m", input: 3 },
+      notObject: "x",
+    });
+    expect(set.errors.map((e) => [e.check, e.message])).toEqual([
+      ["a-b", '"a-b" isn\'t a valid check name. Use letters, digits and _.'],
+      ["both", 'A check needs exactly one of "require" and "forbid".'],
+      ["neither", 'A check needs exactly one of "require" and "forbid".'],
+      ["noMessage", "A check needs a message."],
+      ["input", 'There\'s no pipeline called "gone".'],
+      ["group", "Unknown group {nope}."],
+      ["regex", expect.stringContaining("Invalid regular expression")],
+      ["empty", '"require" is empty.'],
+      ["extra", 'Unknown field "requires".'],
+      ["list", '"input" must be a string.'],
+      ["notObject", "A check must be an object."],
+    ]);
+    expect(set.checks.size).toBe(0);
+  });
+
+  it("reports a checks field that isn't an object", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: {}, enabled: [], checks: [] as never });
+    expect(set.errors).toEqual([{ message: '"checks" must be an object.' }]);
+  });
+
+  it("loads without a checks field", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: {}, enabled: [] });
+    expect(set.errors).toEqual([]);
+    expect(set.check("anything")).toEqual([]);
+  });
+
+  it("anchors require to the whole word and expands groups", () => {
+    const set = checks({ cv: { require: "(?:[^{vowel}]{V})+", message: "not CV" } });
+    expect(set.checks.get("cv")!.regex).toEqual(/^(?:(?:[^aeiou][aeiou])+)$/);
+    expect(set.check("tapa")).toEqual([]);
+    expect(set.check("tapaa")).toEqual([{ check: "cv", message: "not CV" }]);
+    expect(set.check("xtapa")).toEqual([{ check: "cv", message: "not CV" }]);
+  });
+
+  it("fails forbid on a match anywhere", () => {
+    const set = checks({ clusters: { forbid: "aa|rr", message: "invalid cluster" } });
+    expect(set.check("tara")).toEqual([]);
+    expect(set.check("tarra")).toEqual([{ check: "clusters", message: "invalid cluster" }]);
+    expect(set.check("taa")).toEqual([{ check: "clusters", message: "invalid cluster" }]);
+  });
+
+  it("checks a pipeline's output, running it once for every check that reads it", () => {
+    const set = checks(
+      {
+        a: { input: "p", forbid: "y", message: "has y" },
+        b: { input: "p", require: "[a-z]+", message: "not lowercase" },
+        c: { forbid: "y", message: "spelling has y" },
+      },
+      { p: "x -> y" },
+    );
+    const calls: string[] = [];
+    const run = (name: string, word: string) => {
+      calls.push(name);
+      return set.run(name, word);
+    };
+    expect(set.check("ax", run)).toEqual([{ check: "a", message: "has y" }]);
+    expect(calls).toEqual(["p"]);
+    expect(set.check("aX", run)).toEqual([{ check: "b", message: "not lowercase" }]);
+  });
+
+  it("reports a failing input pipeline as a failure of each check that reads it", () => {
+    const set = checks({ a: { input: "p", forbid: "y", message: "has y" } }, { p: "@call p" });
+    expect(set.check("x")).toEqual([{ check: "a", message: "error in p: Calls are nested more than 1000 deep." }]);
+  });
+
+  it("doesn't run while there are errors", () => {
+    const set = checks({ a: { forbid: "(", message: "m" } });
+    expect(() => set.check("x")).toThrow("The checks can't run while the pipelines have errors.");
+  });
+});
+
 describe("the design doc's worked examples", () => {
   const groups: Record<string, PipelineGroup> = {
     full: "àeiouy",
