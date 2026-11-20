@@ -4,11 +4,12 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, UserConfig } from "vite";
 
 function buildInfo() {
-  const { CI_COMMIT_SHA, CI_COMMIT_SHORT_SHA, CI_COMMIT_TIMESTAMP, CI_PROJECT_URL } = process.env;
-  if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL) return null;
+  const { CI_COMMIT_SHA, CI_COMMIT_SHORT_SHA, CI_COMMIT_TIMESTAMP, CI_PROJECT_URL, CI_COMMIT_TITLE } = process.env;
+  if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL || !CI_COMMIT_TITLE) return null;
   return {
     commit: CI_COMMIT_SHORT_SHA,
     date: CI_COMMIT_TIMESTAMP.slice(0, 10),
+    title: CI_COMMIT_TITLE,
     url: `${CI_PROJECT_URL}/-/commit/${CI_COMMIT_SHA}`,
   };
 }
