@@ -1,0 +1,487 @@
+import {
+  Alert,
+  Button,
+  Classes,
+  Code,
+  ControlGroup,
+  FormGroup,
+  H3,
+  HTMLSelect,
+  HTMLTable,
+  Icon,
+  InputGroup,
+  Switch,
+  Tag,
+  TextArea,
+} from "@blueprintjs/core";
+import { PropsWithChildren, useEffect, useState } from "react";
+import { useBlocker } from "react-router-dom";
+
+import PendingFieldset from "../components/PendingFieldset";
+import { DEFAULT_PIPELINES, GROUP_NAME, PIPELINE_NAME, PipelineGroup, PipelinesConfig } from "../lang/pipeline";
+import { Change, DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
+import { configOrEmpty } from "../providers/config";
+import { useAction } from "../site/action";
+import { useData, useSite } from "../site/context";
+import { showSuccess } from "../site/toast";
+
+type Named<T> = { readonly [name: string]: T };
+type Groups = PipelinesConfig["groups"];
+type NameCheck = (name: string) => string | null;
+
+const EMPTY_ITEM = "∅";
+
+function renameKey<T>(record: Named<T>, from: string, to: string): Named<T> {
+  return Object.fromEntries(Object.entries(record).map(([k, v]) => [k === from ? to : k, v]));
+}
+
+function withoutKey<T>(record: Named<T>, key: string): Named<T> {
+  const { [key]: _, ...rest } = record;
+  return rest;
+}
+
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((i) => set.has(i));
+}
+
+function sameConfig(a: PipelinesConfig, b: PipelinesConfig): boolean {
+  return (
+    JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
+    JSON.stringify(a.pipelines) === JSON.stringify(b.pipelines) &&
+    sameSet(a.enabled, b.enabled)
+  );
+}
+
+function nameCheck(pattern: RegExp, allowed: string, existing: readonly string[]): NameCheck {
+  return (name) => {
+    if (name === "") return "Enter a name.";
+    if (!pattern.test(name)) return `Use only ${allowed}.`;
+    if (existing.includes(name)) return "That name is already used.";
+    return null;
+  };
+}
+
+function listToText(items: readonly string[]): string {
+  return items.map((i) => (i === "" ? EMPTY_ITEM : i)).join("\n");
+}
+
+function textToList(text: string): readonly string[] {
+  return text
+    .split("\n")
+    .map((i) => i.trim())
+    .filter((i) => i !== "")
+    .map((i) => (i === EMPTY_ITEM ? "" : i));
+}
+
+function legacyRuleToString([from, to, left, right]: Change): string {
+  from = from === "" ? "∅" : from;
+  to = to === "" ? "∅" : to;
+  if (left === null && right === null) {
+    return `${from} -> ${to}`;
+  } else {
+    left = left === null ? "" : ` ${left}`;
+    right = right === null ? "" : ` ${right}`;
+    return `${from} -> ${to} /${left} _${right}`;
+  }
+}
+
+function importLegacy(legacy: SoundChangeConfig): Pick<PipelinesConfig, "groups" | "pipelines"> {
+  const groups = Object.entries(legacy.groups).filter((e): e is [string, string] => e[1] !== undefined);
+  const source = legacy.changes.map(legacyRuleToString).join("\n");
+  return { groups: Object.fromEntries(groups), pipelines: { sound_change: source } };
+}
+
+function NameInput({ name, check, onRename }: { name: string; check: NameCheck; onRename: (name: string) => void }) {
+  const [value, setValue] = useState(name);
+  const error = value === name ? null : check(value);
+  const commit = () => {
+    if (value !== name && error === null) onRename(value);
+    else setValue(name);
+  };
+
+  return <FormGroup className="pipeline-name" helperText={error} intent={error === null ? "none" : "danger"}>
+    <InputGroup
+      value={value}
+      intent={error === null ? "none" : "danger"}
+      onValueChange={setValue}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && error === null) commit();
+        if (e.key === "Escape") setValue(name);
+      }}
+    />
+  </FormGroup>;
+}
+
+interface NewNameProps {
+  check: NameCheck;
+  placeholder: string;
+  onCreate: (name: string) => void;
+}
+function NewName({ check, placeholder, onCreate, children }: PropsWithChildren<NewNameProps>) {
+  const [value, setValue] = useState("");
+  const error = value === "" ? null : check(value);
+  const create = () => {
+    if (value === "" || error !== null) return;
+    onCreate(value);
+    setValue("");
+  };
+
+  return <FormGroup className="pipeline-new" helperText={error} intent={error === null ? "none" : "danger"}>
+    <ControlGroup fill>
+      <InputGroup
+        value={value}
+        placeholder={placeholder}
+        intent={error === null ? "none" : "danger"}
+        onValueChange={setValue}
+        onKeyDown={(e) => e.key === "Enter" && create()}
+      />
+      {children}
+      <Button
+        className={Classes.FIXED}
+        icon="plus"
+        intent="success"
+        aria-label={placeholder}
+        disabled={value === "" || error !== null}
+        onClick={create}
+      />
+    </ControlGroup>
+  </FormGroup>;
+}
+
+function ListGroupInput({
+  items,
+  setItems,
+}: {
+  items: readonly string[];
+  setItems: (items: readonly string[]) => void;
+}) {
+  const [text, setText] = useState(() => listToText(items));
+
+  return <>
+    <TextArea
+      className="pipeline-code"
+      value={text}
+      autoResize
+      fill
+      spellCheck={false}
+      onChange={(e) => {
+        setText(e.currentTarget.value);
+        setItems(textToList(e.currentTarget.value));
+      }}
+    />
+    <div className={Classes.TEXT_MUTED}>
+      {items.length} item{items.length === 1 ? "" : "s"}
+    </div>
+  </>;
+}
+
+function GroupValueInput({ value, setValue }: { value: PipelineGroup; setValue: (value: PipelineGroup) => void }) {
+  if (typeof value === "string") {
+    return <InputGroup className="pipeline-code" value={value} fill spellCheck={false} onValueChange={setValue} />;
+  }
+  return <ListGroupInput items={value} setItems={setValue} />;
+}
+
+function GroupsEditor({
+  groups,
+  setGroups,
+  generation,
+}: {
+  groups: Groups;
+  setGroups: (groups: Groups) => void;
+  generation: number;
+}) {
+  const [kind, setKind] = useState<"string" | "list">("string");
+  const check = nameCheck(GROUP_NAME, "letters and _", Object.keys(groups));
+
+  return <div className="pipeline-groups">
+    <H3>Groups</H3>
+    {Object.keys(groups).length === 0 && <p className={Classes.TEXT_MUTED}>No groups yet.</p>}
+    <div className="pipeline-groups-scroll" hidden={Object.keys(groups).length === 0}>
+      <HTMLTable compact className="pipeline-groups-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Kind</th>
+            <th>Value</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(groups).map(([name, value]) => <tr key={`${generation}:${name}`}>
+            <td>
+              <NameInput name={name} check={check} onRename={(to) => setGroups(renameKey(groups, name, to))} />
+            </td>
+            <td>
+              <Tag minimal>{typeof value === "string" ? "string" : "list"}</Tag>
+            </td>
+            <td>
+              <GroupValueInput value={value} setValue={(v) => setGroups({ ...groups, [name]: v })} />
+            </td>
+            <td>
+              <Button
+                icon="trash"
+                variant="minimal"
+                intent="danger"
+                aria-label={`Delete group ${name}`}
+                onClick={() => setGroups(withoutKey(groups, name))}
+              />
+            </td>
+          </tr>)}
+        </tbody>
+      </HTMLTable>
+    </div>
+    <NewName
+      check={check}
+      placeholder="New group"
+      onCreate={(name) => setGroups({ ...groups, [name]: kind === "string" ? "" : [] })}
+    >
+      <HTMLSelect
+        className={Classes.FIXED}
+        value={kind}
+        onChange={(e) => setKind(e.currentTarget.value as "string" | "list")}
+      >
+        <option value="string">string</option>
+        <option value="list">list</option>
+      </HTMLSelect>
+    </NewName>
+  </div>;
+}
+
+interface PipelineEditorProps {
+  name: string;
+  source: string;
+  check: NameCheck;
+  setSource: (source: string) => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}
+function PipelineEditor({ name, source, check, setSource, onRename, onDelete }: PipelineEditorProps) {
+  const [confirming, setConfirming] = useState(false);
+
+  return <div className="pipeline-editor">
+    <div className="pipeline-editor-header">
+      <NameInput key={name} name={name} check={check} onRename={onRename} />
+      <Button icon="trash" intent="danger" text="Delete pipeline" onClick={() => setConfirming(true)} />
+    </div>
+    <TextArea
+      className="pipeline-code pipeline-source"
+      value={source}
+      fill
+      wrap="off"
+      spellCheck={false}
+      rows={Math.max(source.split("\n").length + 2, 10)}
+      onChange={(e) => setSource(e.currentTarget.value)}
+    />
+    <Alert
+      isOpen={confirming}
+      intent="danger"
+      icon="trash"
+      confirmButtonText="Delete"
+      cancelButtonText="Cancel"
+      canEscapeKeyCancel
+      canOutsideClickCancel
+      onCancel={() => setConfirming(false)}
+      onConfirm={() => {
+        setConfirming(false);
+        onDelete();
+      }}
+    >
+      <p>
+        Delete the pipeline <Code>{name}</Code>? Until you save, <i>Forget changes</i> brings it back.
+      </p>
+    </Alert>
+  </div>;
+}
+
+function Modified({ when }: { when: boolean }) {
+  return when ? <Icon icon="dot" intent="warning" title="Unsaved changes" /> : null;
+}
+
+function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChangeConfig }) {
+  const [draft, setDraft] = useState(saved);
+  const [generation, setGeneration] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [confirmForget, setConfirmForget] = useState(false);
+  const [saving, runSave] = useAction();
+  const { refresh } = useData();
+  const { api } = useSite();
+
+  const dirty = !sameConfig(draft, saved);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const names = Object.keys(draft.pipelines);
+  const current = selected !== null && selected in draft.pipelines ? selected : null;
+  const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
+  const canImport = names.length === 0 && Object.keys(draft.groups).length === 0 && legacy.changes.length > 0;
+
+  const isModified = (name: string) =>
+    saved.pipelines[name] !== draft.pipelines[name] || saved.enabled.includes(name) !== draft.enabled.includes(name);
+
+  const createPipeline = (name: string) => {
+    setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [name]: "" } }));
+    setSelected(name);
+  };
+
+  const renamePipeline = (from: string, to: string) => {
+    setDraft((d) => ({
+      ...d,
+      pipelines: renameKey(d.pipelines, from, to),
+      enabled: d.enabled.map((i) => (i === from ? to : i)),
+    }));
+    setSelected(to);
+  };
+
+  const deletePipeline = (name: string) => {
+    setDraft((d) => ({ ...d, pipelines: withoutKey(d.pipelines, name), enabled: d.enabled.filter((i) => i !== name) }));
+    setSelected(null);
+  };
+
+  const setEnabled = (name: string, enabled: boolean) =>
+    setDraft((d) => ({
+      ...d,
+      enabled: enabled ? [...d.enabled.filter((i) => i !== name), name] : d.enabled.filter((i) => i !== name),
+    }));
+
+  const runImport = () => {
+    setDraft((d) => ({ ...d, ...importLegacy(legacy) }));
+    setGeneration((g) => g + 1);
+    setSelected("sound_change");
+  };
+
+  const forget = () => {
+    setConfirmForget(false);
+    setDraft(saved);
+    setGeneration((g) => g + 1);
+  };
+
+  const save = () =>
+    runSave(async () => {
+      await api.lang<string>("/config/pipelines", "POST", JSON.stringify(draft));
+      await refresh();
+      showSuccess("Pipelines saved!");
+    });
+
+  return <PendingFieldset pending={saving}>
+    <div className="pipelines">
+      <aside className="pipelines-sidebar">
+        <Button
+          text="Save"
+          icon="cloud-upload"
+          intent="primary"
+          fill
+          disabled={!dirty}
+          loading={saving}
+          onClick={save}
+        />
+        <Button
+          text="Forget changes"
+          icon="trash"
+          intent="danger"
+          fill
+          disabled={!dirty}
+          onClick={() => setConfirmForget(true)}
+        />
+        <div className="pipelines-nav">
+          <Button
+            variant="minimal"
+            alignText="start"
+            fill
+            icon="variable"
+            text="Groups"
+            active={current === null}
+            endIcon={<Modified when={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)} />}
+            onClick={() => setSelected(null)}
+          />
+          <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
+          {names.map((name) => <div className="pipelines-nav-row" key={name}>
+            <Button
+              variant="minimal"
+              alignText="start"
+              fill
+              icon="flow-linear"
+              text={name}
+              active={current === name}
+              endIcon={<Modified when={isModified(name)} />}
+              onClick={() => setSelected(name)}
+            />
+            <Switch
+              className="pipelines-enabled"
+              innerLabel="off"
+              innerLabelChecked="on"
+              aria-label={`Enable ${name}`}
+              checked={draft.enabled.includes(name)}
+              onChange={(e) => setEnabled(name, e.currentTarget.checked)}
+            />
+          </div>)}
+          {names.length === 0 && <p className={Classes.TEXT_MUTED}>No pipelines yet.</p>}
+        </div>
+        <NewName check={pipelineCheck} placeholder="New pipeline" onCreate={createPipeline} />
+        {canImport && <Button text="Import from sound_change" icon="import" fill onClick={runImport} />}
+      </aside>
+      <div className="pipelines-main">
+        {current === null ? (
+          <GroupsEditor
+            groups={draft.groups}
+            generation={generation}
+            setGroups={(groups) => setDraft((d) => ({ ...d, groups }))}
+          />
+        ) : (
+          <PipelineEditor
+            key={`${generation}:${current}`}
+            name={current}
+            source={draft.pipelines[current]}
+            check={pipelineCheck}
+            setSource={(source) => setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [current]: source } }))}
+            onRename={(to) => renamePipeline(current, to)}
+            onDelete={() => deletePipeline(current)}
+          />
+        )}
+      </div>
+    </div>
+    <Alert
+      isOpen={confirmForget}
+      intent="danger"
+      icon="trash"
+      confirmButtonText="Forget changes"
+      cancelButtonText="Cancel"
+      canEscapeKeyCancel
+      canOutsideClickCancel
+      onCancel={() => setConfirmForget(false)}
+      onConfirm={forget}
+    >
+      <p>Forget every unsaved change to the pipelines?</p>
+    </Alert>
+    <Alert
+      isOpen={blocker.state === "blocked"}
+      intent="danger"
+      confirmButtonText="Leave"
+      cancelButtonText="Stay"
+      onCancel={() => blocker.reset?.()}
+      onConfirm={() => blocker.proceed?.()}
+    >
+      <p>The pipelines have unsaved changes. Leave the page and lose them?</p>
+    </Alert>
+  </PendingFieldset>;
+}
+
+export default function PipelinesPage() {
+  const { config } = useData();
+  const saved = configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES);
+  const legacy = configOrEmpty(config.config.sound_change, DEFAULT_SOUND_CHANGE);
+
+  return <div className="page-content">
+    <Content saved={saved} legacy={legacy} />
+  </div>;
+}

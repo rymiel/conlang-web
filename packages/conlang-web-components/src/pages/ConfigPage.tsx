@@ -210,6 +210,15 @@ function SoundChangeEditor(props: EditorProps<SoundChangeConfig>) {
   </>;
 }
 
+function PipelinesEditor(props: EditorProps<unknown>) {
+  return <>
+    <p>
+      <Link to="/pipelines">Edit pipelines.</Link>
+    </p>
+    <DefaultEditor {...props} />
+  </>;
+}
+
 function DocsEditor(props: EditorProps<DocsConfig>) {
   const { data, setData } = subField(props, "content");
   return <div className="docs-editor">
@@ -232,6 +241,8 @@ function Editor(props: TopLevelEditor) {
       return <KeyValueEditor {...configEntry(props, DEFAULT_KEY_VALUE)} />;
     case "sound_change":
       return <SoundChangeEditor {...configEntry(props, DEFAULT_SOUND_CHANGE)} />;
+    case "pipelines":
+      return <PipelinesEditor {...props} />;
     case "docs":
       return <DocsEditor {...configEntry(props, DEFAULT_DOCS)} />;
     default:
@@ -276,6 +287,7 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
           <option value="abbr">abbr</option>
           <option value="parts">parts</option>
           <option value="sound_change">sound_change</option>
+          <option value="pipelines">pipelines</option>
           <option value="syllable">syllable</option>
           <option value="docs">docs</option>
         </HTMLSelect>

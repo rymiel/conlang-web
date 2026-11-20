@@ -1,0 +1,100 @@
+.pipelines {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.pipelines-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pipelines-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-block: 0.75rem;
+}
+
+.pipelines-nav-heading {
+  margin: 0.75rem 0 0.25rem 0.5rem;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pipelines-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pipelines-nav-row .pipelines-enabled {
+  margin: 0;
+}
+
+.pipelines-nav p {
+  margin: 0 0 0 0.5rem;
+  font-size: 0.85em;
+}
+
+.pipeline-new {
+  margin: 0;
+}
+
+.pipeline-code,
+.pipeline-code input {
+  font-family: monospace;
+}
+
+.pipeline-editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.pipeline-name {
+  margin: 0;
+}
+
+.pipeline-source {
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+}
+
+.pipeline-groups-scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.pipeline-groups-table {
+  width: 100%;
+}
+
+.pipeline-groups-table td {
+  vertical-align: top;
+}
+
+.pipeline-groups-table td:nth-child(3) {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.pipeline-groups-table .pipeline-name input {
+  width: 12ch;
+}
+
+.pipeline-groups .pipeline-new {
+  max-width: 24rem;
+}
+
+@media (max-width: 690px) {
+  .pipelines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

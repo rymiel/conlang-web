@@ -69,4 +69,11 @@ export {
   SoundChangeInstance,
   DEFAULT_SOUND_CHANGE,
 } from "./lang/soundChange";
+export {
+  type PipelineGroup,
+  type PipelinesConfig,
+  DEFAULT_PIPELINES,
+  GROUP_NAME,
+  PIPELINE_NAME,
+} from "./lang/pipeline";
 export { sentenceConvert, phraseConvert } from "./lang/word";

@@ -3,6 +3,7 @@
 @import "./pages/ConfigPage.css";
 @import "./components/richText.css";
 @import "./pages/SoundChangePage.css";
+@import "./pages/PipelinesPage.css";
 @import "./components/dictionary.css";
 @import "./components/editor.css";
 @import "./components/PendingFieldset.css";
