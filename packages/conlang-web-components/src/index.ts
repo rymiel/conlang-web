@@ -72,6 +72,8 @@ export {
   DEFAULT_SOUND_CHANGE,
 } from "./lang/soundChange";
 export {
+  type CheckFailure,
+  type PipelineCheck,
   type PipelineError,
   type PipelineGroup,
   type PipelinesConfig,

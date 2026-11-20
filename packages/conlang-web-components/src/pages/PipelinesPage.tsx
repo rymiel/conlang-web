@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Callout,
+  Card,
   Checkbox,
   Classes,
   Code,
@@ -14,24 +15,27 @@ import {
   HTMLTable,
   Icon,
   InputGroup,
+  NonIdealState,
   PopoverNext as Popover,
   Switch,
   Tag,
   TextArea,
 } from "@blueprintjs/core";
 import { Fragment, memo, PropsWithChildren, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { useBlocker } from "react-router-dom";
+import { Link, useBlocker } from "react-router-dom";
 import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
 import { importLegacySoundChange } from "../lang/legacyImport";
 import {
+  CheckFailure,
   DEFAULT_PIPELINES,
   FLAG_NAME,
   GROUP_NAME,
   ParsedPipeline,
   ParsedRule,
   PIPELINE_NAME,
+  PipelineCheck,
   PipelineError,
   PipelineGroup,
   PipelineLine,
@@ -48,14 +52,17 @@ import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
-import { LegacyPipeline } from "../site/types";
+import { LegacyPipeline, ValidationCandidate } from "../site/types";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
+type Checks = NonNullable<PipelinesConfig["checks"]>;
+type CheckKind = "require" | "forbid";
 type NameCheck = (name: string) => string | null;
 
 const EMPTY_ITEM = "∅";
 const OLD_INPUTS = "@old";
+const CHECKS = "@checks";
 const PAGE_ROWS = 200;
 
 function renameKey<T>(record: Named<T>, from: string, to: string): Named<T> {
@@ -78,8 +85,14 @@ function sameSource(a: PipelinesConfig, b: PipelinesConfig): boolean {
   );
 }
 
+function checksOf(config: PipelinesConfig): Checks {
+  return config.checks ?? {};
+}
+
 function sameConfig(a: PipelinesConfig, b: PipelinesConfig): boolean {
-  return sameSource(a, b) && sameSet(a.enabled, b.enabled);
+  return (
+    sameSource(a, b) && sameSet(a.enabled, b.enabled) && JSON.stringify(checksOf(a)) === JSON.stringify(checksOf(b))
+  );
 }
 
 function nameCheck(pattern: RegExp, allowed: string, existing: readonly string[]): NameCheck {
@@ -266,8 +279,203 @@ function GroupsEditor({ groups, errors, setGroups, generation }: GroupsEditorPro
   </div>;
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
+function checkKind(check: PipelineCheck): CheckKind {
+  return check.require === undefined && check.forbid !== undefined ? "forbid" : "require";
+}
+
+interface CheckEditorProps {
+  name: string;
+  check: PipelineCheck;
+  errors: readonly PipelineError[];
+  pipelines: readonly string[];
+  nameCheck: NameCheck;
+  setCheck: (check: PipelineCheck) => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}
+function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRename, onDelete }: CheckEditorProps) {
+  const kind = checkKind(check);
+  const pattern = check[kind] ?? "";
+  const inputs = check.input === undefined || pipelines.includes(check.input) ? pipelines : [...pipelines, check.input];
+  const { input: _, require: __, forbid: ___, ...rest } = check;
+
+  return <Card compact className="pipeline-check">
+    <div className="pipeline-check-header">
+      <NameInput name={name} check={nameCheck} onRename={onRename} />
+      <Button icon="trash" variant="minimal" intent="danger" aria-label={`Delete check ${name}`} onClick={onDelete} />
+    </div>
+    <div className="pipeline-check-header">
+      <HTMLSelect
+        value={check.input ?? ""}
+        aria-label="Input"
+        onChange={(e) => {
+          const input = e.currentTarget.value;
+          setCheck({ ...rest, [kind]: pattern, ...(input === "" ? {} : { input }) });
+        }}
+      >
+        <option value="">Spelling</option>
+        {inputs.map((n) => <option key={n} value={n}>
+          Output of {n}
+        </option>)}
+      </HTMLSelect>
+      <HTMLSelect
+        value={kind}
+        aria-label="Kind"
+        onChange={(e) =>
+          setCheck({
+            ...rest,
+            ...(check.input === undefined ? {} : { input: check.input }),
+            [e.currentTarget.value]: pattern,
+          })
+        }
+      >
+        <option value="require">require (whole word)</option>
+        <option value="forbid">forbid (anywhere)</option>
+      </HTMLSelect>
+    </div>
+    <InputGroup
+      className="pipeline-code"
+      value={pattern}
+      placeholder={kind === "require" ? "Regex the whole word must match" : "Regex that must match nowhere"}
+      fill
+      spellCheck={false}
+      onValueChange={(v) => setCheck({ ...check, [kind]: v })}
+    />
+    <InputGroup
+      value={check.message}
+      placeholder="Reason shown for a failure"
+      fill
+      onValueChange={(message) => setCheck({ ...check, message })}
+    />
+    {errors.map((e, i) => <div key={i} className="pipeline-error">
+      {e.message}
+    </div>)}
+  </Card>;
+}
+
+interface ChecksEditorProps {
+  checks: Checks;
+  errors: readonly PipelineError[];
+  pipelines: readonly string[];
+  setChecks: (checks: Checks) => void;
+  generation: number;
+}
+function ChecksEditor({ checks, errors, pipelines, setChecks, generation }: ChecksEditorProps) {
+  const check = nameCheck(PIPELINE_NAME, "letters, digits and _", Object.keys(checks));
+
+  return <div className="pipeline-editor pipeline-checks">
+    <H3>Checks</H3>
+    {Object.keys(checks).length === 0 && <p className={Classes.TEXT_MUTED}>No checks yet.</p>}
+    {Object.entries(checks).map(([name, value]) => <CheckEditor
+      key={`${generation}:${name}`}
+      name={name}
+      check={value}
+      errors={errors.filter((e) => e.check === name)}
+      pipelines={pipelines}
+      nameCheck={check}
+      setCheck={(c) => setChecks({ ...checks, [name]: c })}
+      onRename={(to) => setChecks(renameKey(checks, name, to))}
+      onDelete={() => setChecks(withoutKey(checks, name))}
+    />)}
+    <NewName
+      check={check}
+      placeholder="New check"
+      onCreate={(name) => setChecks({ ...checks, [name]: { require: "", message: "" } })}
+    />
+  </div>;
+}
+
+function hookedRunner(set: PipelineSet, hooks: SoundChangeHooks) {
+  return (name: string, word: string): string => {
+    const pipelineHooks = hooksFor(name, hooks);
+    if (pipelineHooks === null) return set.run(name, word);
+    return pipelineHooks.finalize(set.run(name, pipelineHooks.initialize(word, {})), {});
+  };
+}
+
+type CheckResult = readonly [candidate: ValidationCandidate, failure: CheckFailure];
+
+function runChecks(
+  set: PipelineSet,
+  candidates: readonly ValidationCandidate[],
+  hooks: SoundChangeHooks,
+): CheckResult[] {
+  const run = hookedRunner(set, hooks);
+  return candidates.flatMap((c) => {
+    const failures = new Map<string, CheckFailure>();
+    for (const word of c.word.split(" ").filter((w) => w !== "")) {
+      for (const f of set.check(word, run)) if (!failures.has(f.check)) failures.set(f.check, f);
+    }
+    return [...failures.values()].map((f) => [c, f] as const);
+  });
+}
+
+interface ChecksPanelProps {
+  set: PipelineSet;
+  hooks: SoundChangeHooks;
+}
+function ChecksPanel({ set, hooks }: ChecksPanelProps) {
+  const { useValidationCandidates } = useSite();
+  const candidates = useValidationCandidates();
+  const [result, setResult] = useState<{ set: PipelineSet; failures: readonly CheckResult[] } | null>(null);
+  const [limit, setLimit] = useState(PAGE_ROWS);
+  const blocked =
+    set.errors.length > 0
+      ? `Fix ${plural(set.errors.length, "error")} to run the checks.`
+      : set.checks.size === 0
+        ? "There are no checks to run."
+        : null;
+
+  let footer = null;
+  if (result !== null && result.failures.length === 0) {
+    footer = <NonIdealState icon="tick-circle" title="All words passed the checks" />;
+  } else if (result !== null) {
+    const failed = new Set(result.failures.map(([c]) => c.key)).size;
+    footer = <>
+      <p className="pipeline-results-mode">
+        {failed} of {plural(candidates.length, "entry", "entries")} failed.
+      </p>
+      <ul className="pipeline-check-failures">
+        {result.failures.slice(0, limit).map(([c, f], i) => <li key={i}>
+          {c.link === undefined ? c.label : <Link to={c.link}>{c.label}</Link>}: {f.message}{" "}
+          <span className={Classes.TEXT_MUTED}>({f.check})</span>
+        </li>)}
+      </ul>
+      {result.failures.length > limit && <div className="pipeline-results-more">
+        <span className={Classes.TEXT_MUTED}>
+          Showing {limit} of {plural(result.failures.length, "failure")}.
+        </span>
+        <Button
+          text={`Show ${Math.min(PAGE_ROWS, result.failures.length - limit)} more`}
+          variant="minimal"
+          intent="primary"
+          onClick={() => setLimit((l) => l + PAGE_ROWS)}
+        />
+      </div>}
+    </>;
+  }
+
+  return <div className="pipeline-output">
+    <Button
+      intent="success"
+      text={`Run checks (${plural(candidates.length, "entry", "entries")})`}
+      fill
+      disabled={blocked !== null}
+      onClick={() => {
+        setLimit(PAGE_ROWS);
+        setResult({ set, failures: runChecks(set, candidates, hooks) });
+      }}
+    />
+    {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
+    {result !== null && result.set !== set && <p className={Classes.TEXT_MUTED}>
+      The pipelines or checks have changed since this run.
+    </p>}
+    {footer}
+  </div>;
+}
+
+function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`;
 }
 
 function tags(s: string): ReactNode {
@@ -1055,7 +1263,8 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
   const set = useMemo(() => new PipelineSet(draft), [draft]);
   const savedSet = useMemo(() => new PipelineSet(saved), [saved]);
   const errorsFor = (name: string) => set.errors.filter((e) => e.pipeline === name);
-  const groupErrors = set.errors.filter((e) => e.pipeline === undefined);
+  const groupErrors = set.errors.filter((e) => e.pipeline === undefined && e.check === undefined);
+  const checkErrors = set.errors.filter((e) => e.check !== undefined);
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
@@ -1122,6 +1331,9 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
       ...d,
       pipelines: renameKey(d.pipelines, from, to),
       enabled: d.enabled.map((i) => (i === from ? to : i)),
+      checks: Object.fromEntries(
+        Object.entries(checksOf(d)).map(([k, c]) => [k, c.input === from ? { ...c, input: to } : c]),
+      ),
     }));
     setEditing((e) => new Set([...e].map((i) => (i === from ? to : i))));
     setSources((s) =>
@@ -1191,7 +1403,7 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
             fill
             icon="variable"
             text="Groups"
-            active={current === null}
+            active={current === null && selected !== CHECKS}
             endIcon={
               <Status
                 modified={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)}
@@ -1199,6 +1411,20 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
               />
             }
             onClick={() => setSelected(null)}
+          />
+          <Button
+            alignText="start"
+            fill
+            icon="tick-circle"
+            text="Checks"
+            active={selected === CHECKS}
+            endIcon={
+              <Status
+                modified={JSON.stringify(checksOf(draft)) !== JSON.stringify(checksOf(saved))}
+                errors={checkErrors.length}
+              />
+            }
+            onClick={() => setSelected(CHECKS)}
           />
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
           {names.map((name) => <div className="pipelines-nav-row" key={name}>
@@ -1232,7 +1458,18 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
         {canImport && <Button text="Import from sound_change" icon="import" fill onClick={runImport} />}
       </aside>
       <div className="pipelines-main">
-        {current === null ? (
+        {selected === CHECKS ? (
+          <div className="pipeline-workspace">
+            <ChecksEditor
+              checks={checksOf(draft)}
+              errors={checkErrors}
+              pipelines={names}
+              generation={generation}
+              setChecks={(checks) => setDraft((d) => ({ ...d, checks }))}
+            />
+            <ChecksPanel set={set} hooks={config.soundChangeHooks} />
+          </div>
+        ) : current === null ? (
           <GroupsEditor
             groups={draft.groups}
             errors={groupErrors}

@@ -2,13 +2,21 @@ import type { Flags } from "./soundChange";
 
 export type PipelineGroup = string | readonly string[];
 
+export interface PipelineCheck {
+  readonly input?: string;
+  readonly require?: string;
+  readonly forbid?: string;
+  readonly message: string;
+}
+
 export interface PipelinesConfig {
   readonly groups: { readonly [name: string]: PipelineGroup };
   readonly pipelines: { readonly [name: string]: string };
   readonly enabled: readonly string[];
+  readonly checks?: { readonly [name: string]: PipelineCheck };
 }
 
-export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, pipelines: {}, enabled: [] };
+export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, pipelines: {}, enabled: [], checks: {} };
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
@@ -26,6 +34,7 @@ export type UnicodeForm = (typeof UNICODE_FORMS)[number];
 export interface PipelineError {
   readonly pipeline?: string;
   readonly group?: string;
+  readonly check?: string;
   readonly line?: number;
   readonly message: string;
 }
@@ -454,6 +463,65 @@ function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
   return expander;
 }
 
+const CHECK_FIELDS: readonly string[] = ["input", "require", "forbid", "message"];
+
+export interface LoadedCheck {
+  readonly input: string | null;
+  readonly kind: "require" | "forbid";
+  readonly regex: RegExp;
+  readonly message: string;
+}
+
+export interface CheckFailure {
+  readonly check: string;
+  readonly message: string;
+}
+
+function loadCheck(
+  name: string,
+  raw: unknown,
+  groups: GroupExpander,
+  pipelines: ReadonlySet<string>,
+  errors: PipelineError[],
+): LoadedCheck | null {
+  const error = (message: string) => errors.push({ check: name, message });
+  const before = errors.length;
+  if (!PIPELINE_NAME.test(name)) error(`"${name}" isn't a valid check name. Use letters, digits and _.`);
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    error("A check must be an object.");
+    return null;
+  }
+  const check = raw as Record<string, unknown>;
+  for (const field of Object.keys(check).filter((f) => !CHECK_FIELDS.includes(f))) {
+    error(`Unknown field "${field}".`);
+  }
+  const { input, require, forbid, message } = check;
+  if (input !== undefined && typeof input !== "string") error('"input" must be a string.');
+  else if (input !== undefined && !pipelines.has(input)) error(`There's no pipeline called "${input}".`);
+  if (typeof message !== "string" || message.trim() === "") error("A check needs a message.");
+  if ((require === undefined) === (forbid === undefined)) error('A check needs exactly one of "require" and "forbid".');
+  const kind = require === undefined ? "forbid" : "require";
+  const pattern = require ?? forbid;
+  let regex: RegExp | null = null;
+  if (pattern !== undefined && typeof pattern !== "string") {
+    error(`"${kind}" must be a string.`);
+  } else if (pattern === "") {
+    error(`"${kind}" is empty.`);
+  } else if (pattern !== undefined) {
+    const expanded = groups.expand(pattern);
+    for (const e of expanded.errors.filter((e) => !e.nested)) error(e.message);
+    if (expanded.errors.length === 0) {
+      try {
+        regex = new RegExp(kind === "require" ? `^(?:${expanded.out})$` : expanded.out);
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
+    }
+  }
+  if (errors.length > before || regex === null) return null;
+  return { input: (input as string | undefined) ?? null, kind, regex, message: message as string };
+}
+
 export interface SoundChangeHooks {
   readonly initialize: (word: string, flags: Flags) => string;
   readonly finalize: (word: string, flags: Flags) => string;
@@ -576,6 +644,7 @@ class PipelineRunner {
 
 export class PipelineSet {
   readonly #pipelines = new Map<string, ParsedPipeline>();
+  readonly #checks = new Map<string, LoadedCheck>();
   readonly errors: readonly PipelineError[];
   readonly enabled: ReadonlySet<string>;
 
@@ -602,7 +671,48 @@ export class PipelineSet {
       if (!names.has(name)) errors.push({ message: `"enabled" lists "${name}", but there's no such pipeline.` });
     }
     this.enabled = new Set(enabled);
+    const checks = config.checks ?? {};
+    if (typeof checks !== "object" || checks === null || Array.isArray(checks)) {
+      errors.push({ message: '"checks" must be an object.' });
+    } else {
+      for (const [name, raw] of Object.entries(checks)) {
+        const check = loadCheck(name, raw, groups, names, errors);
+        if (check !== null) this.#checks.set(name, check);
+      }
+    }
     this.errors = errors;
+  }
+
+  public get checks(): ReadonlyMap<string, LoadedCheck> {
+    return this.#checks;
+  }
+
+  public check(
+    word: string,
+    run: (pipeline: string, word: string) => string = (pipeline, w) => this.run(pipeline, w),
+  ): CheckFailure[] {
+    if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
+    const inputs = new Map<string, string | Error>();
+    const failures: CheckFailure[] = [];
+    for (const [name, check] of this.#checks) {
+      let text: string | Error = word;
+      if (check.input !== null) {
+        if (!inputs.has(check.input)) {
+          try {
+            inputs.set(check.input, run(check.input, word));
+          } catch (err) {
+            inputs.set(check.input, err instanceof Error ? err : new Error(String(err)));
+          }
+        }
+        text = inputs.get(check.input)!;
+      }
+      if (text instanceof Error) {
+        failures.push({ check: name, message: `error in ${check.input}: ${text.message}` });
+      } else if (check.regex.test(text) !== (check.kind === "require")) {
+        failures.push({ check: name, message: check.message });
+      }
+    }
+    return failures;
   }
 
   public has(name: string): boolean {

@@ -16,7 +16,7 @@ function Content({ soundChange, generation }: { soundChange: SoundChangeInstance
   const isValid = validity?.word === current ? validity.valid : undefined;
 
   useEffect(() => {
-    const candidate = { key: current, label: `"${current}"`, value: validationValue(current) };
+    const candidate = { key: current, label: `"${current}"`, word: current, value: validationValue(current) };
     validate([candidate]).then((fail) => setValidity({ word: current, valid: fail.length === 0 }));
   }, [current, validate, validationValue]);
 
