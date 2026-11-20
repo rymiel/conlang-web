@@ -24,6 +24,7 @@ export const SITE = defineSite({
   privateMenuLinks: [
     ["/validate", "Validate"],
     ["/sound_changes", "Sound Changes"],
+    ["/pipelines", "Pipelines"],
     ["/generate", "Generate"],
     ["/config", "Config"],
   ],

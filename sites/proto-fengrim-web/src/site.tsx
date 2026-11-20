@@ -23,6 +23,7 @@ export const SITE = defineSite({
     ["/validate", "Validate"],
     ["/correspondence", "Correspondence"],
     ["/sound_changes", "Sound Changes"],
+    ["/pipelines", "Pipelines"],
     ["/generate", "Generate"],
     ["/config", "Config"],
   ],
