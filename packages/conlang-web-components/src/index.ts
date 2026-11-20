@@ -70,8 +70,10 @@ export {
   DEFAULT_SOUND_CHANGE,
 } from "./lang/soundChange";
 export {
+  type PipelineError,
   type PipelineGroup,
   type PipelinesConfig,
+  PipelineSet,
   DEFAULT_PIPELINES,
   GROUP_NAME,
   PIPELINE_NAME,

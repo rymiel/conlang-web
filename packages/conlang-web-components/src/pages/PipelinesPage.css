@@ -93,6 +93,73 @@
   max-width: 24rem;
 }
 
+.pipelines-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pipelines-save-blocked {
+  margin: 0;
+  font-size: 0.85em;
+}
+
+.pipelines-save-blocked,
+.pipeline-error,
+.pipeline-line-number.pipeline-line-failed {
+  color: var(--pipeline-error-color);
+}
+
+.pipelines {
+  --pipeline-error-color: #ac2f33;
+}
+
+.bp6-dark .pipelines {
+  --pipeline-error-color: #fa999c;
+}
+
+.pipeline-errors {
+  margin-bottom: 0.5rem;
+}
+
+.pipeline-errors ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.pipeline-lines {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.25rem;
+  align-items: baseline;
+}
+
+.pipeline-line-number {
+  font-family: monospace;
+  text-align: right;
+  opacity: 0.6;
+}
+
+.pipeline-line-number.pipeline-line-failed {
+  opacity: 1;
+  font-weight: bold;
+}
+
+.pipeline-line {
+  min-height: 1lh;
+  overflow-wrap: anywhere;
+}
+
+.pipeline-comment {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.pipeline-error {
+  font-size: 0.9em;
+}
+
 @media (max-width: 690px) {
   .pipelines {
     grid-template-columns: minmax(0, 1fr);

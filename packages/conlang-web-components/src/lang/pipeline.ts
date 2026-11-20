@@ -10,3 +10,482 @@ export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, pipelines: {}, e
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
+const FLAG_NAME = /^[A-Za-z0-9_]+$/;
+const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
+const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
+const MAX_DEPTH = 20;
+const EMPTY = "∅";
+
+export const UNICODE_FORMS = ["NFC", "NFD", "NFKC", "NFKD"] as const;
+export type UnicodeForm = (typeof UNICODE_FORMS)[number];
+
+export interface PipelineError {
+  readonly pipeline?: string;
+  readonly group?: string;
+  readonly line?: number;
+  readonly message: string;
+}
+
+export type Position = "first" | "last";
+
+export type Condition =
+  | { readonly kind: "if" | "unless"; readonly regex: RegExp }
+  | { readonly kind: "flag"; readonly name: string; readonly negated: boolean };
+
+export interface RuleAction {
+  readonly kind: "rule";
+  readonly from: string;
+  readonly to: string;
+  readonly left: string | null;
+  readonly right: string | null;
+  readonly regex: RegExp;
+}
+
+export interface TableAction {
+  readonly kind: "table";
+  readonly from: string;
+  readonly to: string;
+  readonly left: string | null;
+  readonly right: string | null;
+  readonly regex: RegExp;
+  readonly map: ReadonlyMap<string, string>;
+}
+
+export interface CallAction {
+  readonly kind: "call";
+  readonly name: string;
+}
+
+export interface UnicodeAction {
+  readonly kind: "unicode";
+  readonly form: UnicodeForm;
+}
+
+export type Action = RuleAction | TableAction | CallAction | UnicodeAction;
+
+export interface Step {
+  readonly line: number;
+  readonly action: Action;
+  readonly conditions: readonly Condition[];
+  readonly position: Position | null;
+}
+
+export type ModifierName = "first" | "last" | "if" | "unless" | "flag";
+
+export interface ParsedRule {
+  readonly from: string;
+  readonly to: string;
+  readonly left: string | null;
+  readonly right: string | null;
+}
+
+export type PipelineLine =
+  | { readonly kind: "blank"; readonly line: number }
+  | { readonly kind: "comment"; readonly line: number; readonly text: string }
+  | { readonly kind: "modifier"; readonly line: number; readonly name: ModifierName; readonly value: string | null }
+  | { readonly kind: "rule"; readonly line: number; readonly rule: ParsedRule; readonly table: boolean }
+  | { readonly kind: "call"; readonly line: number; readonly name: string }
+  | { readonly kind: "unicode"; readonly line: number; readonly form: string }
+  | { readonly kind: "invalid"; readonly line: number; readonly text: string };
+
+export interface ParsedPipeline {
+  readonly lines: readonly PipelineLine[];
+  readonly steps: readonly Step[];
+}
+
+interface ExpansionError {
+  readonly message: string;
+  readonly nested: boolean;
+  readonly contextual: boolean;
+}
+
+interface Expansion {
+  readonly out: string;
+  readonly inClass: boolean;
+  readonly errors: readonly ExpansionError[];
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+export function listToRegex(items: readonly string[]): string {
+  const sorted = [...items].sort((a, b) => b.length - a.length);
+  return `(?:${sorted.map(escapeRegex).join("|")})`;
+}
+
+class GroupExpander {
+  readonly #groups: ReadonlyMap<string, PipelineGroup>;
+  readonly #broken = new Set<string>();
+
+  constructor(groups: ReadonlyMap<string, PipelineGroup>) {
+    this.#groups = groups;
+  }
+
+  public markBroken(name: string) {
+    this.#broken.add(name);
+  }
+
+  public get(name: string): PipelineGroup | undefined {
+    return this.#groups.get(name);
+  }
+
+  public expand(text: string, inClass = false, depth = 0, stack: readonly string[] = []): Expansion {
+    if (depth > MAX_DEPTH) {
+      return {
+        out: "",
+        inClass,
+        errors: [{ message: `Groups are nested more than ${MAX_DEPTH} deep.`, nested: false, contextual: true }],
+      };
+    }
+    const errors: ExpansionError[] = [];
+    let out = "";
+    let i = 0;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === "\\") {
+        out += text.slice(i, i + 2);
+        i += 2;
+        continue;
+      }
+      const reference = c === "{" ? GROUP_REFERENCE.exec(text.slice(i)) : null;
+      if (reference !== null) {
+        const name = reference[1];
+        const group = this.#groups.get(name);
+        if (group === undefined) {
+          errors.push({ message: `Unknown group {${name}}.`, nested: false, contextual: false });
+        } else if (this.#broken.has(name)) {
+          errors.push({ message: `{${name}} has errors.`, nested: true, contextual: false });
+        } else if (stack.includes(name)) {
+          errors.push({ message: `{${name}} refers to itself.`, nested: false, contextual: true });
+        } else if (typeof group === "string") {
+          const inner = this.expand(group, inClass, depth + 1, [...stack, name]);
+          out += inner.out;
+          inClass = inner.inClass;
+          errors.push(...inner.errors.map((e) => (e.contextual ? e : { ...e, nested: true })));
+        } else if (inClass) {
+          errors.push({
+            message: `The list group {${name}} can't be used inside […].`,
+            nested: false,
+            contextual: true,
+          });
+        } else if (group.includes("")) {
+          errors.push({
+            message: `The list group {${name}} has an empty item, so it can only be the "to" side of a table.`,
+            nested: false,
+            contextual: true,
+          });
+        } else {
+          out += listToRegex(group);
+        }
+        i += reference[0].length;
+        continue;
+      }
+      if (c === "[" && !inClass) inClass = true;
+      else if (c === "]" && inClass) inClass = false;
+      out += c;
+      i++;
+    }
+    return { out, inClass, errors };
+  }
+}
+
+interface RuleSplit {
+  readonly rule?: ParsedRule;
+  readonly error?: string;
+}
+
+function splitRule(text: string): RuleSplit {
+  const arrow = text.indexOf(" -> ");
+  if (arrow < 0) return { error: 'A rule needs " -> ", with a space on each side.' };
+  const from = text.slice(0, arrow).trim();
+  let to = text.slice(arrow + 4);
+  let left: string | null = null;
+  let right: string | null = null;
+  const slash = to.indexOf(" / ");
+  if (slash >= 0) {
+    const context = to.slice(slash + 3);
+    to = to.slice(0, slash);
+    const underscores = [...context.matchAll(/(?<=^| )_(?= |$)/g)];
+    if (underscores.length === 0)
+      return { error: 'The context needs a "_" with a space or the line\'s edge on each side.' };
+    if (underscores.length > 1) return { error: 'The context has more than one "_".' };
+    const index = underscores[0].index;
+    left = context.slice(0, index).trim() || null;
+    right = context.slice(index + 1).trim() || null;
+  }
+  to = to.trim();
+  return { rule: { from: from === EMPTY ? "" : from, to: to === EMPTY ? "" : to, left, right } };
+}
+
+const MODIFIERS: readonly string[] = ["first", "last", "if", "unless", "flag"] satisfies ModifierName[];
+
+interface PendingModifier {
+  readonly line: number;
+  readonly name: ModifierName;
+  readonly condition: Condition | null;
+}
+
+class PipelineParser {
+  readonly #name: string;
+  readonly #groups: GroupExpander;
+  readonly #pipelines: ReadonlySet<string>;
+  readonly #errors: PipelineError[] = [];
+  readonly #lines: PipelineLine[] = [];
+  readonly #steps: Step[] = [];
+  #pending: PendingModifier[] = [];
+
+  constructor(name: string, groups: GroupExpander, pipelines: ReadonlySet<string>) {
+    this.#name = name;
+    this.#groups = groups;
+    this.#pipelines = pipelines;
+  }
+
+  #error(line: number, message: string) {
+    this.#errors.push({ pipeline: this.#name, line, message });
+  }
+
+  #expand(line: number, text: string): string | null {
+    const result = this.#groups.expand(text);
+    const reported = result.errors.filter((e) => !e.nested);
+    for (const e of reported) this.#error(line, e.message);
+    return result.errors.length === 0 ? result.out : null;
+  }
+
+  #compile(line: number, pattern: string, flags: string): RegExp | null {
+    const expanded = this.#expand(line, pattern);
+    if (expanded === null) return null;
+    try {
+      return new RegExp(expanded, flags);
+    } catch (err) {
+      this.#error(line, err instanceof Error ? err.message : String(err));
+      return null;
+    }
+  }
+
+  #flushPending(reason: string) {
+    for (const m of this.#pending)
+      this.#error(m.line, `@${m.name} must be followed directly by a step, but ${reason}.`);
+    this.#pending = [];
+  }
+
+  #addStep(line: number, action: Action | null) {
+    const pending = this.#pending;
+    this.#pending = [];
+    const positions = pending.filter((m) => m.name === "first" || m.name === "last");
+    let ok = action !== null;
+    if (positions.length > 1) {
+      this.#error(positions[1].line, "A step can have only one of @first and @last.");
+      ok = false;
+    }
+    if (positions.length > 0 && action !== null && action.kind !== "rule" && action.kind !== "table") {
+      this.#error(positions[0].line, `@${positions[0].name} applies only to rules and tables.`);
+      ok = false;
+    }
+    if (pending.some((m) => m.condition === null && m.name !== "first" && m.name !== "last")) ok = false;
+    if (!ok || action === null) return;
+    const conditions = pending.flatMap((m) => (m.condition === null ? [] : [m.condition]));
+    const position = positions.length === 0 ? null : (positions[0].name as Position);
+    this.#steps.push({ line, action, conditions, position });
+  }
+
+  #parseModifier(line: number, name: ModifierName, value: string | null): Condition | null {
+    if (name === "first" || name === "last") {
+      if (value !== null) this.#error(line, `@${name} takes no value.`);
+      return null;
+    }
+    if (value === null) {
+      this.#error(line, `@${name} needs a value.`);
+      return null;
+    }
+    if (name === "flag") {
+      const negated = value.startsWith("!");
+      const flag = negated ? value.slice(1) : value;
+      if (!FLAG_NAME.test(flag)) {
+        this.#error(line, `"${flag}" isn't a valid flag name. Use letters, digits and _.`);
+        return null;
+      }
+      return { kind: "flag", name: flag, negated };
+    }
+    const regex = this.#compile(line, value, "");
+    return regex === null ? null : { kind: name, regex };
+  }
+
+  #parseDirective(line: number, text: string) {
+    const match = /^@(\S*)(?:\s+(.*))?$/.exec(text)!;
+    const name = match[1];
+    const value = match[2] ?? null;
+    if (MODIFIERS.includes(name)) {
+      const modifier = name as ModifierName;
+      this.#lines.push({ kind: "modifier", line, name: modifier, value });
+      const repeated = (modifier === "first" || modifier === "last") && this.#pending.some((m) => m.name === modifier);
+      if (repeated) this.#error(line, `@${modifier} is repeated.`);
+      this.#pending.push({ line, name: modifier, condition: this.#parseModifier(line, modifier, value) });
+    } else if (name === "call") {
+      if (value === null) {
+        this.#lines.push({ kind: "invalid", line, text });
+        this.#error(line, "@call needs a pipeline name.");
+        this.#addStep(line, null);
+      } else {
+        this.#lines.push({ kind: "call", line, name: value });
+        const known = this.#pipelines.has(value);
+        if (!known) this.#error(line, `There's no pipeline called "${value}".`);
+        this.#addStep(line, known ? { kind: "call", name: value } : null);
+      }
+    } else if (name === "unicode") {
+      this.#lines.push({ kind: "unicode", line, form: value ?? "" });
+      const form = UNICODE_FORMS.find((f) => f === value);
+      if (form === undefined) this.#error(line, `@unicode needs one of ${UNICODE_FORMS.join(", ")}.`);
+      this.#addStep(line, form === undefined ? null : { kind: "unicode", form });
+    } else {
+      this.#lines.push({ kind: "invalid", line, text });
+      this.#error(line, name === "" ? "A directive needs a name after @." : `Unknown directive @${name}.`);
+      this.#addStep(line, null);
+    }
+  }
+
+  #parseTable(line: number, rule: ParsedRule, from: readonly string[], to: readonly string[]): TableAction | null {
+    let ok = true;
+    if (from.length !== to.length) {
+      this.#error(
+        line,
+        `{${rule.from.slice(1, -1)}} has ${from.length} items, but {${rule.to.slice(1, -1)}} has ${to.length}.`,
+      );
+      ok = false;
+    }
+    if (from.includes("")) {
+      this.#error(line, `The list group ${rule.from} has an empty item, so it can only be the "to" side of a table.`);
+      ok = false;
+    }
+    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${listToRegex(from)}${rule.right === null ? "" : `(?=${rule.right})`}`;
+    const regex = this.#compile(line, pattern, "g");
+    if (!ok || regex === null) return null;
+    const map = new Map(from.map((item, i) => [item, to[i]]));
+    return { kind: "table", ...rule, regex, map };
+  }
+
+  #parseRule(line: number, text: string) {
+    const { rule, error } = splitRule(text);
+    if (rule === undefined) {
+      this.#lines.push({ kind: "invalid", line, text });
+      this.#error(line, error!);
+      this.#addStep(line, null);
+      return;
+    }
+    const fromRef = WHOLE_GROUP_REFERENCE.exec(rule.from)?.[1];
+    const toRef = WHOLE_GROUP_REFERENCE.exec(rule.to)?.[1];
+    const fromGroup = fromRef === undefined ? undefined : this.#groups.get(fromRef);
+    const toGroup = toRef === undefined ? undefined : this.#groups.get(toRef);
+    if (Array.isArray(fromGroup) && Array.isArray(toGroup)) {
+      this.#lines.push({ kind: "rule", line, rule, table: true });
+      this.#addStep(line, this.#parseTable(line, rule, fromGroup, toGroup));
+      return;
+    }
+    this.#lines.push({ kind: "rule", line, rule, table: false });
+    if (toGroup !== undefined) {
+      this.#error(line, `Groups aren't expanded in "to", except in a table, {list} -> {list}.`);
+      this.#addStep(line, null);
+      return;
+    }
+    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${rule.from}${rule.right === null ? "" : `(?=${rule.right})`}`;
+    const regex = this.#compile(line, pattern, "g");
+    this.#addStep(line, regex === null ? null : { kind: "rule", ...rule, regex });
+  }
+
+  public parse(source: string): { parsed: ParsedPipeline; errors: readonly PipelineError[] } {
+    source.split("\n").forEach((raw, i) => {
+      const line = i + 1;
+      const text = raw.trim();
+      if (text === "") {
+        this.#lines.push({ kind: "blank", line });
+        this.#flushPending("a blank line comes first");
+      } else if (text.startsWith("#")) {
+        this.#lines.push({ kind: "comment", line, text: text.slice(1).trim() });
+        this.#flushPending("a comment comes first");
+      } else if (text.startsWith("@")) {
+        this.#parseDirective(line, text);
+      } else {
+        this.#parseRule(line, text);
+      }
+    });
+    this.#flushPending("the pipeline ends first");
+    return { parsed: { lines: this.#lines, steps: this.#steps }, errors: this.#errors };
+  }
+}
+
+function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
+  const groups = new Map<string, PipelineGroup>();
+  const entries = typeof raw === "object" && raw !== null ? Object.entries(raw) : [];
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    errors.push({ message: '"groups" must be an object.' });
+  }
+  const broken = new Set<string>();
+  for (const [name, value] of entries) {
+    const before = errors.length;
+    if (!GROUP_NAME.test(name)) {
+      errors.push({ group: name, message: `"${name}" isn't a valid group name. Use letters and _.` });
+    }
+    if (typeof value === "string") {
+      groups.set(name, value);
+    } else if (Array.isArray(value) && value.every((i) => typeof i === "string")) {
+      if (value.length === 0) errors.push({ group: name, message: "The list has no items." });
+      const duplicates = [...new Set(value.filter((item, i) => value.indexOf(item) !== i))];
+      for (const item of duplicates) {
+        errors.push({ group: name, message: `"${item === "" ? EMPTY : item}" is in the list more than once.` });
+      }
+      groups.set(name, value);
+    } else {
+      errors.push({ group: name, message: "A group must be a string or a list of strings." });
+    }
+    if (errors.length > before) broken.add(name);
+  }
+  const expander = new GroupExpander(groups);
+  for (const [name, value] of groups) {
+    if (typeof value !== "string") continue;
+    const { errors: found } = expander.expand(value, false, 0, [name]);
+    for (const e of found.filter((e) => !e.nested)) errors.push({ group: name, message: e.message });
+    if (found.length > 0) broken.add(name);
+  }
+  for (const name of broken) expander.markBroken(name);
+  return expander;
+}
+
+export class PipelineSet {
+  readonly #pipelines = new Map<string, ParsedPipeline>();
+  readonly errors: readonly PipelineError[];
+  readonly enabled: ReadonlySet<string>;
+
+  constructor(config: PipelinesConfig) {
+    const errors: PipelineError[] = [];
+    const groups = loadGroups(config.groups, errors);
+    const sources = typeof config.pipelines === "object" && config.pipelines !== null ? config.pipelines : {};
+    const names = new Set(Object.keys(sources));
+    for (const [name, source] of Object.entries(sources)) {
+      if (!PIPELINE_NAME.test(name)) {
+        errors.push({ pipeline: name, message: `"${name}" isn't a valid pipeline name. Use letters, digits and _.` });
+      }
+      if (typeof source !== "string") {
+        errors.push({ pipeline: name, message: "A pipeline's source must be a string." });
+        continue;
+      }
+      const result = new PipelineParser(name, groups, names).parse(source);
+      this.#pipelines.set(name, result.parsed);
+      errors.push(...result.errors);
+    }
+    const enabled = Array.isArray(config.enabled) ? config.enabled : [];
+    if (!Array.isArray(config.enabled)) errors.push({ message: '"enabled" must be a list.' });
+    for (const name of enabled) {
+      if (!names.has(name)) errors.push({ message: `"enabled" lists "${name}", but there's no such pipeline.` });
+    }
+    this.enabled = new Set(enabled);
+    this.errors = errors;
+  }
+
+  public has(name: string): boolean {
+    return this.#pipelines.has(name);
+  }
+
+  public get(name: string): ParsedPipeline | undefined {
+    return this.#pipelines.get(name);
+  }
+}

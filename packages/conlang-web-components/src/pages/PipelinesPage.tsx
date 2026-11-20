@@ -1,6 +1,7 @@
 import {
   Alert,
   Button,
+  Callout,
   Classes,
   Code,
   ControlGroup,
@@ -14,11 +15,23 @@ import {
   Tag,
   TextArea,
 } from "@blueprintjs/core";
-import { PropsWithChildren, useEffect, useState } from "react";
+import { Fragment, PropsWithChildren, ReactNode, useEffect, useMemo, useState } from "react";
 import { useBlocker } from "react-router-dom";
+import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
-import { DEFAULT_PIPELINES, GROUP_NAME, PIPELINE_NAME, PipelineGroup, PipelinesConfig } from "../lang/pipeline";
+import {
+  DEFAULT_PIPELINES,
+  GROUP_NAME,
+  ParsedPipeline,
+  ParsedRule,
+  PIPELINE_NAME,
+  PipelineError,
+  PipelineGroup,
+  PipelineLine,
+  PipelinesConfig,
+  PipelineSet,
+} from "../lang/pipeline";
 import { Change, DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
 import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
@@ -184,20 +197,20 @@ function GroupValueInput({ value, setValue }: { value: PipelineGroup; setValue: 
   return <ListGroupInput items={value} setItems={setValue} />;
 }
 
-function GroupsEditor({
-  groups,
-  setGroups,
-  generation,
-}: {
+interface GroupsEditorProps {
   groups: Groups;
+  errors: readonly PipelineError[];
   setGroups: (groups: Groups) => void;
   generation: number;
-}) {
+}
+function GroupsEditor({ groups, errors, setGroups, generation }: GroupsEditorProps) {
+  const general = errors.filter((e) => e.group === undefined);
   const [kind, setKind] = useState<"string" | "list">("string");
   const check = nameCheck(GROUP_NAME, "letters and _", Object.keys(groups));
 
   return <div className="pipeline-groups">
     <H3>Groups</H3>
+    {general.length > 0 && <ErrorList errors={general} />}
     {Object.keys(groups).length === 0 && <p className={Classes.TEXT_MUTED}>No groups yet.</p>}
     <div className="pipeline-groups-scroll" hidden={Object.keys(groups).length === 0}>
       <HTMLTable compact className="pipeline-groups-table">
@@ -219,6 +232,11 @@ function GroupsEditor({
             </td>
             <td>
               <GroupValueInput value={value} setValue={(v) => setGroups({ ...groups, [name]: v })} />
+              {errors
+                .filter((e) => e.group === name)
+                .map((e, i) => <div key={i} className="pipeline-error">
+                  {e.message}
+                </div>)}
             </td>
             <td>
               <Button
@@ -250,31 +268,165 @@ function GroupsEditor({
   </div>;
 }
 
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function tags(s: string): ReactNode {
+  if (s === "") {
+    return <Tag intent="danger" minimal>
+      ∅
+    </Tag>;
+  }
+  return reactStringReplace(s, /(\{[A-Za-z_]+\})/, (m, i) => <Tag key={i} intent="primary" minimal>
+    {m.slice(1, -1)}
+  </Tag>);
+}
+
+function RuleView({ rule: { from, to, left, right }, table }: { rule: ParsedRule; table: boolean }) {
+  return <>
+    <Code>{tags(from)}</Code> <span title={table ? "Table" : undefined}>{table ? "⇒" : "→"}</span>{" "}
+    <Code>{tags(to)}</Code>
+    {(left !== null || right !== null) && <>
+      {" "}
+      / {left !== null && <Code>{tags(left)}</Code>} _ {right !== null && <Code>{tags(right)}</Code>}
+    </>}
+  </>;
+}
+
+function LineContent({ line, onCall }: { line: PipelineLine; onCall: (name: string) => void }) {
+  switch (line.kind) {
+    case "blank":
+      return null;
+    case "comment":
+      return <span className="pipeline-comment">{line.text}</span>;
+    case "modifier":
+      return <>
+        <Tag minimal intent="warning">
+          @{line.name}
+        </Tag>
+        {line.value !== null && <>
+          {" "}
+          <Code>{line.name === "flag" ? line.value : tags(line.value)}</Code>
+        </>}
+      </>;
+    case "rule":
+      return <RuleView rule={line.rule} table={line.table} />;
+    case "call":
+      return <>
+        <Tag minimal intent="success">
+          @call
+        </Tag>{" "}
+        <a onClick={() => onCall(line.name)}>{line.name}</a>
+      </>;
+    case "unicode":
+      return <>
+        <Tag minimal intent="success">
+          @unicode
+        </Tag>{" "}
+        <Code>{line.form}</Code>
+      </>;
+    case "invalid":
+      return <Code>{line.text}</Code>;
+  }
+}
+
+function ErrorList({ errors }: { errors: readonly PipelineError[] }) {
+  return <Callout intent="danger" icon="error" title={plural(errors.length, "error")} className="pipeline-errors">
+    <ul>
+      {errors.map((e, i) => <li key={i}>
+        {e.line !== undefined && <b>Line {e.line}: </b>}
+        {e.message}
+      </li>)}
+    </ul>
+  </Callout>;
+}
+
+interface PipelineViewProps {
+  parsed: ParsedPipeline;
+  errors: readonly PipelineError[];
+  onCall: (name: string) => void;
+}
+function PipelineView({ parsed, errors, onCall }: PipelineViewProps) {
+  const general = errors.filter((e) => e.line === undefined);
+  if (parsed.lines.every((l) => l.kind === "blank")) {
+    return <p className={Classes.TEXT_MUTED}>This pipeline is empty.</p>;
+  }
+  return <div className="pipeline-view">
+    {general.length > 0 && <ErrorList errors={general} />}
+    <div className="pipeline-lines">
+      {parsed.lines.map((line) => {
+        const lineErrors = errors.filter((e) => e.line === line.line);
+        const failed = lineErrors.length > 0 ? " pipeline-line-failed" : "";
+        return <Fragment key={line.line}>
+          <span className={`pipeline-line-number${failed}`}>{line.line}</span>
+          <div className={`pipeline-line${failed}`}>
+            <LineContent line={line} onCall={onCall} />
+            {lineErrors.map((e, i) => <div key={i} className="pipeline-error">
+              {e.message}
+            </div>)}
+          </div>
+        </Fragment>;
+      })}
+    </div>
+  </div>;
+}
+
 interface PipelineEditorProps {
   name: string;
   source: string;
+  parsed: ParsedPipeline | undefined;
+  errors: readonly PipelineError[];
+  editing: boolean;
   check: NameCheck;
+  setEditing: (editing: boolean) => void;
   setSource: (source: string) => void;
   onRename: (name: string) => void;
   onDelete: () => void;
+  onCall: (name: string) => void;
 }
-function PipelineEditor({ name, source, check, setSource, onRename, onDelete }: PipelineEditorProps) {
+function PipelineEditor(props: PipelineEditorProps) {
+  const { name, source, parsed, errors, editing, check, setEditing, setSource, onRename, onDelete, onCall } = props;
+  console.log(parsed);
   const [confirming, setConfirming] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+
+  const validate = () => {
+    if (errors.length > 0) {
+      setShowErrors(true);
+    } else {
+      setShowErrors(false);
+      setEditing(false);
+    }
+  };
 
   return <div className="pipeline-editor">
     <div className="pipeline-editor-header">
       <NameInput key={name} name={name} check={check} onRename={onRename} />
+      {editing ? (
+        <Button icon="tick" intent="success" text="Validate" onClick={validate} />
+      ) : (
+        <Button icon="edit" text="Edit" onClick={() => setEditing(true)} />
+      )}
       <Button icon="trash" intent="danger" text="Delete pipeline" onClick={() => setConfirming(true)} />
     </div>
-    <TextArea
-      className="pipeline-code pipeline-source"
-      value={source}
-      fill
-      wrap="off"
-      spellCheck={false}
-      rows={Math.max(source.split("\n").length + 2, 10)}
-      onChange={(e) => setSource(e.currentTarget.value)}
-    />
+    {editing ? (
+      <>
+        {showErrors && errors.length > 0 && <ErrorList errors={errors} />}
+        <TextArea
+          className="pipeline-code pipeline-source"
+          value={source}
+          fill
+          wrap="off"
+          spellCheck={false}
+          autoFocus
+          rows={Math.max(source.split("\n").length + 2, 10)}
+          onChange={(e) => setSource(e.currentTarget.value)}
+        />
+      </>
+    ) : (
+      parsed !== undefined && <PipelineView parsed={parsed} errors={errors} onCall={onCall} />
+    )}
     <Alert
       isOpen={confirming}
       intent="danger"
@@ -296,14 +448,21 @@ function PipelineEditor({ name, source, check, setSource, onRename, onDelete }: 
   </div>;
 }
 
-function Modified({ when }: { when: boolean }) {
-  return when ? <Icon icon="dot" intent="warning" title="Unsaved changes" /> : null;
+function Status({ modified, errors }: { modified: boolean; errors: number }) {
+  if (!modified && errors === 0) return null;
+  return <span className="pipelines-status">
+    {errors > 0 && <Tag intent="danger" round minimal title={plural(errors, "error")}>
+      {errors}
+    </Tag>}
+    {modified && <Icon icon="dot" intent="warning" title="Unsaved changes" />}
+  </span>;
 }
 
 function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChangeConfig }) {
   const [draft, setDraft] = useState(saved);
   const [generation, setGeneration] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const [confirmForget, setConfirmForget] = useState(false);
   const [saving, runSave] = useAction();
   const { refresh } = useData();
@@ -321,6 +480,9 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const set = useMemo(() => new PipelineSet(draft), [draft]);
+  const errorsFor = (name: string) => set.errors.filter((e) => e.pipeline === name);
+  const groupErrors = set.errors.filter((e) => e.pipeline === undefined);
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
@@ -329,8 +491,12 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
   const isModified = (name: string) =>
     saved.pipelines[name] !== draft.pipelines[name] || saved.enabled.includes(name) !== draft.enabled.includes(name);
 
+  const setPipelineEditing = (name: string, on: boolean) =>
+    setEditing((e) => new Set(on ? [...e, name] : [...e].filter((i) => i !== name)));
+
   const createPipeline = (name: string) => {
     setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [name]: "" } }));
+    setPipelineEditing(name, true);
     setSelected(name);
   };
 
@@ -340,11 +506,13 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
       pipelines: renameKey(d.pipelines, from, to),
       enabled: d.enabled.map((i) => (i === from ? to : i)),
     }));
+    setEditing((e) => new Set([...e].map((i) => (i === from ? to : i))));
     setSelected(to);
   };
 
   const deletePipeline = (name: string) => {
     setDraft((d) => ({ ...d, pipelines: withoutKey(d.pipelines, name), enabled: d.enabled.filter((i) => i !== name) }));
+    setPipelineEditing(name, false);
     setSelected(null);
   };
 
@@ -363,6 +531,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
   const forget = () => {
     setConfirmForget(false);
     setDraft(saved);
+    setEditing(new Set());
     setGeneration((g) => g + 1);
   };
 
@@ -381,10 +550,13 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
           icon="cloud-upload"
           intent="primary"
           fill
-          disabled={!dirty}
+          disabled={!dirty || set.errors.length > 0}
           loading={saving}
           onClick={save}
         />
+        {dirty && set.errors.length > 0 && <p className="pipelines-save-blocked">
+          Fix {plural(set.errors.length, "error")} to save.
+        </p>}
         <Button
           text="Forget changes"
           icon="trash"
@@ -401,7 +573,12 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
             icon="variable"
             text="Groups"
             active={current === null}
-            endIcon={<Modified when={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)} />}
+            endIcon={
+              <Status
+                modified={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)}
+                errors={groupErrors.length}
+              />
+            }
             onClick={() => setSelected(null)}
           />
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
@@ -413,7 +590,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
               icon="flow-linear"
               text={name}
               active={current === name}
-              endIcon={<Modified when={isModified(name)} />}
+              endIcon={<Status modified={isModified(name)} errors={errorsFor(name).length} />}
               onClick={() => setSelected(name)}
             />
             <Switch
@@ -434,6 +611,7 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
         {current === null ? (
           <GroupsEditor
             groups={draft.groups}
+            errors={groupErrors}
             generation={generation}
             setGroups={(groups) => setDraft((d) => ({ ...d, groups }))}
           />
@@ -442,10 +620,15 @@ function Content({ saved, legacy }: { saved: PipelinesConfig; legacy: SoundChang
             key={`${generation}:${current}`}
             name={current}
             source={draft.pipelines[current]}
+            parsed={set.get(current)}
+            errors={errorsFor(current)}
+            editing={editing.has(current)}
             check={pipelineCheck}
+            setEditing={(on) => setPipelineEditing(current, on)}
             setSource={(source) => setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [current]: source } }))}
             onRename={(to) => renamePipeline(current, to)}
             onDelete={() => deletePipeline(current)}
+            onCall={(name) => set.has(name) && setSelected(name)}
           />
         )}
       </div>
