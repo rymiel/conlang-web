@@ -105,13 +105,12 @@ function nameCheck(pattern: RegExp, allowed: string, existing: readonly string[]
 }
 
 function listToText(items: readonly string[]): string {
-  return items.map((i) => (i === "" ? EMPTY_ITEM : i)).join("\n");
+  return items.map((i) => (i === "" ? EMPTY_ITEM : i)).join(" ");
 }
 
 function textToList(text: string): readonly string[] {
   return text
-    .split("\n")
-    .map((i) => i.trim())
+    .split(/\s+/)
     .filter((i) => i !== "")
     .map((i) => (i === EMPTY_ITEM ? "" : i));
 }
