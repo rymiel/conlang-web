@@ -7,6 +7,7 @@ const words = (entries: readonly FullEntry[]) => entries.flatMap((e) => e.sol.sp
 export function legacyPipelines({ soundChange, soundChangeHooks }: LangConfigData): LegacyPipelines {
   return {
     phonemic: { run: soundChangeHooks.initialize },
+    phonetic: { run: (word, flags) => soundChange.soundChangeWord(word, flags) },
     sound_change: { run: (word, flags) => soundChange.soundChangeWord(word, flags) },
     romanize: {
       run: romanize,

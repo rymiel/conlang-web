@@ -2,11 +2,11 @@ import { Button, ControlGroup, Divider, NumericInput, Tag } from "@blueprintjs/c
 import { useEffect, useState } from "react";
 
 import { GenerationInstance } from "../lang/generation";
-import { SoundChangeInstance } from "../lang/soundChange";
+import { WordTransform } from "../lang/pipeline";
 import { useData, useSite } from "../site/context";
 import { useValidate } from "../site/validation";
 
-function Content({ soundChange, generation }: { soundChange: SoundChangeInstance; generation: GenerationInstance }) {
+function Content({ phonetic, generation }: { phonetic: WordTransform; generation: GenerationInstance }) {
   const { validationValue } = useSite();
   const validate = useValidate();
   const [sylls, setSylls] = useState(1);
@@ -14,6 +14,10 @@ function Content({ soundChange, generation }: { soundChange: SoundChangeInstance
   const [current, setCurrent] = useState(history[0]);
   const [validity, setValidity] = useState<{ word: string; valid: boolean } | null>(null);
   const isValid = validity?.word === current ? validity.valid : undefined;
+  const ipa = `[${current
+    .split(" ")
+    .map((w) => phonetic(w, { markStress: false }))
+    .join(" ")}]`;
 
   useEffect(() => {
     const candidate = { key: current, label: `"${current}"`, word: current, value: validationValue(current) };
@@ -37,7 +41,7 @@ function Content({ soundChange, generation }: { soundChange: SoundChangeInstance
     </ControlGroup>
     <Divider />
     <p>{current}</p>
-    <p>{soundChange.soundChange(current, { markStress: false })}</p>
+    <p>{ipa}</p>
     <p>
       {isValid === undefined ? (
         <Tag intent="warning">Checking validity...</Tag>
@@ -60,6 +64,6 @@ export default function GeneratePage() {
   const { config: lang } = useData();
 
   return <div className="page-content">
-    <Content soundChange={lang.soundChange} generation={lang.generation} />
+    <Content phonetic={lang.phonetic} generation={lang.generation} />
   </div>;
 }

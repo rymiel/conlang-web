@@ -81,6 +81,7 @@ export {
   type TraceStep,
   type StackFrame,
   type SoundChangeHooks,
+  type WordTransform,
   FLAG_NAME,
   PipelineRunError,
   PipelineSet,

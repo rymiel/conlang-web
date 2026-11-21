@@ -20,7 +20,7 @@ function displayWord({ extra, sol }: { extra: string; sol: string }): string {
 export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields {
   const part = partOfExtra(word.extra);
   const ipa = lang.ipa(word.sol);
-  const phon = lang.syllable.ipa(word.sol);
+  const phon = lang.phon(word.sol);
   const disp = displayWord(word);
   return { part, ipa, phon, disp };
 }

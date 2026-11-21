@@ -19,12 +19,9 @@ export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields
   }
   const script = lang.script(word.sol);
   const flags = { markStress: markStress(word) };
-  const { initialize, finalize } = lang.soundChangeHooks;
-  const phon = `/${word.sol
-    .split(" ")
-    .map((w) => finalize(initialize(w, flags), flags))
-    .join(" ")}/`;
-  const ipa = lang.soundChange.soundChange(word.sol, flags);
+  const words = word.sol.split(" ");
+  const phon = `/${words.map((w) => lang.phonemic(w, flags)).join(" ")}/`;
+  const ipa = `[${words.map((w) => lang.phonetic(w, flags)).join(" ")}]`;
   const disp = word.sol;
   return { part, class: cls, script, ipa, disp, phon };
 }

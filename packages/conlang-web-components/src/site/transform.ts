@@ -1,6 +1,9 @@
 import { ApiConfig, ApiData, ApiWord } from "../apiTypes";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
+import { DEFAULT_PIPELINES, PipelineSet } from "../lang/pipeline";
+import { Flags } from "../lang/soundChange";
+import { sentenceConvert } from "../lang/word";
 import { configOrEmpty, DEFAULT_KEY_VALUE } from "../providers/config";
 import { entrySort, prefixSplit } from "../providers/dictionary";
 import { uri } from "../util";
@@ -17,9 +20,14 @@ export function createTransformConfig(
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
     const lang = languageConfig(config);
-    const ipa = (sentence: string) => lang.soundChange.soundChangeSentence(sentence);
+    const pipelines = new PipelineSet(configOrEmpty(config.pipelines, DEFAULT_PIPELINES));
+    const { initialize, finalize } = lang.soundChangeHooks;
+    const phonemic = pipelines.withFallback("phonemic", (word, flags = {}) => finalize(initialize(word, flags), flags));
+    const phonetic = pipelines.withFallback("phonetic", (word, flags) => lang.soundChange.soundChangeWord(word, flags));
+    const phon = (sentence: string, flags: Flags = {}) => `/${sentenceConvert(sentence, (w) => phonemic(w, flags))}/`;
+    const ipa = (sentence: string, flags: Flags = {}) => `[${sentenceConvert(sentence, (w) => phonetic(w, flags))}]`;
 
-    return { ...lang, generation, abbreviations, parts, docs, ipa, config };
+    return { ...lang, generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, phon, ipa, config };
   };
 }
 

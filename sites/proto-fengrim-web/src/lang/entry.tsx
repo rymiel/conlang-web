@@ -48,7 +48,7 @@ export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
   return {
     fields: <>
       <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
-      <span>{lang.syllable.ipa(sol)}</span>
+      <span>{lang.phon(sol)}</span>
     </>,
     data: { ex: fid === "" ? undefined : fid },
   };

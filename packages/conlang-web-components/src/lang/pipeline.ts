@@ -2,6 +2,8 @@ import type { Flags } from "./soundChange";
 
 export type PipelineGroup = string | readonly string[];
 
+export type WordTransform = (word: string, flags?: Flags) => string;
+
 export interface PipelineCheck {
   readonly input?: string;
   readonly require?: string;
@@ -748,5 +750,17 @@ export class PipelineSet {
     const steps: TraceStep[] = [];
     const result = this.#runner(flags).run(name, word, [], steps);
     return { result, steps };
+  }
+
+  public withFallback(name: string, legacy: WordTransform): WordTransform {
+    if (this.errors.length > 0 || !this.enabled.has(name)) return legacy;
+    return (word, flags = {}) => {
+      try {
+        return this.run(name, word, flags);
+      } catch (err) {
+        console.error(`Pipeline "${name}" failed on "${word}"`, err);
+        return legacy(word, flags);
+      }
+    };
   }
 }

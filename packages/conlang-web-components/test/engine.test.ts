@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
 import { Flags } from "../src/lang/soundChange";
@@ -396,5 +396,42 @@ describe("the design doc's worked examples", () => {
     ["tʰɛR", "tée"],
   ])("proto romanize: %s → %s", (input, output) => {
     expect(set.run("romanize", input)).toBe(output);
+  });
+});
+
+describe("withFallback", () => {
+  const legacy = (word: string, flags: Flags = {}) => `old ${word}${flags.f ? " f" : ""}`;
+  const config = (enabled: string[], p = "a -> b") => new PipelineSet({ groups: {}, pipelines: { p }, enabled });
+
+  it("runs the pipeline when it's enabled", () => {
+    expect(config(["p"]).withFallback("p", legacy)("aa")).toBe("bb");
+  });
+
+  it("passes flags to the pipeline", () => {
+    const set = config(["p"], "@flag f\na -> b");
+    expect(set.withFallback("p", legacy)("aa", { f: true })).toBe("bb");
+    expect(set.withFallback("p", legacy)("aa")).toBe("aa");
+  });
+
+  it("runs the old code when the pipeline isn't enabled", () => {
+    expect(config([]).withFallback("p", legacy)("aa", { f: true })).toBe("old aa f");
+  });
+
+  it("runs the old code when the pipeline doesn't exist", () => {
+    expect(config(["p"]).withFallback("q", legacy)("aa")).toBe("old aa");
+  });
+
+  it("runs the old code when the set has errors", () => {
+    const set = config(["p"], "a ->");
+    expect(set.errors).not.toEqual([]);
+    expect(set.withFallback("p", legacy)("aa")).toBe("old aa");
+  });
+
+  it("runs the old code when the pipeline fails on a word", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: { p: "@if x\n@call p\na -> b" }, enabled: ["p"] });
+    const run = set.withFallback("p", legacy);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(run("xa")).toBe("old xa");
+    expect(run("aa")).toBe("bb");
   });
 });

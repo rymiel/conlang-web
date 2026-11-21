@@ -5,7 +5,7 @@ import { Params, RouteObject } from "react-router-dom";
 import { ApiClient } from "../api";
 import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord } from "../apiTypes";
 import { GenerationInstance } from "../lang/generation";
-import { SoundChangeHooks } from "../lang/pipeline";
+import { PipelineSet, SoundChangeHooks, WordTransform } from "../lang/pipeline";
 import { Flags, SoundChangeInstance } from "../lang/soundChange";
 import { KeyValue } from "../providers/config";
 
@@ -55,7 +55,11 @@ export interface LangConfigData extends LangConfigFields {
   abbreviations: KeyValue;
   parts: KeyValue;
   docs: string;
-  ipa: (sentence: string) => string;
+  pipelines: PipelineSet;
+  phonemic: WordTransform;
+  phonetic: WordTransform;
+  phon: (sentence: string, flags?: Flags) => string;
+  ipa: (sentence: string, flags?: Flags) => string;
   script: (sentence: string) => string;
   hasScript: boolean;
 }

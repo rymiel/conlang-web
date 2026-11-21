@@ -12,7 +12,7 @@ declare module "@rymiel/conlang-web-components" {
 export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields {
   const mod = word.ex === "-" ? Modern.NO : word.ex !== undefined ? Modern.YES : Modern.UNKNOWN;
   const ipa = lang.ipa(word.sol);
-  const phon = lang.syllable.ipa(word.sol);
+  const phon = lang.phon(word.sol);
   const disp = `*${word.sol}`;
   return { mod, ipa, phon, disp };
 }
