@@ -1,6 +1,5 @@
-import { FullEntry, LangConfigData, LegacyPipelines, SoundChangeInstance } from "@rymiel/conlang-web-components";
+import { Flags, FullEntry, LangConfigData, LegacyPipelines, SoundChangeInstance } from "@rymiel/conlang-web-components";
 
-import { LEGACY_SOUND_CHANGE } from "lang/config";
 import { markStress, Part } from "lang/extra";
 import {
   applyNormalize,
@@ -42,18 +41,21 @@ function normalizeInputs(entries: readonly FullEntry[]): string[] {
 }
 
 export function legacyPipelines({ soundChange, soundChangeHooks }: LangConfigData): LegacyPipelines {
-  const unfinalized = new SoundChangeInstance(soundChange.config, soundChangeHooks.initialize, identity);
+  const { initialize, finalize } = soundChangeHooks;
+  const unfinalized = new SoundChangeInstance(soundChange.config, initialize, identity);
+  const phonetic = (word: string, flags: Flags) => soundChange.soundChangeWord(word, flags);
   return {
-    phonemic: { run: (word) => LEGACY_SOUND_CHANGE.unromanize(word) },
-    stress: { run: soundChangeHooks.initialize },
-    syllabify: {
-      run: soundChangeHooks.finalize,
+    initialize: { run: initialize },
+    finalize: {
+      run: finalize,
       inputs: {
         label: "Sound changes before finalize",
         words: (entries) => words(entries).map((w) => unfinalized.soundChangeWord(w)),
       },
     },
-    sound_change: { run: (word, flags) => soundChange.soundChangeWord(word, flags) },
+    phonemic: { run: (word, flags) => finalize(initialize(word, flags), flags) },
+    phonetic: { run: phonetic },
+    sound_change: { run: phonetic },
     normalize: { run: applyNormalize, inputs: { label: "Inflected forms", words: normalizeInputs } },
   };
 }

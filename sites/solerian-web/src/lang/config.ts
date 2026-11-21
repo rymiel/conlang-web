@@ -25,30 +25,12 @@ export function languageConfig(config: ApiConfig): LanguageConfig {
       if (markStress) {
         word = applyKnownStress(word);
       } else if (markStress === undefined) {
-        if (word.includes("-")) {
-          let [prefix, rest] = word.split("-");
-          rest = applyKnownStress(rest);
-          prefix = LEGACY_SOUND_CHANGE.preUnromanize(prefix);
-          rest = LEGACY_SOUND_CHANGE.preUnromanize(rest);
-          return `${prefix}‿${rest}`;
-        }
-        word = applyKnownStress(word);
+        const host = word.lastIndexOf("-") + 1;
+        word = word.slice(0, host).replaceAll("-", "") + applyKnownStress(word.slice(host));
       }
       return LEGACY_SOUND_CHANGE.preUnromanize(word);
     },
-    finalize: (word, flags) => {
-      let markStress = stressFlag(flags);
-      if (markStress === undefined) {
-        if (word.includes("‿")) {
-          let [prefix, rest] = word.split("‿");
-          prefix = LEGACY_SOUND_CHANGE.syllabify(prefix, false);
-          rest = LEGACY_SOUND_CHANGE.syllabify(rest, true);
-          return `${prefix}‿${rest}`;
-        }
-        markStress = true;
-      }
-      return LEGACY_SOUND_CHANGE.syllabify(word, markStress);
-    },
+    finalize: (word, flags) => LEGACY_SOUND_CHANGE.syllabify(word, stressFlag(flags) ?? true),
   };
   const soundChange = new SoundChangeInstance(
     configOrEmpty(config.sound_change, DEFAULT_SOUND_CHANGE),
