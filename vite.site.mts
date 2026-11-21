@@ -5,7 +5,8 @@ import { defineConfig, UserConfig } from "vite";
 
 function buildInfo() {
   const { CI_COMMIT_SHA, CI_COMMIT_SHORT_SHA, CI_COMMIT_TIMESTAMP, CI_PROJECT_URL, CI_COMMIT_TITLE } = process.env;
-  if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL || !CI_COMMIT_TITLE) return null;
+  if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL || !CI_COMMIT_TITLE)
+    return null;
   return {
     commit: CI_COMMIT_SHORT_SHA,
     date: CI_COMMIT_TIMESTAMP.slice(0, 10),

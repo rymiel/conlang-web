@@ -78,7 +78,11 @@ function Build() {
   const build = buildInfo();
   if (!build) return "dev build";
   return <>
-    build <a href={build.url} title={build.title}>{build.commit}</a> ({build.date})
+    build{" "}
+    <a href={build.url} title={build.title}>
+      {build.commit}
+    </a>{" "}
+    ({build.date})
   </>;
 }
 
