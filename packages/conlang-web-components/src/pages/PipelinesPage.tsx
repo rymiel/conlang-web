@@ -42,6 +42,7 @@ import {
   PipelineRunError,
   PipelinesConfig,
   PipelineSet,
+  PipelineTable,
   SoundChangeHooks,
   StackFrame,
   Trace,
@@ -56,6 +57,7 @@ import { LegacyPipeline, ValidationCandidate } from "../site/types";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
+type Tables = NonNullable<PipelinesConfig["tables"]>;
 type Checks = NonNullable<PipelinesConfig["checks"]>;
 type CheckKind = "require" | "forbid";
 type NameCheck = (name: string) => string | null;
@@ -63,6 +65,7 @@ type NameCheck = (name: string) => string | null;
 const EMPTY_ITEM = "∅";
 const OLD_INPUTS = "@old";
 const CHECKS = "@checks";
+const TABLES = "@tables";
 const PAGE_ROWS = 200;
 
 function renameKey<T>(record: Named<T>, from: string, to: string): Named<T> {
@@ -79,10 +82,18 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return set.size === new Set(b).size && b.every((i) => set.has(i));
 }
 
-function sameSource(a: PipelinesConfig, b: PipelinesConfig): boolean {
+function tablesOf(config: PipelinesConfig): Tables {
+  return config.tables ?? {};
+}
+
+function sameData(a: PipelinesConfig, b: PipelinesConfig): boolean {
   return (
-    JSON.stringify(a.groups) === JSON.stringify(b.groups) && JSON.stringify(a.pipelines) === JSON.stringify(b.pipelines)
+    JSON.stringify(a.groups) === JSON.stringify(b.groups) && JSON.stringify(tablesOf(a)) === JSON.stringify(tablesOf(b))
   );
+}
+
+function sameSource(a: PipelinesConfig, b: PipelinesConfig): boolean {
+  return sameData(a, b) && JSON.stringify(a.pipelines) === JSON.stringify(b.pipelines);
 }
 
 function checksOf(config: PipelinesConfig): Checks {
@@ -115,7 +126,13 @@ function textToList(text: string): readonly string[] {
     .map((i) => (i === EMPTY_ITEM ? "" : i));
 }
 
-function NameInput({ name, check, onRename }: { name: string; check: NameCheck; onRename: (name: string) => void }) {
+interface NameInputProps {
+  name: string;
+  check: NameCheck;
+  onRename: (name: string) => void;
+  small?: boolean;
+}
+function NameInput({ name, check, onRename, small }: NameInputProps) {
   const [value, setValue] = useState(name);
   const error = value === name ? null : check(value);
   const commit = () => {
@@ -126,6 +143,7 @@ function NameInput({ name, check, onRename }: { name: string; check: NameCheck; 
   return <FormGroup className="pipeline-name" helperText={error} intent={error === null ? "none" : "danger"}>
     <InputGroup
       value={value}
+      size={small ? "small" : "medium"}
       intent={error === null ? "none" : "danger"}
       onValueChange={setValue}
       onBlur={commit}
@@ -275,6 +293,180 @@ function GroupsEditor({ groups, errors, setGroups, generation }: GroupsEditorPro
         <option value="list">list</option>
       </HTMLSelect>
     </NewName>
+  </div>;
+}
+
+function columnName(index: number): string {
+  let name = "";
+  let rest = index;
+  while (rest >= 0) {
+    name = String.fromCharCode(97 + (rest % 26)) + name;
+    rest = Math.floor(rest / 26) - 1;
+  }
+  return name;
+}
+
+function nextColumnName(columns: readonly string[]): string {
+  let n = 0;
+  while (columns.includes(columnName(n))) n++;
+  return columnName(n);
+}
+
+function listOf<T>(value: readonly T[] | unknown): readonly T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+interface TableEditorProps {
+  name: string;
+  table: PipelineTable;
+  errors: readonly PipelineError[];
+  nameCheck: NameCheck;
+  setTable: (table: PipelineTable) => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}
+function TableEditor({ name, table, errors, nameCheck: check, setTable, onRename, onDelete }: TableEditorProps) {
+  const columns = listOf<string>(table.columns);
+  const rows = listOf<readonly string[]>(table.rows).map((row) => listOf<string>(row));
+  const columnCheck = nameCheck(GROUP_NAME, "letters and _", columns);
+  const update = (columns: readonly string[], rows: readonly (readonly string[])[]) => setTable({ columns, rows });
+  const setCell = (r: number, c: number, value: string) =>
+    update(
+      columns,
+      rows.map((row, i) =>
+        i !== r
+          ? row
+          : Array.from({ length: Math.max(row.length, columns.length) }, (_, j) => (j === c ? value : (row[j] ?? ""))),
+      ),
+    );
+
+  return <Card compact className="pipeline-table">
+    <div className="pipeline-table-header">
+      <NameInput name={name} check={check} onRename={onRename} />
+      <Button icon="trash" variant="minimal" intent="danger" aria-label={`Delete table ${name}`} onClick={onDelete} />
+    </div>
+    {errors.map((e, i) => <div key={i} className="pipeline-error">
+      {e.message}
+    </div>)}
+    <div className="pipeline-groups-scroll">
+      <HTMLTable compact className="pipeline-table-grid">
+        <thead>
+          <tr>
+            {columns.map((column, c) => <th key={`${c}:${column}`}>
+              <div className="pipeline-table-column">
+                <NameInput
+                  name={column}
+                  small
+                  check={columnCheck}
+                  onRename={(to) =>
+                    update(
+                      columns.map((x, j) => (j === c ? to : x)),
+                      rows,
+                    )
+                  }
+                />
+                <Button
+                  icon="cross"
+                  size="small"
+                  variant="minimal"
+                  intent="danger"
+                  aria-label={`Delete column ${column}`}
+                  disabled={columns.length <= 1}
+                  onClick={() =>
+                    update(
+                      columns.filter((_, j) => j !== c),
+                      rows.map((row) => row.filter((_, j) => j !== c)),
+                    )
+                  }
+                />
+              </div>
+            </th>)}
+            <th>
+              <Button
+                icon="plus"
+                variant="minimal"
+                intent="success"
+                aria-label="Add a column"
+                onClick={() =>
+                  update(
+                    [...columns, nextColumnName(columns)],
+                    rows.map((row) => [...row, ""]),
+                  )
+                }
+              />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => <tr key={r}>
+            {columns.map((_, c) => <td key={c}>
+              <InputGroup
+                className="pipeline-code pipeline-cell"
+                size="small"
+                value={row[c] ?? ""}
+                placeholder={EMPTY_ITEM}
+                spellCheck={false}
+                onValueChange={(value) => setCell(r, c, value)}
+              />
+            </td>)}
+            <td>
+              <Button
+                icon="trash"
+                size="small"
+                variant="minimal"
+                intent="danger"
+                aria-label={`Delete row ${r + 1}`}
+                disabled={rows.length <= 1}
+                onClick={() =>
+                  update(
+                    columns,
+                    rows.filter((_, i) => i !== r),
+                  )
+                }
+              />
+            </td>
+          </tr>)}
+        </tbody>
+      </HTMLTable>
+    </div>
+    <div>
+      <Button
+        icon="add-row-bottom"
+        text="Add row"
+        variant="minimal"
+        onClick={() => update(columns, [...rows, columns.map(() => "")])}
+      />
+    </div>
+  </Card>;
+}
+
+interface TablesEditorProps {
+  tables: Tables;
+  errors: readonly PipelineError[];
+  setTables: (tables: Tables) => void;
+  generation: number;
+}
+function TablesEditor({ tables, errors, setTables, generation }: TablesEditorProps) {
+  const check = nameCheck(GROUP_NAME, "letters and _", Object.keys(tables));
+
+  return <div className="pipeline-groups">
+    <H3>Tables</H3>
+    {Object.keys(tables).length === 0 && <p className={Classes.TEXT_MUTED}>No tables yet.</p>}
+    {Object.entries(tables).map(([name, table]) => <TableEditor
+      key={`${generation}:${name}`}
+      name={name}
+      table={table}
+      errors={errors.filter((e) => e.table === name)}
+      nameCheck={check}
+      setTable={(t) => setTables({ ...tables, [name]: t })}
+      onRename={(to) => setTables(renameKey(tables, name, to))}
+      onDelete={() => setTables(withoutKey(tables, name))}
+    />)}
+    <NewName
+      check={check}
+      placeholder="New table"
+      onCreate={(name) => setTables({ ...tables, [name]: { columns: ["a", "b"], rows: [["", ""]] } })}
+    />
   </div>;
 }
 
@@ -483,7 +675,7 @@ function tags(s: string): ReactNode {
       ∅
     </Tag>;
   }
-  return reactStringReplace(s, /(\{[A-Za-z_]+\})/, (m, i) => <Tag key={i} intent="primary" minimal>
+  return reactStringReplace(s, /(\{[A-Za-z_]+(?:\.[A-Za-z_]+)?\})/, (m, i) => <Tag key={i} intent="primary" minimal>
     {m.slice(1, -1)}
   </Tag>);
 }
@@ -1262,13 +1454,19 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
   const set = useMemo(() => new PipelineSet(draft), [draft]);
   const savedSet = useMemo(() => new PipelineSet(saved), [saved]);
   const errorsFor = (name: string) => set.errors.filter((e) => e.pipeline === name);
-  const groupErrors = set.errors.filter((e) => e.pipeline === undefined && e.check === undefined);
+  const groupErrors = set.errors.filter(
+    (e) => e.pipeline === undefined && e.check === undefined && e.table === undefined,
+  );
+  const tableErrors = set.errors.filter((e) => e.table !== undefined);
   const checkErrors = set.errors.filter((e) => e.check !== undefined);
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
   const canImport =
-    names.length === 0 && Object.keys(draft.groups).length === 0 && legacySoundChange.changes.length > 0;
+    names.length === 0 &&
+    Object.keys(draft.groups).length === 0 &&
+    Object.keys(tablesOf(draft)).length === 0 &&
+    legacySoundChange.changes.length > 0;
   const oldCode = current === null ? undefined : legacyCode[current];
   const oldInputs = oldCode?.inputs;
   const chosen = current === null ? "" : (sources[current] ?? (oldInputs === undefined ? "" : OLD_INPUTS));
@@ -1402,7 +1600,7 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
             fill
             icon="variable"
             text="Groups"
-            active={current === null && selected !== CHECKS}
+            active={current === null && selected !== CHECKS && selected !== TABLES}
             endIcon={
               <Status
                 modified={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)}
@@ -1410,6 +1608,20 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
               />
             }
             onClick={() => setSelected(null)}
+          />
+          <Button
+            alignText="start"
+            fill
+            icon="th"
+            text="Tables"
+            active={selected === TABLES}
+            endIcon={
+              <Status
+                modified={JSON.stringify(tablesOf(draft)) !== JSON.stringify(tablesOf(saved))}
+                errors={tableErrors.length}
+              />
+            }
+            onClick={() => setSelected(TABLES)}
           />
           <Button
             alignText="start"
@@ -1468,6 +1680,13 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
             />
             <ChecksPanel set={set} hooks={config.soundChangeHooks} />
           </div>
+        ) : selected === TABLES ? (
+          <TablesEditor
+            tables={tablesOf(draft)}
+            errors={tableErrors}
+            generation={generation}
+            setTables={(tables) => setDraft((d) => ({ ...d, tables }))}
+          />
         ) : current === null ? (
           <GroupsEditor
             groups={draft.groups}

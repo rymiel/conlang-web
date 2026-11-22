@@ -1,48 +1,75 @@
 import { describe, expect, it } from "vitest";
 
-import { PipelineGroup, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
+import { PipelinesConfig, PipelineSet, unescapeText } from "../src/lang/pipeline";
+import { WORKED_EXAMPLES } from "./fixtures/workedExamples";
 
 type Groups = PipelinesConfig["groups"];
+type Tables = NonNullable<PipelinesConfig["tables"]>;
 
 const GROUPS: Groups = {
   vowel: "aeiou",
   V: "[{vowel}]",
   voiced: ["dz", "b", "d"],
-  voiceless: ["ts", "p", "t"],
-  tone: ["L", "H", "R"],
-  mark: ["\u030c", "", "\u0301"],
 };
 
-function load(pipelines: Record<string, string>, groups: Groups = GROUPS, enabled: string[] = []) {
-  return new PipelineSet({ groups, pipelines, enabled });
+const TABLES: Tables = {
+  voicing: {
+    columns: ["voiced", "voiceless"],
+    rows: [
+      ["dz", "ts"],
+      ["b", "p"],
+      ["d", "t"],
+    ],
+  },
+  tone: {
+    columns: ["letter", "mark", "name"],
+    rows: [
+      ["L", "\\u030C", "low"],
+      ["H", "", "high"],
+      ["R", "\\u0301", "low"],
+    ],
+  },
+};
+
+function load(
+  pipelines: Record<string, string>,
+  groups: Groups = GROUPS,
+  enabled: string[] = [],
+  tables: Tables = TABLES,
+) {
+  return new PipelineSet({ groups, tables, pipelines, enabled });
 }
 
-function parse(source: string, groups: Groups = GROUPS) {
-  const set = load({ p: source }, groups);
+function parse(source: string, groups: Groups = GROUPS, tables: Tables = TABLES) {
+  const set = load({ p: source }, groups, [], tables);
   return { set, parsed: set.get("p")!, errors: set.errors.map((e) => [e.line, e.message]) };
 }
 
-function errors(source: string, groups: Groups = GROUPS) {
-  return parse(source, groups).errors;
+function errors(source: string, groups: Groups = GROUPS, tables: Tables = TABLES) {
+  return parse(source, groups, tables).errors;
 }
 
-function step(source: string, groups: Groups = GROUPS) {
-  const { parsed, errors } = parse(source, groups);
+function step(source: string, groups: Groups = GROUPS, tables: Tables = TABLES) {
+  const { parsed, errors } = parse(source, groups, tables);
   expect(errors).toEqual([]);
   expect(parsed.steps).toHaveLength(1);
   return parsed.steps[0];
 }
 
-function action(source: string, groups: Groups = GROUPS) {
-  return step(source, groups).action;
+function action(source: string, groups: Groups = GROUPS, tables: Tables = TABLES) {
+  return step(source, groups, tables).action;
 }
 
 function show(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value, (_, v) => (v instanceof RegExp ? String(v) : v)));
 }
 
-function groupErrors(groups: Record<string, unknown>) {
-  return new PipelineSet({ groups: groups as Groups, pipelines: {}, enabled: [] }).errors;
+function groupErrors(groups: Record<string, unknown>, tables: Tables = TABLES) {
+  return new PipelineSet({ groups: groups as Groups, tables, pipelines: {}, enabled: [] }).errors;
+}
+
+function tableErrors(tables: Record<string, unknown>) {
+  return new PipelineSet({ groups: {}, tables: tables as Tables, pipelines: {}, enabled: [] }).errors;
 }
 
 describe("lines", () => {
@@ -121,13 +148,13 @@ describe("rules", () => {
     ]);
   });
 
-  it("reports a to that names a group outside a table", () => {
-    expect(errors("x -> {voiced}")).toEqual([
-      [1, 'Groups aren\'t expanded in "to", except in a table, {list} -> {list}.'],
+  it("reports a to that names a group, or a column outside a table rule", () => {
+    expect(errors("x -> {voiced}")).toEqual([[1, 'Groups aren\'t expanded in "to".']]);
+    expect(errors("{vowel} -> {V}")).toEqual([[1, 'Groups aren\'t expanded in "to".']]);
+    expect(errors("x -> {voicing.voiced}")).toEqual([
+      [1, 'Columns aren\'t expanded in "to", except in a table rule, {table.a} -> {table.b}.'],
     ]);
-    expect(errors("{vowel} -> {V}")).toEqual([
-      [1, 'Groups aren\'t expanded in "to", except in a table, {list} -> {list}.'],
-    ]);
+    expect(action("x -> {nope.a}")).toMatchObject({ kind: "rule", to: "{nope.a}" });
   });
 
   it("doesn't use a step that has errors", () => {
@@ -209,19 +236,12 @@ describe("list groups", () => {
     expect(show(action("[\\]]{voiced} -> x"))).toMatchObject({ regex: "/[\\]](?:dz|b|d)/g" });
   });
 
-  it("with an empty item can only be a table's to side", () => {
-    const message = 'The list group {mark} has an empty item, so it can only be the "to" side of a table.';
-    expect(errors("{mark} -> x")).toEqual([[1, message]]);
-    expect(errors("a -> b / {mark} _")).toEqual([[1, message]]);
-    expect(errors("@if {mark}\na -> b")).toEqual([[1, message]]);
-    expect(errors("{tone} -> {mark}")).toEqual([]);
-  });
-
-  it("report duplicate items, no items, and items that aren't strings", () => {
+  it("report duplicate items, empty items, no items, and items that aren't strings", () => {
     expect(groupErrors({ L: ["a", "b", "a", "a"] })).toEqual([
       { group: "L", message: '"a" is in the list more than once.' },
     ]);
-    expect(groupErrors({ L: ["", ""] })).toEqual([{ group: "L", message: '"∅" is in the list more than once.' }]);
+    expect(groupErrors({ L: ["a", ""] })).toEqual([{ group: "L", message: "The list has an empty item, ∅." }]);
+    expect(groupErrors({ L: ["", ""] })).toEqual([{ group: "L", message: "The list has an empty item, ∅." }]);
     expect(groupErrors({ L: [] })).toEqual([{ group: "L", message: "The list has no items." }]);
     expect(groupErrors({ L: ["a", 1] })).toEqual([
       { group: "L", message: "A group must be a string or a list of strings." },
@@ -242,10 +262,15 @@ describe("group names", () => {
   });
 });
 
-describe("tables", () => {
-  it("replace each item of one list group with the item at the same position in another", () => {
-    const table = action("{voiced} -> {voiceless}");
-    expect(show(table)).toMatchObject({ kind: "table", from: "{voiced}", to: "{voiceless}", regex: "/(?:dz|b|d)/g" });
+describe("table rules", () => {
+  it("replace each item of one column with the item in the same row of another", () => {
+    const table = action("{voicing.voiced} -> {voicing.voiceless}");
+    expect(show(table)).toMatchObject({
+      kind: "table",
+      from: "{voicing.voiced}",
+      to: "{voicing.voiceless}",
+      regex: "/(?:dz|b|d)/g",
+    });
     expect(table.kind === "table" && [...table.map]).toEqual([
       ["dz", "ts"],
       ["b", "p"],
@@ -254,7 +279,7 @@ describe("tables", () => {
   });
 
   it("work in reverse", () => {
-    const table = action("{voiceless} -> {voiced}");
+    const table = action("{voicing.voiceless} -> {voicing.voiced}");
     expect(table.kind === "table" && [...table.map]).toEqual([
       ["ts", "dz"],
       ["p", "b"],
@@ -263,41 +288,148 @@ describe("tables", () => {
   });
 
   it("take a context", () => {
-    expect(show(action("{voiced} -> {voiceless} / _ (?:\\.|$)"))).toMatchObject({
+    expect(show(action("{voicing.voiced} -> {voicing.voiceless} / _ (?:\\.|$)"))).toMatchObject({
       kind: "table",
       right: "(?:\\.|$)",
       regex: "/(?:dz|b|d)(?=(?:\\.|$))/g",
     });
   });
 
-  it("allow empty items on the to side", () => {
-    const table = action("{tone} -> {mark}");
+  it("allow empty and repeated cells on the to side", () => {
+    const table = action("{tone.letter} -> {tone.mark}");
     expect(table.kind === "table" && table.map.get("H")).toBe("");
+    expect(table.kind === "table" && table.map.get("L")).toBe("\u030c");
+    const names = action("{tone.letter} -> {tone.name}");
+    expect(names.kind === "table" && [...names.map.values()]).toEqual(["low", "high", "low"]);
   });
 
-  it("need lists of the same length", () => {
-    expect(errors("{voiced} -> {tone}", { voiced: ["dz", "b", "d", "g"], tone: ["L", "H"] })).toEqual([
-      [1, "{voiced} has 4 items, but {tone} has 2."],
+  it("need unique, non-empty cells on the from side", () => {
+    expect(errors("{tone.mark} -> {tone.letter}")).toEqual([
+      [1, 'The column {tone.mark} has an empty cell, so it can only be the "to" side of a table rule.'],
+    ]);
+    expect(errors("{tone.name} -> {tone.letter}")).toEqual([
+      [1, 'The column {tone.name} has "low" more than once, so it can\'t be the "from" side.'],
     ]);
   });
 
-  it("can't have an empty item on the from side", () => {
-    expect(errors("{mark} -> {tone}")).toEqual([
-      [1, 'The list group {mark} has an empty item, so it can only be the "to" side of a table.'],
+  it("need two different columns of one table", () => {
+    expect(errors("{voicing.voiced} -> {tone.mark}")).toEqual([
+      [1, "A table rule needs two columns of one table, but {voicing.voiced} and {tone.mark} aren't."],
+    ]);
+    expect(errors("{voicing.voiced} -> {voicing.voiced}")).toEqual([
+      [1, "A table rule needs two different columns, but both sides are {voicing.voiced}."],
     ]);
   });
 
-  it("are only formed from two list groups", () => {
-    expect(show(action("{voiced} -> x"))).toMatchObject({ kind: "rule", regex: "/(?:dz|b|d)/g" });
-    expect(parse("{voiced} -> {voiceless}").parsed.lines[0]).toMatchObject({ kind: "rule", table: true });
-    expect(parse("{voiced} -> x").parsed.lines[0]).toMatchObject({ kind: "rule", table: false });
+  it("report unknown tables and columns", () => {
+    expect(errors("{nope.a} -> {voicing.voiced}")).toEqual([[1, 'There\'s no table called "nope".']]);
+    expect(errors("{voicing.voiced} -> {voicing.nope}")).toEqual([[1, 'The table "voicing" has no column "nope".']]);
+  });
+
+  it("aren't formed from list groups", () => {
+    const groups = { ...GROUPS, voiceless: ["ts", "p", "t"] };
+    expect(errors("{voiced} -> {voiceless}", groups)).toEqual([
+      [1, "Tables are no longer made from list groups. Make a table, and write {table.a} -> {table.b}."],
+    ]);
+    expect(parse("{voicing.voiced} -> {voicing.voiceless}").parsed.lines[0]).toMatchObject({ table: true });
+    expect(parse("{voicing.voiced} -> x").parsed.lines[0]).toMatchObject({ table: false });
+  });
+});
+
+describe("columns in a regex", () => {
+  it("become an alternation, like a list group", () => {
+    expect(show(action("{voicing.voiceless}h -> x"))).toMatchObject({ kind: "rule", regex: "/(?:ts|p|t)h/g" });
+  });
+
+  it("may repeat items, but not have empty ones", () => {
+    expect(show(action("{tone.name} -> x"))).toMatchObject({ regex: "/(?:high|low)/g" });
+    expect(errors("a -> b / {tone.mark} _")).toEqual([
+      [1, 'The column {tone.mark} has an empty cell, so it can only be the "to" side of a table rule.'],
+    ]);
+  });
+
+  it("can be used in string groups and conditions", () => {
+    expect(show(action("{D} -> x", { D: "{voicing.voiced}" }))).toMatchObject({ regex: "/(?:dz|b|d)/g" });
+    expect(step("@if {voicing.voiced}\na -> b").conditions).toEqual([{ kind: "if", regex: /(?:dz|b|d)/ }]);
+    expect(groupErrors({ D: "{nope.a}" })).toEqual([{ group: "D", message: 'There\'s no table called "nope".' }]);
+  });
+
+  it("can't be used inside a character class", () => {
+    expect(errors("[{voicing.voiced}] -> x")).toEqual([[1, "The column {voicing.voiced} can't be used inside […]."]]);
+  });
+});
+
+describe("the tables key", () => {
+  it("reports errors on the table", () => {
+    expect(
+      tableErrors({
+        "a-b": { columns: ["x"], rows: [["1"]] },
+        empty: { columns: [], rows: [] },
+        twice: { columns: ["x", "x"], rows: [["1", "2"]] },
+        badName: { columns: ["x1"], rows: [["1"]] },
+        short: { columns: ["x", "y"], rows: [["1", "2"], ["1"]] },
+        notObject: "x",
+        extra: { columns: ["x"], rows: [["1"]], row: [] },
+        columns: { columns: "x", rows: [["1"]] },
+        rows: { columns: ["x"], rows: ["1"] },
+        escape: { columns: ["x"], rows: [["\\u03"]] },
+      }),
+    ).toEqual([
+      { table: "a-b", message: '"a-b" isn\'t a valid table name. Use letters and _.' },
+      { table: "empty", message: "The table has no columns." },
+      { table: "empty", message: "The table has no rows." },
+      { table: "twice", message: 'There\'s more than one column called "x".' },
+      { table: "badName", message: '"x1" isn\'t a valid column name. Use letters and _.' },
+      { table: "short", message: "Row 2 has 1 cell, but there are 2 columns." },
+      { table: "notObject", message: "A table must be an object." },
+      { table: "extra", message: 'Unknown field "row".' },
+      { table: "columns", message: '"columns" must be a list of names.' },
+      { table: "rows", message: '"rows" must be a list of rows, each a list of strings.' },
+      { table: "escape", message: 'Row 1: In "\\u03", "\\u" must be followed by four hex digits.' },
+    ]);
+  });
+
+  it("skips rules that use a table with errors, without another error", () => {
+    const tables = { t: { columns: ["a", "b"], rows: [["x"]] } };
+    const { set, parsed } = parse("{t.a} -> {t.b}\n{t.a} -> y\nb -> c", GROUPS, tables);
+    expect(set.errors).toEqual([{ table: "t", message: "Row 1 has 1 cell, but there are 2 columns." }]);
+    expect(parsed.steps.map((s) => s.line)).toEqual([3]);
+  });
+
+  it("has a namespace apart from groups", () => {
+    expect(action("{voicing} -> x", { voicing: "v" })).toMatchObject({ kind: "rule", from: "{voicing}" });
+  });
+});
+
+describe("escapes", () => {
+  it("are \\u and four hex digits, and nothing else", () => {
+    expect(unescapeText("a\\u030Cb\\u00e9")).toBe("a\u030cb\u00e9");
+    expect(unescapeText("a\\b\\\\u0041")).toBe("a\\b\\A");
+    expect(unescapeText("\\u03")).toBeNull();
+    expect(unescapeText("\\u{30C}")).toBeNull();
+  });
+
+  it("work in to", () => {
+    expect(action("a -> \\u0301$&")).toMatchObject({ to: "\u0301$&" });
+    expect(action("a -> \\u2205")).toMatchObject({ to: "∅" });
+    expect(errors("a -> \\u12")).toEqual([[1, 'In "\\u12", "\\u" must be followed by four hex digits.']]);
+  });
+
+  it("work in list group items and table cells", () => {
+    expect(show(action("{L} -> x", { L: ["\\u0061b"] }))).toMatchObject({ regex: "/(?:ab)/g" });
+    expect(groupErrors({ L: ["a", "\\u0061"] })).toEqual([
+      { group: "L", message: '"a" is in the list more than once.' },
+    ]);
+    expect(groupErrors({ L: ["\\u61"] })).toEqual([
+      { group: "L", message: 'In "\\u61", "\\u" must be followed by four hex digits.' },
+    ]);
   });
 });
 
 describe("modifiers", () => {
   it("@first and @last set the position of the next rule or table", () => {
     expect(step("@first\na -> b").position).toBe("first");
-    expect(step("@last\n{voiced} -> {voiceless}").position).toBe("last");
+    expect(step("@last\n{voicing.voiced} -> {voicing.voiceless}").position).toBe("last");
     expect(step("a -> b").position).toBeNull();
   });
 
@@ -533,48 +665,7 @@ describe("checks", () => {
 });
 
 describe("the design doc's worked examples", () => {
-  const groups: Record<string, PipelineGroup> = {
-    full: "àeiouy",
-    stressed: ["á", "é", "í", "ó", "ú", "ý"],
-    marked: ["à'", "e'", "i'", "o'", "u'", "y'"],
-    voiced: ["dz", "b", "d", "g", "v", "z", "ɣ"],
-    voiceless: ["ts", "p", "t", "k", "f", "s", "x"],
-    ipa: ["cʰ", "c", "tsʰ", "pʰ", "tʰ", "kʰ", "sʰ", "ts", "p", "t", "k", "ɲ", "ç", "ɛ", "ɔ"],
-    roman: ["tj", "dj", "c", "p", "t", "k", "x", "z", "b", "d", "g", "nj", "sj", "ee", "oo"],
-    lenis: ["b", "d", "g"],
-    fortis: ["p", "t", "k"],
-    tone: ["L", "H", "R", "F"],
-    mark: ["\u030c", "", "\u0301", "\u0300"],
-  };
-  const set = load(
-    {
-      normalize: "{stressed} -> {marked}\n@call normalize_marked\n{marked} -> {stressed}",
-      normalize_marked: [
-        "@first",
-        "@unless [{full}]",
-        "a -> à",
-        "",
-        "@if '",
-        "@if ^[^{full}]*[{full}][^{full}]*$",
-        "' -> ∅",
-        "",
-        "@first",
-        "@unless '",
-        "@if [{full}].*[{full}]",
-        "∅ -> ' / [{full}] _",
-      ].join("\n"),
-      devoicing: "{voiced} -> {voiceless}",
-      romanize: [
-        "{ipa} -> {roman}",
-        "{lenis} -> {fortis} / _ (?:\\.|$)",
-        "([eo])\\1([LMHRF]) -> $1$2$1",
-        "{tone} -> {mark}",
-        "\\. -> ∅",
-        "@unicode NFC",
-      ].join("\n"),
-    },
-    groups,
-  );
+  const set = new PipelineSet(WORKED_EXAMPLES);
 
   it("load without errors", () => {
     expect(set.errors).toEqual([]);

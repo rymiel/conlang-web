@@ -2,17 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
 import { Flags } from "../src/lang/soundChange";
+import { WORKED_EXAMPLES } from "./fixtures/workedExamples";
 
 type Groups = PipelinesConfig["groups"];
+type Tables = NonNullable<PipelinesConfig["tables"]>;
 
-function load(pipelines: Record<string, string>, groups: Groups = {}) {
-  const set = new PipelineSet({ groups, pipelines, enabled: [] });
+function load(pipelines: Record<string, string>, groups: Groups = {}, tables: Tables = {}) {
+  const set = new PipelineSet({ groups, tables, pipelines, enabled: [] });
   expect(set.errors).toEqual([]);
   return set;
 }
 
-function run(source: string, word: string, groups: Groups = {}, flags: Flags = {}) {
-  return load({ p: source }, groups).run("p", word, flags);
+function run(source: string, word: string, groups: Groups = {}, flags: Flags = {}, tables: Tables = {}) {
+  return load({ p: source }, groups, tables).run("p", word, flags);
 }
 
 function runError(pipelines: Record<string, string>, word: string): PipelineRunError {
@@ -112,39 +114,75 @@ describe("@first and @last", () => {
 });
 
 describe("tables", () => {
-  const groups: Groups = {
-    plain: ["pʰ", "p", "b"],
-    lenited: ["p", "b", "m"],
-    voiced: ["dz", "d"],
-    voiceless: ["ts", "t"],
-    tone: ["L", "H"],
-    mark: ["\u030c", ""],
+  const tables: Tables = {
+    lenition: {
+      columns: ["plain", "lenited"],
+      rows: [
+        ["pʰ", "p"],
+        ["p", "b"],
+        ["b", "m"],
+      ],
+    },
+    voicing: {
+      columns: ["voiced", "voiceless"],
+      rows: [
+        ["dz", "ts"],
+        ["d", "t"],
+      ],
+    },
+    tone: {
+      columns: ["letter", "mark"],
+      rows: [
+        ["L", "\\u030C"],
+        ["H", ""],
+      ],
+    },
+    many: {
+      columns: ["spelling", "sound"],
+      rows: [
+        ["y", "ɨ"],
+        ["ý", "ɨ"],
+      ],
+    },
+    dollar: { columns: ["a", "b"], rows: [["x", "$&$&"]] },
   };
+  const table = (source: string, word: string) => run(source, word, {}, {}, tables);
 
   it("replace everything in one pass, so an output is never matched again", () => {
-    expect(run("{plain} -> {lenited}", "pʰapab", groups)).toBe("pabam");
+    expect(table("{lenition.plain} -> {lenition.lenited}", "pʰapab")).toBe("pabam");
   });
 
   it("try longer items first", () => {
-    expect(run("{voiced} -> {voiceless}", "dzad", groups)).toBe("tsat");
+    expect(table("{voicing.voiced} -> {voicing.voiceless}", "dzad")).toBe("tsat");
   });
 
   it("work in reverse", () => {
-    expect(run("{voiceless} -> {voiced}", "tsat", groups)).toBe("dzad");
+    expect(table("{voicing.voiceless} -> {voicing.voiced}", "tsat")).toBe("dzad");
   });
 
-  it("delete a match whose item on the to side is empty", () => {
-    expect(run("{tone} -> {mark}", "aLaH", groups).normalize("NFC")).toBe("ǎa");
+  it("delete a match whose cell on the to side is empty, and unescape cells", () => {
+    expect(table("{tone.letter} -> {tone.mark}", "aLaH").normalize("NFC")).toBe("ǎa");
+  });
+
+  it("can map many items to one", () => {
+    expect(table("{many.spelling} -> {many.sound}", "yý")).toBe("ɨɨ");
   });
 
   it("don't expand replacement patterns", () => {
-    expect(run("{a} -> {b}", "xy", { a: ["x"], b: ["$&$&"] })).toBe("$&$&y");
+    expect(table("{dollar.a} -> {dollar.b}", "xy")).toBe("$&$&y");
   });
 
   it("take contexts, @first and @last", () => {
-    expect(run("{voiced} -> {voiceless} / _ $", "dzad", groups)).toBe("dzat");
-    expect(run("@first\n{voiced} -> {voiceless}", "dzad", groups)).toBe("tsad");
-    expect(run("@last\n{voiced} -> {voiceless}", "dzad", groups)).toBe("dzat");
+    expect(table("{voicing.voiced} -> {voicing.voiceless} / _ $", "dzad")).toBe("dzat");
+    expect(table("@first\n{voicing.voiced} -> {voicing.voiceless}", "dzad")).toBe("tsad");
+    expect(table("@last\n{voicing.voiced} -> {voicing.voiceless}", "dzad")).toBe("dzat");
+  });
+});
+
+describe("escapes in to", () => {
+  it("are unescaped before replacement patterns are read", () => {
+    expect(run("(a) -> $1\\u0301", "ba").normalize("NFC")).toBe("bá");
+    expect(run("(a) -> [\\u00241]", "ba")).toBe("b[a]");
   });
 });
 
@@ -328,48 +366,7 @@ describe("traces", () => {
 });
 
 describe("the design doc's worked examples", () => {
-  const groups: Groups = {
-    full: "àeiouy",
-    stressed: ["á", "é", "í", "ó", "ú", "ý"],
-    marked: ["à'", "e'", "i'", "o'", "u'", "y'"],
-    voiced: ["dz", "b", "d", "g", "v", "z", "ɣ"],
-    voiceless: ["ts", "p", "t", "k", "f", "s", "x"],
-    ipa: ["cʰ", "c", "tsʰ", "pʰ", "tʰ", "kʰ", "sʰ", "ts", "p", "t", "k", "ɲ", "ç", "ɛ", "ɔ"],
-    roman: ["tj", "dj", "c", "p", "t", "k", "x", "z", "b", "d", "g", "nj", "sj", "ee", "oo"],
-    lenis: ["b", "d", "g"],
-    fortis: ["p", "t", "k"],
-    tone: ["L", "H", "R", "F"],
-    mark: ["\u030c", "", "\u0301", "\u0300"],
-  };
-  const set = load(
-    {
-      normalize: "{stressed} -> {marked}\n@call normalize_marked\n{marked} -> {stressed}",
-      normalize_marked: [
-        "@first",
-        "@unless [{full}]",
-        "a -> à",
-        "",
-        "@if '",
-        "@if ^[^{full}]*[{full}][^{full}]*$",
-        "' -> ∅",
-        "",
-        "@first",
-        "@unless '",
-        "@if [{full}].*[{full}]",
-        "∅ -> ' / [{full}] _",
-      ].join("\n"),
-      devoicing: "{voiced} -> {voiceless}",
-      romanize: [
-        "{ipa} -> {roman}",
-        "{lenis} -> {fortis} / _ (?:\\.|$)",
-        "([eo])\\1([LMHRF]) -> $1$2$1",
-        "{tone} -> {mark}",
-        "\\. -> ∅",
-        "@unicode NFC",
-      ].join("\n"),
-    },
-    groups,
-  );
+  const set = new PipelineSet(WORKED_EXAMPLES);
 
   it.each([
     ["tat", "tàt"],

@@ -11,20 +11,30 @@ export interface PipelineCheck {
   readonly message: string;
 }
 
+export interface PipelineTable {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
 export interface PipelinesConfig {
   readonly groups: { readonly [name: string]: PipelineGroup };
+  readonly tables?: { readonly [name: string]: PipelineTable };
   readonly pipelines: { readonly [name: string]: string };
   readonly enabled: readonly string[];
   readonly checks?: { readonly [name: string]: PipelineCheck };
 }
 
-export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, pipelines: {}, enabled: [], checks: {} };
+export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipelines: {}, enabled: [], checks: {} };
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
 export const FLAG_NAME = /^[A-Za-z0-9_]+$/;
 const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
 const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
+const COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}/;
+const WHOLE_COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}$/;
+const ESCAPE = /\\u([0-9A-Fa-f]{4})/g;
+const BAD_ESCAPE = /\\u(?![0-9A-Fa-f]{4})/;
 const MAX_DEPTH = 20;
 export const MAX_STEPS = 10_000;
 export const MAX_CALL_DEPTH = 1_000;
@@ -36,6 +46,7 @@ export type UnicodeForm = (typeof UNICODE_FORMS)[number];
 export interface PipelineError {
   readonly pipeline?: string;
   readonly group?: string;
+  readonly table?: string;
   readonly check?: string;
   readonly line?: number;
   readonly message: string;
@@ -125,16 +136,31 @@ function escapeRegex(s: string): string {
 }
 
 export function listToRegex(items: readonly string[]): string {
-  const sorted = [...items].sort((a, b) => b.length - a.length);
+  const sorted = [...new Set(items)].sort((a, b) => b.length - a.length);
   return `(?:${sorted.map(escapeRegex).join("|")})`;
 }
 
+export function unescapeText(text: string): string | null {
+  if (BAD_ESCAPE.test(text)) return null;
+  return text.replace(ESCAPE, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function badEscape(text: string): string {
+  return `In "${text}", "\\u" must be followed by four hex digits.`;
+}
+
+type LoadedTable = ReadonlyMap<string, readonly string[]>;
+
+type ColumnLookup = { readonly items: readonly string[] } | { readonly error: ExpansionError };
+
 class GroupExpander {
   readonly #groups: ReadonlyMap<string, PipelineGroup>;
+  readonly #tables: ReadonlyMap<string, LoadedTable | null>;
   readonly #broken = new Set<string>();
 
-  constructor(groups: ReadonlyMap<string, PipelineGroup>) {
+  constructor(groups: ReadonlyMap<string, PipelineGroup>, tables: ReadonlyMap<string, LoadedTable | null>) {
     this.#groups = groups;
+    this.#tables = tables;
   }
 
   public markBroken(name: string) {
@@ -143,6 +169,26 @@ class GroupExpander {
 
   public get(name: string): PipelineGroup | undefined {
     return this.#groups.get(name);
+  }
+
+  public hasTable(name: string): boolean {
+    return this.#tables.has(name);
+  }
+
+  public column(table: string, column: string): ColumnLookup {
+    const loaded = this.#tables.get(table);
+    if (loaded === undefined) {
+      return { error: { message: `There's no table called "${table}".`, nested: false, contextual: false } };
+    }
+    if (loaded === null)
+      return { error: { message: `The table "${table}" has errors.`, nested: true, contextual: false } };
+    const items = loaded.get(column);
+    if (items === undefined) {
+      return {
+        error: { message: `The table "${table}" has no column "${column}".`, nested: false, contextual: false },
+      };
+    }
+    return { items };
   }
 
   public expand(text: string, inClass = false, depth = 0, stack: readonly string[] = []): Expansion {
@@ -163,6 +209,26 @@ class GroupExpander {
         i += 2;
         continue;
       }
+      const columnReference = c === "{" ? COLUMN_REFERENCE.exec(text.slice(i)) : null;
+      if (columnReference !== null) {
+        const [ref, table, column] = columnReference;
+        const found = this.column(table, column);
+        if ("error" in found) {
+          errors.push(found.error);
+        } else if (inClass) {
+          errors.push({ message: `The column ${ref} can't be used inside […].`, nested: false, contextual: true });
+        } else if (found.items.includes("")) {
+          errors.push({
+            message: `The column ${ref} has an empty cell, so it can only be the "to" side of a table rule.`,
+            nested: false,
+            contextual: true,
+          });
+        } else {
+          out += listToRegex(found.items);
+        }
+        i += ref.length;
+        continue;
+      }
       const reference = c === "{" ? GROUP_REFERENCE.exec(text.slice(i)) : null;
       if (reference !== null) {
         const name = reference[1];
@@ -181,12 +247,6 @@ class GroupExpander {
         } else if (inClass) {
           errors.push({
             message: `The list group {${name}} can't be used inside […].`,
-            nested: false,
-            contextual: true,
-          });
-        } else if (group.includes("")) {
-          errors.push({
-            message: `The list group {${name}} has an empty item, so it can only be the "to" side of a table.`,
             nested: false,
             contextual: true,
           });
@@ -359,23 +419,37 @@ class PipelineParser {
     }
   }
 
-  #parseTable(line: number, rule: ParsedRule, from: readonly string[], to: readonly string[]): TableAction | null {
+  #parseTable(line: number, rule: ParsedRule, fromRef: RegExpExecArray, toRef: RegExpExecArray): TableAction | null {
+    const from = this.#groups.column(fromRef[1], fromRef[2]);
+    const to = this.#groups.column(toRef[1], toRef[2]);
+    if ("error" in from || "error" in to) {
+      for (const found of [from, to]) {
+        if ("error" in found && !found.error.nested) this.#error(line, found.error.message);
+      }
+      return null;
+    }
+    if (fromRef[1] !== toRef[1]) {
+      this.#error(line, `A table rule needs two columns of one table, but ${rule.from} and ${rule.to} aren't.`);
+      return null;
+    }
+    if (fromRef[2] === toRef[2]) {
+      this.#error(line, `A table rule needs two different columns, but both sides are ${rule.from}.`);
+      return null;
+    }
     let ok = true;
-    if (from.length !== to.length) {
-      this.#error(
-        line,
-        `{${rule.from.slice(1, -1)}} has ${from.length} items, but {${rule.to.slice(1, -1)}} has ${to.length}.`,
-      );
+    const duplicates = [...new Set(from.items.filter((item, i) => item !== "" && from.items.indexOf(item) !== i))];
+    for (const item of duplicates) {
+      this.#error(line, `The column ${rule.from} has "${item}" more than once, so it can't be the "from" side.`);
       ok = false;
     }
-    if (from.includes("")) {
-      this.#error(line, `The list group ${rule.from} has an empty item, so it can only be the "to" side of a table.`);
+    if (from.items.includes("")) {
+      this.#error(line, `The column ${rule.from} has an empty cell, so it can only be the "to" side of a table rule.`);
       ok = false;
     }
-    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${listToRegex(from)}${rule.right === null ? "" : `(?=${rule.right})`}`;
+    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${listToRegex(from.items)}${rule.right === null ? "" : `(?=${rule.right})`}`;
     const regex = this.#compile(line, pattern, "g");
     if (!ok || regex === null) return null;
-    const map = new Map(from.map((item, i) => [item, to[i]]));
+    const map = new Map(from.items.map((item, i) => [item, to.items[i]]));
     return { kind: "table", ...rule, regex, map };
   }
 
@@ -387,24 +461,36 @@ class PipelineParser {
       this.#addStep(line, null);
       return;
     }
+    const fromColumn = WHOLE_COLUMN_REFERENCE.exec(rule.from);
+    const toColumn = WHOLE_COLUMN_REFERENCE.exec(rule.to);
+    if (fromColumn !== null && toColumn !== null) {
+      this.#lines.push({ kind: "rule", line, rule, table: true });
+      this.#addStep(line, this.#parseTable(line, rule, fromColumn, toColumn));
+      return;
+    }
+    this.#lines.push({ kind: "rule", line, rule, table: false });
     const fromRef = WHOLE_GROUP_REFERENCE.exec(rule.from)?.[1];
     const toRef = WHOLE_GROUP_REFERENCE.exec(rule.to)?.[1];
     const fromGroup = fromRef === undefined ? undefined : this.#groups.get(fromRef);
     const toGroup = toRef === undefined ? undefined : this.#groups.get(toRef);
+    let message: string | null = null;
     if (Array.isArray(fromGroup) && Array.isArray(toGroup)) {
-      this.#lines.push({ kind: "rule", line, rule, table: true });
-      this.#addStep(line, this.#parseTable(line, rule, fromGroup, toGroup));
-      return;
+      message = `Tables are no longer made from list groups. Make a table, and write {table.a} -> {table.b}.`;
+    } else if (toGroup !== undefined) {
+      message = `Groups aren't expanded in "to".`;
+    } else if (toColumn !== null && this.#groups.hasTable(toColumn[1])) {
+      message = `Columns aren't expanded in "to", except in a table rule, {table.a} -> {table.b}.`;
     }
-    this.#lines.push({ kind: "rule", line, rule, table: false });
-    if (toGroup !== undefined) {
-      this.#error(line, `Groups aren't expanded in "to", except in a table, {list} -> {list}.`);
+    const to = unescapeText(rule.to);
+    if (message === null && to === null) message = badEscape(rule.to);
+    if (message !== null || to === null) {
+      this.#error(line, message!);
       this.#addStep(line, null);
       return;
     }
     const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${rule.from}${rule.right === null ? "" : `(?=${rule.right})`}`;
     const regex = this.#compile(line, pattern, "g");
-    this.#addStep(line, regex === null ? null : { kind: "rule", ...rule, regex });
+    this.#addStep(line, regex === null ? null : { kind: "rule", ...rule, to, regex });
   }
 
   public parse(source: string): { parsed: ParsedPipeline; errors: readonly PipelineError[] } {
@@ -428,10 +514,71 @@ class PipelineParser {
   }
 }
 
-function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((i) => typeof i === "string");
+}
+
+const TABLE_FIELDS: readonly string[] = ["columns", "rows"];
+
+function loadTable(name: string, raw: unknown, errors: PipelineError[]): LoadedTable | null {
+  const error = (message: string) => errors.push({ table: name, message });
+  const before = errors.length;
+  if (!GROUP_NAME.test(name)) error(`"${name}" isn't a valid table name. Use letters and _.`);
+  if (!isObject(raw)) {
+    error("A table must be an object.");
+    return null;
+  }
+  for (const field of Object.keys(raw).filter((f) => !TABLE_FIELDS.includes(f))) error(`Unknown field "${field}".`);
+  const { columns, rows } = raw;
+  if (!isStringList(columns)) error('"columns" must be a list of names.');
+  if (!Array.isArray(rows) || !rows.every(isStringList))
+    error('"rows" must be a list of rows, each a list of strings.');
+  if (!isStringList(columns) || !Array.isArray(rows) || !rows.every(isStringList)) return null;
+  if (columns.length === 0) error("The table has no columns.");
+  if (rows.length === 0) error("The table has no rows.");
+  for (const column of columns) {
+    if (!GROUP_NAME.test(column)) error(`"${column}" isn't a valid column name. Use letters and _.`);
+  }
+  for (const column of new Set(columns.filter((c, i) => columns.indexOf(c) !== i))) {
+    error(`There's more than one column called "${column}".`);
+  }
+  const cells = rows.map((row, i) => {
+    if (row.length !== columns.length) {
+      error(`Row ${i + 1} has ${plural(row.length, "cell")}, but there are ${plural(columns.length, "column")}.`);
+    }
+    return row.map((cell) => {
+      const text = unescapeText(cell);
+      if (text === null) error(`Row ${i + 1}: ${badEscape(cell)}`);
+      return text ?? cell;
+    });
+  });
+  if (errors.length > before) return null;
+  return new Map(columns.map((column, i) => [column, cells.map((row) => row[i])]));
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function loadTables(raw: unknown, errors: PipelineError[]): Map<string, LoadedTable | null> {
+  const tables = new Map<string, LoadedTable | null>();
+  if (raw === undefined) return tables;
+  if (!isObject(raw)) {
+    errors.push({ message: '"tables" must be an object.' });
+    return tables;
+  }
+  for (const [name, value] of Object.entries(raw)) tables.set(name, loadTable(name, value, errors));
+  return tables;
+}
+
+function loadGroups(raw: unknown, tables: ReadonlyMap<string, LoadedTable | null>, errors: PipelineError[]) {
   const groups = new Map<string, PipelineGroup>();
   const entries = typeof raw === "object" && raw !== null ? Object.entries(raw) : [];
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+  if (!isObject(raw)) {
     errors.push({ message: '"groups" must be an object.' });
   }
   const broken = new Set<string>();
@@ -442,19 +589,25 @@ function loadGroups(raw: unknown, errors: PipelineError[]): GroupExpander {
     }
     if (typeof value === "string") {
       groups.set(name, value);
-    } else if (Array.isArray(value) && value.every((i) => typeof i === "string")) {
+    } else if (isStringList(value)) {
       if (value.length === 0) errors.push({ group: name, message: "The list has no items." });
-      const duplicates = [...new Set(value.filter((item, i) => value.indexOf(item) !== i))];
+      if (value.includes("")) errors.push({ group: name, message: `The list has an empty item, ${EMPTY}.` });
+      const items = value.map((item) => {
+        const text = unescapeText(item);
+        if (text === null) errors.push({ group: name, message: badEscape(item) });
+        return text ?? item;
+      });
+      const duplicates = [...new Set(items.filter((item, i) => item !== "" && items.indexOf(item) !== i))];
       for (const item of duplicates) {
-        errors.push({ group: name, message: `"${item === "" ? EMPTY : item}" is in the list more than once.` });
+        errors.push({ group: name, message: `"${item}" is in the list more than once.` });
       }
-      groups.set(name, value);
+      groups.set(name, items);
     } else {
       errors.push({ group: name, message: "A group must be a string or a list of strings." });
     }
     if (errors.length > before) broken.add(name);
   }
-  const expander = new GroupExpander(groups);
+  const expander = new GroupExpander(groups, tables);
   for (const [name, value] of groups) {
     if (typeof value !== "string") continue;
     const { errors: found } = expander.expand(value, false, 0, [name]);
@@ -652,7 +805,8 @@ export class PipelineSet {
 
   constructor(config: PipelinesConfig) {
     const errors: PipelineError[] = [];
-    const groups = loadGroups(config.groups, errors);
+    const tables = loadTables(config.tables, errors);
+    const groups = loadGroups(config.groups, tables, errors);
     const sources = typeof config.pipelines === "object" && config.pipelines !== null ? config.pipelines : {};
     const names = new Set(Object.keys(sources));
     for (const [name, source] of Object.entries(sources)) {
