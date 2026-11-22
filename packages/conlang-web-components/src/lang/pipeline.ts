@@ -219,7 +219,7 @@ class GroupExpander {
           errors.push({ message: `The column ${ref} can't be used inside […].`, nested: false, contextual: true });
         } else if (found.items.includes("")) {
           errors.push({
-            message: `The column ${ref} has an empty cell, so it can only be the "to" side of a table rule.`,
+            message: `The column ${ref} has an empty cell, so it can only be used in a table rule.`,
             nested: false,
             contextual: true,
           });
@@ -437,13 +437,10 @@ class PipelineParser {
       return null;
     }
     let ok = true;
-    const duplicates = [...new Set(from.items.filter((item, i) => item !== "" && from.items.indexOf(item) !== i))];
+    const duplicates = [...new Set(from.items.filter((item, i) => from.items.indexOf(item) !== i))];
     for (const item of duplicates) {
-      this.#error(line, `The column ${rule.from} has "${item}" more than once, so it can't be the "from" side.`);
-      ok = false;
-    }
-    if (from.items.includes("")) {
-      this.#error(line, `The column ${rule.from} has an empty cell, so it can only be the "to" side of a table rule.`);
+      const shown = item === "" ? EMPTY : item;
+      this.#error(line, `The column ${rule.from} has "${shown}" more than once, so it can't be the "from" side.`);
       ok = false;
     }
     const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${listToRegex(from.items)}${rule.right === null ? "" : `(?=${rule.right})`}`;

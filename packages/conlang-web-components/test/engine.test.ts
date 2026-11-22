@@ -164,6 +164,16 @@ describe("tables", () => {
     expect(table("{tone.letter} -> {tone.mark}", "aLaH").normalize("NFC")).toBe("ǎa");
   });
 
+  it("insert the to cell of an empty from cell where no other cell matches", () => {
+    const marks = "{tone.mark} -> {tone.letter} / [aeiou] _ (?![aeiou])";
+    expect(table(marks, "taamǎ".normalize("NFD"))).toBe("taaHmaL");
+    expect(table("{tone.letter} -> {tone.mark}", "taaHmaL").normalize("NFC")).toBe("taamǎ");
+  });
+
+  it("can insert for an empty from cell right after a longer match, if the context allows", () => {
+    expect(table("{tone.mark} -> {tone.letter}", "ǎ".normalize("NFD"))).toBe("HaLH");
+  });
+
   it("can map many items to one", () => {
     expect(table("{many.spelling} -> {many.sound}", "yý")).toBe("ɨɨ");
   });

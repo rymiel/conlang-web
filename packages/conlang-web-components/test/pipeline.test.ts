@@ -303,9 +303,24 @@ describe("table rules", () => {
     expect(names.kind === "table" && [...names.map.values()]).toEqual(["low", "high", "low"]);
   });
 
-  it("need unique, non-empty cells on the from side", () => {
-    expect(errors("{tone.mark} -> {tone.letter}")).toEqual([
-      [1, 'The column {tone.mark} has an empty cell, so it can only be the "to" side of a table rule.'],
+  it("allow one empty cell on the from side", () => {
+    const table = action("{tone.mark} -> {tone.letter}");
+    expect(table.kind === "table" && table.map.get("")).toBe("H");
+    expect(show(table)).toMatchObject({ regex: "/(?:\u030c|\u0301|)/g" });
+  });
+
+  it("need unique cells on the from side", () => {
+    const tables = {
+      t: {
+        columns: ["a", "b"],
+        rows: [
+          ["", "x"],
+          ["", "y"],
+        ],
+      },
+    };
+    expect(errors("{t.a} -> {t.b}", GROUPS, tables)).toEqual([
+      [1, 'The column {t.a} has "∅" more than once, so it can\'t be the "from" side.'],
     ]);
     expect(errors("{tone.name} -> {tone.letter}")).toEqual([
       [1, 'The column {tone.name} has "low" more than once, so it can\'t be the "from" side.'],
@@ -344,7 +359,7 @@ describe("columns in a regex", () => {
   it("may repeat items, but not have empty ones", () => {
     expect(show(action("{tone.name} -> x"))).toMatchObject({ regex: "/(?:high|low)/g" });
     expect(errors("a -> b / {tone.mark} _")).toEqual([
-      [1, 'The column {tone.mark} has an empty cell, so it can only be the "to" side of a table rule.'],
+      [1, "The column {tone.mark} has an empty cell, so it can only be used in a table rule."],
     ]);
   });
 
