@@ -384,6 +384,7 @@ function TableEditor({ name, table, errors, nameCheck: check, setTable, onRename
             <th>
               <Button
                 icon="plus"
+                size="small"
                 variant="minimal"
                 intent="success"
                 aria-label="Add a column"
@@ -434,6 +435,7 @@ function TableEditor({ name, table, errors, nameCheck: check, setTable, onRename
         icon="add-row-bottom"
         text="Add row"
         variant="minimal"
+        intent="success"
         onClick={() => update(columns, [...rows, columns.map(() => "")])}
       />
     </div>
