@@ -1,4 +1,4 @@
-import { gsub } from "@rymiel/conlang-web-components";
+import { gsub, PipelineSet } from "@rymiel/conlang-web-components";
 
 export function romanize(word: string): string {
   if (word.startsWith("[")) word = word.slice(1);
@@ -36,4 +36,15 @@ export function romanize(word: string): string {
   ]);
   word = word.normalize("NFC");
   return word;
+}
+
+export function romanizer(pipelines: PipelineSet): (ipa: string) => string {
+  const romanizeWord = pipelines.withFallback("romanize", romanize);
+  return (ipa) =>
+    ipa
+      .replace(/^\[|\]$/g, "")
+      .trim()
+      .split(" ")
+      .map((word) => romanizeWord(word))
+      .join(" ");
 }

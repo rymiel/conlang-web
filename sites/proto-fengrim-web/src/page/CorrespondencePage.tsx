@@ -1,10 +1,10 @@
 import { Icon } from "@blueprintjs/core";
 import { BaseEntry, FullEntry, FullMeaning, showError, uri, useData } from "@rymiel/conlang-web-components";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { loadModernEntries, Modern, MODERN } from "lang/modern";
-import { romanize } from "lang/romanize";
+import { romanizer } from "lang/romanize";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
 function Row(props: { [K in RowKey]?: ReactNode }) {
@@ -28,6 +28,11 @@ function meaning(meanings: FullMeaning[]): string {
   return meanings.map((m) => m.eng).join("; ");
 }
 
+function useRomanize(): (ipa: string) => string {
+  const { config } = useData();
+  return useMemo(() => romanizer(config.pipelines), [config.pipelines]);
+}
+
 function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
@@ -37,6 +42,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
   let target, mto;
   target = mto = loading;
   let status = <Icon icon="more" size={20} />;
+  const romanize = useRomanize();
   const r = lexeme(romanize(e.ipa));
   if (m) {
     const t = lexeme(m.sol);
@@ -59,6 +65,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
 }
 
 function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
+  const romanize = useRomanize();
   const roman = romanize(e.ipa);
   return <Row
     from={
