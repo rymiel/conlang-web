@@ -1,8 +1,16 @@
-import { FullEntry, uri, useData, ValidationCandidate, ValidationFailure } from "@rymiel/conlang-web-components";
+import {
+  FullEntry,
+  LangConfigData,
+  uri,
+  useData,
+  ValidationCandidate,
+  ValidationFailure,
+  WordTransform,
+} from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
 import { LEGACY_SOUND_CHANGE } from "lang/config";
-import { applyDestress, applyNormalize } from "lang/inflection";
+import { applyDestress } from "lang/inflection";
 import { useInflEntries } from "lang/inflEntries";
 
 export function validationValue(word: string): string {
@@ -42,11 +50,11 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
-function normalizationFailure(entry: FullEntry): string | null {
+function normalizationFailure(entry: FullEntry, normalize: WordTransform): string | null {
   if (entry.extra.includes("NAME")) {
     return null; // Skip onomatonyms for now
   }
-  const norm = applyNormalize(entry.sol);
+  const norm = normalize(entry.sol);
   if (entry.extra === "conj." || entry.extra === "postpos.") {
     // TODO(rymiel): special normalization for these words which are allowed to lack stress?
     if (norm.replaceAll("à", "a") === entry.sol) {
@@ -65,10 +73,10 @@ function normalizationFailure(entry: FullEntry): string | null {
 
 const INVALID_CLUSTERS = ["aa", "rr"].map(validationValue);
 
-export function validateLocal(candidates: readonly ValidationCandidate[]): ValidationFailure[] {
+export function validateLocal(candidates: readonly ValidationCandidate[], lang: LangConfigData): ValidationFailure[] {
   const fail: ValidationFailure[] = [];
   for (const c of candidates) {
-    const reason = c.entry && normalizationFailure(c.entry);
+    const reason = c.entry && normalizationFailure(c.entry, lang.normalize);
     if (reason) {
       fail.push([c, reason]);
     }

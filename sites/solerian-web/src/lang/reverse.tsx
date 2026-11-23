@@ -1,10 +1,10 @@
 import { Button, Tag } from "@blueprintjs/core";
-import { Abbr, FullEntry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-components";
+import { Abbr, FullEntry, ReverseLookup, ReverseResult, useData, WordTransform } from "@rymiel/conlang-web-components";
 import { ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Part, patternNames } from "./extra";
-import { applyNormalize, FORM_NAMES, POSS_FORMS, POSS_SUFFIXES } from "./inflection";
+import { FORM_NAMES, POSS_FORMS, POSS_SUFFIXES } from "./inflection";
 import { InflEntry, useInflEntries } from "./inflEntries";
 
 function terminal(entry: FullEntry) {
@@ -59,6 +59,7 @@ function solerianLookup(
   infl: readonly InflEntry[],
   raw: readonly FullEntry[],
   includeOld: boolean,
+  normalize: WordTransform,
   query: string,
 ): ReverseResult {
   const found: FullEntry[] = [];
@@ -80,9 +81,9 @@ function solerianLookup(
 
   const r = lookup(query);
 
-  if (applyNormalize(query) === query) {
+  if (normalize(query) === query) {
     if (query.startsWith("fy") && query.length > 2 && !"aeiouyàáéíóúý".includes(query[2])) {
-      const cut = applyNormalize(query.slice(2));
+      const cut = normalize(query.slice(2));
       const rc = lookup(cut, { only: Part.Verb });
       if (rc.length > 0) {
         r.push(echo(query, cut, rc));
@@ -90,7 +91,7 @@ function solerianLookup(
     }
 
     if (query.startsWith("fyn") && query.length > 3 && "aeiouyàáéíóúý".includes(query[3])) {
-      const cut = applyNormalize(query.slice(3));
+      const cut = normalize(query.slice(3));
       const rc = lookup(cut, { only: Part.Verb });
       if (rc.length > 0) {
         r.push(echo(query, cut, rc));
@@ -99,7 +100,7 @@ function solerianLookup(
 
     POSS_SUFFIXES.cur.forEach((suffix, i) => {
       if (query.endsWith(suffix)) {
-        const cut = applyNormalize(query.slice(0, -suffix.length));
+        const cut = normalize(query.slice(0, -suffix.length));
         const rc = lookup(cut, { old: false, only: Part.Noun });
         if (rc.length > 0) {
           r.push(poss(query, cut, POSS_FORMS.cur[i], false, rc));
@@ -110,7 +111,7 @@ function solerianLookup(
     if (includeOld) {
       POSS_SUFFIXES.old.forEach((suffix, i) => {
         if (query.endsWith(suffix)) {
-          const cut = applyNormalize(query.slice(0, -suffix.length));
+          const cut = normalize(query.slice(0, -suffix.length));
           const rc = lookup(cut, { old: true, only: Part.Noun });
           if (rc.length > 0) {
             r.push(poss(query, cut, POSS_FORMS.old[i], true, rc));
@@ -153,9 +154,10 @@ function calculateFormsCount(infl: readonly InflEntry[]): string {
 export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
   const [includeOld, setIncludeOld] = useState(false);
   const infl = useInflEntries();
+  const { config } = useData();
   const lookup = useMemo(
-    () => (query: string) => solerianLookup(infl, entries, includeOld, query),
-    [entries, infl, includeOld],
+    () => (query: string) => solerianLookup(infl, entries, includeOld, config.normalize, query),
+    [entries, infl, includeOld, config],
   );
   const controls = <Button
     icon={includeOld ? "eye-on" : "eye-off"}

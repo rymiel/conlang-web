@@ -4,20 +4,28 @@ import {
   DEFAULT_SOUND_CHANGE,
   Flags,
   LanguageConfig,
+  PipelineSet,
   SoundChangeHooks,
   SoundChangeInstance,
+  WordTransform,
 } from "@rymiel/conlang-web-components";
 
 import { scriptMultiUnicode } from "lang/script";
 import { LegacySoundChangeConfig, LegacySoundChangeInstance } from "lang/soundChange";
 
-import { applyKnownStress } from "./inflection";
+import { applyKnownStress, applyNormalize } from "./inflection";
+
+declare module "@rymiel/conlang-web-components" {
+  interface LangConfigFields {
+    normalize: WordTransform;
+  }
+}
 
 function stressFlag({ markStress, stress, nostress }: Flags): boolean | undefined {
   return markStress ?? (stress ? true : nostress ? false : undefined);
 }
 
-export function languageConfig(config: ApiConfig): LanguageConfig {
+export function languageConfig(config: ApiConfig, pipelines: PipelineSet): LanguageConfig {
   const soundChangeHooks: SoundChangeHooks = {
     initialize: (word, flags) => {
       const markStress = stressFlag(flags);
@@ -39,7 +47,8 @@ export function languageConfig(config: ApiConfig): LanguageConfig {
   );
   const script = scriptMultiUnicode;
   const hasScript = true;
-  return { soundChange, soundChangeHooks, script, hasScript };
+  const normalize = pipelines.withFallback("normalize", applyNormalize);
+  return { soundChange, soundChangeHooks, normalize, script, hasScript };
 }
 
 const LEGACY_SOUND_CHANGE_CONFIG: LegacySoundChangeConfig = {

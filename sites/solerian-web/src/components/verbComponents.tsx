@@ -1,5 +1,5 @@
 import { Code, Dialog, DialogBody, HTMLTable, Tag } from "@blueprintjs/core";
-import { Abbr, showError, zip } from "@rymiel/conlang-web-components";
+import { Abbr, showError, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { NounTable } from "components/nounComponents";
@@ -19,9 +19,10 @@ function VerbTableEntry({ word }: { word: DisplayWord }) {
 
 function GerundTableEntry({ word }: { word: DisplayWord }) {
   const [isOpen, setOpen] = useState(false);
+  const { config } = useData();
   let forms;
   try {
-    forms = formsFromDirect(word.sol, true, Part.Noun);
+    forms = formsFromDirect(word.sol, true, Part.Noun, config.normalize);
   } catch (err) {
     showError(err);
 
@@ -146,7 +147,8 @@ export function VerbTable({ forms, old }: { forms: readonly string[]; old: boole
 }
 
 export function VerbInfo({ entry }: { entry: InflectableEntry }) {
-  const [forms] = formsFromEntry(entry, Part.Verb);
+  const { config } = useData();
+  const [forms] = formsFromEntry(entry, Part.Verb, config.normalize);
 
   return <>
     <VerbTable forms={forms.cur} old={false} />

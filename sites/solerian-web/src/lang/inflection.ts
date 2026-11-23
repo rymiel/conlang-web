@@ -1,4 +1,4 @@
-import { gsub, sub, SubMap } from "@rymiel/conlang-web-components";
+import { gsub, sub, SubMap, WordTransform } from "@rymiel/conlang-web-components";
 
 import { markStress, Part, Patterns, SeparatedRoot, separateRoot } from "lang/extra";
 
@@ -152,8 +152,8 @@ function applyFrom(
   special: string,
   part: Part,
   pattern: Patterns[Part],
-  markStress = true,
-  normalize = applyNormalize,
+  markStress: boolean,
+  normalize: WordTransform,
 ): GenericForms {
   const stressSuffix = isStressed(ending) || fullVowelCount(baseRoot) == 0;
   const suffixes = (FORM_SUFFIXES[part] as UnknownForms)[pattern];
@@ -199,8 +199,8 @@ function applyFrom(
 
 export function applyFromSeparatedRoot(
   { match, part, type }: SeparatedRoot,
-  markStress = true,
-  normalize = applyNormalize,
+  markStress: boolean,
+  normalize: WordTransform,
 ): GenericForms {
   const word = match.input;
   const cutoff = match[1]?.length ?? 0;
@@ -216,7 +216,11 @@ export interface InflectableEntry {
   ex?: string;
   sol: string;
 }
-export function formsFromEntry(entry: InflectableEntry, part: Part): [forms: GenericForms, stress: boolean] {
+export function formsFromEntry(
+  entry: InflectableEntry,
+  part: Part,
+  normalize: WordTransform,
+): [forms: GenericForms, stress: boolean] {
   if (entry.part !== part) {
     throw new Error(`Passed entry is not a ${Part[part]}`);
   }
@@ -224,7 +228,7 @@ export function formsFromEntry(entry: InflectableEntry, part: Part): [forms: Gen
   const stress = markStress(entry);
   let forms;
   if (entry.ex === undefined) {
-    forms = formsFromDirect(entry.sol, stress, part);
+    forms = formsFromDirect(entry.sol, stress, part, normalize);
   } else {
     const ex = entry.ex.split(",");
     forms = {
@@ -236,7 +240,7 @@ export function formsFromEntry(entry: InflectableEntry, part: Part): [forms: Gen
   return [forms, stress];
 }
 
-export function formsFromDirect(word: string, stress: boolean, part: Part, normalize = applyNormalize): GenericForms {
+export function formsFromDirect(word: string, stress: boolean, part: Part, normalize: WordTransform): GenericForms {
   const s = separateRoot(word, part);
   if (s === null) {
     throw new Error(`${Part[part]} failed to separate root`);

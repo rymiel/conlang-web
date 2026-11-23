@@ -1,5 +1,5 @@
 import { HTMLTable } from "@blueprintjs/core";
-import { Abbr, zip } from "@rymiel/conlang-web-components";
+import { Abbr, useData, zip } from "@rymiel/conlang-web-components";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
 import { Part } from "lang/extra";
@@ -45,7 +45,8 @@ function PronounTable({ forms }: { forms: readonly string[] }) {
 }
 
 export function PronounInfo({ entry }: { entry: InflectableEntry }) {
-  const [forms] = formsFromEntry(entry, Part.Pronoun);
+  const { config } = useData();
+  const [forms] = formsFromEntry(entry, Part.Pronoun, config.normalize);
 
   return <>
     <PronounTable forms={forms.cur} />

@@ -1,17 +1,10 @@
 import { Dialog, DialogBody, HTMLTable, Tag } from "@blueprintjs/core";
-import { Abbr, zip } from "@rymiel/conlang-web-components";
+import { Abbr, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
 import { Part } from "lang/extra";
-import {
-  applyNormalize,
-  FORM_NAMES,
-  formsFromEntry,
-  InflectableEntry,
-  POSS_FORMS,
-  POSS_SUFFIXES,
-} from "lang/inflection";
+import { FORM_NAMES, formsFromEntry, InflectableEntry, POSS_FORMS, POSS_SUFFIXES } from "lang/inflection";
 
 function PossTableEntry({ word }: { word: DisplayWord }) {
   return <td>
@@ -26,11 +19,12 @@ function PossTableEntry({ word }: { word: DisplayWord }) {
 function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: boolean; old: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const populate = usePopulateDualInfo();
+  const { config } = useData();
 
   const key = old ? "old" : "cur";
   const map = zip(
     POSS_FORMS[key],
-    POSS_SUFFIXES[key].map((suffix) => populate(applyNormalize(`${word.sol}${suffix}`), true)),
+    POSS_SUFFIXES[key].map((suffix) => populate(config.normalize(`${word.sol}${suffix}`), true)),
   );
 
   return <td>
@@ -114,7 +108,8 @@ export function NounTable({ forms, stress, old }: { forms: readonly string[]; st
 }
 
 export function NounInfo({ entry }: { entry: InflectableEntry }) {
-  const [forms, stress] = formsFromEntry(entry, Part.Noun);
+  const { config } = useData();
+  const [forms, stress] = formsFromEntry(entry, Part.Noun, config.normalize);
 
   return <>
     <NounTable forms={forms.cur} stress={stress} old={false} />

@@ -12,7 +12,7 @@ export interface InflEntry {
 }
 
 export function useInflEntries() {
-  const { entries } = useData();
+  const { entries, config } = useData();
   return useMemo(() => {
     const infls: InflEntry[] = [];
     for (const i of entries) {
@@ -27,11 +27,11 @@ export function useInflEntries() {
         const s = separateRoot(i.sol, i.part);
         if (s === null) throw new Error("Failed to separate root");
 
-        const forms = applyFromSeparatedRoot(s, markStress(i));
+        const forms = applyFromSeparatedRoot(s, markStress(i), config.normalize);
         forms.cur.forEach((f, fi) => infls.push({ sol: f, form: fi, original: i, old: false }));
         forms.old.forEach((f, fi) => infls.push({ sol: f, form: fi, original: i, old: true }));
       }
     }
     return infls;
-  }, [entries]);
+  }, [entries, config]);
 }

@@ -26,12 +26,16 @@ function normalizeInputs(entries: readonly FullEntry[]): string[] {
   return entries.flatMap((e) => {
     if (e.part === null || !markStress(e)) return [];
     try {
-      const [forms] = formsFromEntry(e, e.part);
+      const [forms] = formsFromEntry(e, e.part, applyNormalize);
       const own = e.ex === undefined ? unnormalized(e.sol, e.part) : [];
       if (e.part === Part.Noun) return [...own, ...possessives(forms)];
       if (e.part === Part.Verb) {
         const gerund = forms.cur[FORM_NAMES[Part.Verb].indexOf("ger")];
-        return [...own, ...unnormalized(gerund, Part.Noun), ...possessives(formsFromDirect(gerund, true, Part.Noun))];
+        return [
+          ...own,
+          ...unnormalized(gerund, Part.Noun),
+          ...possessives(formsFromDirect(gerund, true, Part.Noun, applyNormalize)),
+        ];
       }
       return own;
     } catch {
