@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { ApiClient } from "../api";
-import { useSite } from "./context";
+import { useData, useSite } from "./context";
 import { showError } from "./toast";
 import { ValidationCandidate, ValidationFailure } from "./types";
 
@@ -23,9 +23,10 @@ async function validateRemote(
 
 export function useValidate(): Validate {
   const { api, validateLocal } = useSite();
+  const { config } = useData();
 
   return useCallback(
-    async (candidates) => [...validateLocal(candidates), ...(await validateRemote(api, candidates))],
-    [api, validateLocal],
+    async (candidates) => [...validateLocal(candidates, config), ...(await validateRemote(api, candidates))],
+    [api, validateLocal, config],
   );
 }

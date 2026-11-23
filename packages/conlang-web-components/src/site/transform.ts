@@ -12,15 +12,15 @@ import { BaseEntry, DerivedFields, FullEntry, LangConfigData, LanguageConfig } f
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
 export function createTransformConfig(
-  languageConfig: (config: ApiConfig) => LanguageConfig,
+  languageConfig: (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig,
 ): (config: ApiConfig) => LangConfigData {
   return (config) => {
     const generation = new GenerationInstance(configOrEmpty(config.generation, DEFAULT_GENERATION));
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
-    const lang = languageConfig(config);
     const pipelines = new PipelineSet(configOrEmpty(config.pipelines, DEFAULT_PIPELINES));
+    const lang = languageConfig(config, pipelines);
     const { initialize, finalize } = lang.soundChangeHooks;
     const phonemic = pipelines.withFallback("phonemic", (word, flags = {}) => finalize(initialize(word, flags), flags));
     const phonetic = pipelines.withFallback("phonetic", (word, flags) => lang.soundChange.soundChangeWord(word, flags));

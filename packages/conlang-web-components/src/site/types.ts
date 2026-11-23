@@ -138,7 +138,7 @@ export interface SiteDefinition {
   readonly language: string;
   readonly tag: string;
   readonly api: ApiClient;
-  readonly languageConfig: (config: ApiConfig) => LanguageConfig;
+  readonly languageConfig: (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
   readonly deriveFields: (lang: LangConfigData, word: ApiWord) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
   readonly privateMenuLinks: readonly MenuLink[];
@@ -153,7 +153,7 @@ export interface SiteDefinition {
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
   readonly validationValue?: (word: string) => string;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
-  readonly validateLocal?: (candidates: readonly ValidationCandidate[]) => ValidationFailure[];
+  readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
   readonly legacyPipelines?: (lang: LangConfigData) => LegacyPipelines;
 }
 
