@@ -1,6 +1,7 @@
 import { ApiWord, DerivedFields, LangConfigData } from "@rymiel/conlang-web-components";
 
 import { AnyPattern, determinePattern, markStress, Part, partOfExtra } from "lang/extra";
+import { scriptMultiUnicode } from "lang/script";
 
 declare module "@rymiel/conlang-web-components" {
   interface LangEntryFields {
@@ -17,7 +18,7 @@ export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields
   if (part !== null) {
     cls = word.ex !== undefined ? "X" : (determinePattern(word.sol, part) ?? "?");
   }
-  const script = lang.script(word.sol);
+  const script = scriptMultiUnicode(word.sol);
   const flags = markStress(word) ? { stress: true } : { nostress: true };
   const words = word.sol.split(" ");
   const phon = `/${words.map((w) => lang.phonemic(w, flags)).join(" ")}/`;

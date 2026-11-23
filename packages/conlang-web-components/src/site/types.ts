@@ -57,11 +57,10 @@ export interface LangConfigData extends LangConfigFields {
   phonetic: WordTransform;
   phon: (sentence: string, flags?: Flags) => string;
   ipa: (sentence: string, flags?: Flags) => string;
-  script: (sentence: string) => string;
-  hasScript: boolean;
+  script?: (sentence: string) => string;
 }
 
-export type LanguageConfig = Pick<LangConfigData, "script" | "hasScript"> & LangConfigFields;
+export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Pick<FullEntry, "disp" | "ipa"> & LangEntryFields;
 
@@ -118,11 +117,12 @@ export interface RouteHandle {
   readonly title: string | ((params: Params) => string | undefined);
 }
 
-export interface SiteDefinition {
+export type LanguageConfigFunction = (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
+
+export interface BaseSiteDefinition {
   readonly language: string;
   readonly tag: string;
   readonly api: ApiClient;
-  readonly languageConfig: (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
   readonly deriveFields: (lang: LangConfigData, word: ApiWord) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
   readonly privateMenuLinks: readonly MenuLink[];
@@ -139,7 +139,12 @@ export interface SiteDefinition {
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
 }
 
-export interface Site extends Required<Omit<SiteDefinition, "languageConfig" | "deriveFields">> {
+export type SiteDefinition = BaseSiteDefinition &
+  (Partial<LangConfigFields> extends LangConfigFields
+    ? { readonly languageConfig?: LanguageConfigFunction }
+    : { readonly languageConfig: LanguageConfigFunction });
+
+export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields">> {
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
   readonly transformDictionary: (lang: LangConfigData, data: ApiData) => FullEntry[];
 }

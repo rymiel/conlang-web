@@ -7,6 +7,7 @@ import { useData } from "./context";
 import { createTransformConfig, createTransformDictionary } from "./transform";
 import {
   FullEntry,
+  LanguageConfig,
   NewWordExtra,
   ReverseLookup,
   ReverseResult,
@@ -58,7 +59,11 @@ function useNoNewWordExtra(_sol: string, _extra: string): NewWordExtra {
   return { data: {} };
 }
 
-export function defineSite({ languageConfig, deriveFields, ...site }: SiteDefinition): Site {
+function noLanguageConfig(): LanguageConfig {
+  return {} as LanguageConfig;
+}
+
+export function defineSite({ languageConfig = noLanguageConfig, deriveFields, ...site }: SiteDefinition): Site {
   return {
     routes: [],
     generatedFields: () => [],

@@ -130,7 +130,7 @@ export function InterlinearGloss({
       {src}
       {extra}
     </p>
-    {script && <p className="interlinear-script fit-width" lang={tag}>
+    {script && config.script !== undefined && <p className="interlinear-script fit-width" lang={tag}>
       {config.script(srcText)}
     </p>}
     {indent ? (

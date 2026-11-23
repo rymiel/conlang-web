@@ -1,6 +1,5 @@
 import { createApiClient, defineSite } from "@rymiel/conlang-web-components";
 
-import { languageConfig } from "lang/config";
 import { deriveFields } from "lang/dictionary";
 import { generatedFields } from "lang/entry";
 import { useReverseLookup } from "lang/reverse";
@@ -10,7 +9,6 @@ export const SITE = defineSite({
   language: "Fengrim",
   tag: "x-elf",
   api: createApiClient({ language: "elf" }),
-  languageConfig,
   deriveFields,
   menuLinks: [
     ["/", "Home"],

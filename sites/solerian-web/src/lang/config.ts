@@ -9,8 +9,6 @@ declare module "@rymiel/conlang-web-components" {
 }
 
 export function languageConfig(_config: unknown, pipelines: PipelineSet): LanguageConfig {
-  const script = scriptMultiUnicode;
-  const hasScript = true;
   const normalize = pipelines.transform("normalize");
-  return { normalize, script, hasScript };
+  return { normalize, script: scriptMultiUnicode };
 }

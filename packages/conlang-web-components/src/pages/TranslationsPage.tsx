@@ -17,7 +17,6 @@ function Translation({
   section: FullSection;
   highlighted: boolean;
 }) {
-  const { config: lang } = useData();
   const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -31,7 +30,7 @@ function Translation({
       data={parseInterlinear(section.content)}
       link
       indent
-      script={lang.hasScript}
+      script
       extra={
         <UserOnly>
           <span className="edit-link">

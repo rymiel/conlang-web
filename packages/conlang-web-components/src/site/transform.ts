@@ -6,13 +6,11 @@ import { sentenceConvert } from "../lang/word";
 import { configOrEmpty, DEFAULT_KEY_VALUE } from "../providers/config";
 import { entrySort, prefixSplit } from "../providers/dictionary";
 import { uri } from "../util";
-import { BaseEntry, DerivedFields, FullEntry, LangConfigData, LanguageConfig } from "./types";
+import { BaseEntry, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction } from "./types";
 
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
-export function createTransformConfig(
-  languageConfig: (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig,
-): (config: ApiConfig) => LangConfigData {
+export function createTransformConfig(languageConfig: LanguageConfigFunction): (config: ApiConfig) => LangConfigData {
   return (config) => {
     const generation = new GenerationInstance(configOrEmpty(config.generation, DEFAULT_GENERATION));
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
