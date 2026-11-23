@@ -1,4 +1,6 @@
-import type { Flags } from "./soundChange";
+export type Flags = {
+  readonly [K in string]?: boolean;
+};
 
 export type PipelineGroup = string | readonly string[];
 
@@ -24,11 +26,10 @@ export interface PipelinesConfig {
   readonly groups: { readonly [name: string]: PipelineGroup };
   readonly tables?: { readonly [name: string]: PipelineTable };
   readonly pipelines: { readonly [name: string]: string };
-  readonly enabled: readonly string[];
   readonly checks?: { readonly [name: string]: PipelineCheck };
 }
 
-export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipelines: {}, enabled: [], checks: {} };
+export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipelines: {}, checks: {} };
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
@@ -816,11 +817,6 @@ function splitSyllables(check: LoadedCheck, word: string): RegExpExecArray[] | n
   return syllables;
 }
 
-export interface SoundChangeHooks {
-  readonly initialize: (word: string, flags: Flags) => string;
-  readonly finalize: (word: string, flags: Flags) => string;
-}
-
 export interface StackFrame {
   readonly pipeline: string;
   readonly line: number;
@@ -948,7 +944,6 @@ export class PipelineSet {
   readonly #checks = new Map<string, LoadedCheck>();
   readonly #groups: GroupExpander;
   readonly errors: readonly PipelineError[];
-  readonly enabled: ReadonlySet<string>;
 
   constructor(config: PipelinesConfig) {
     const errors: PipelineError[] = [];
@@ -979,12 +974,6 @@ export class PipelineSet {
       this.#pipelines.set(name, result.parsed);
       errors.push(...result.errors);
     }
-    const enabled = Array.isArray(config.enabled) ? config.enabled : [];
-    if (!Array.isArray(config.enabled)) errors.push({ message: '"enabled" must be a list.' });
-    for (const name of enabled) {
-      if (!names.has(name)) errors.push({ message: `"enabled" lists "${name}", but there's no such pipeline.` });
-    }
-    this.enabled = new Set(enabled);
     if (!checksValid) errors.push({ message: '"checks" must be an object.' });
     errors.push(...checkErrors);
     this.errors = errors;
@@ -1005,10 +994,7 @@ export class PipelineSet {
     return this.#checks;
   }
 
-  public check(
-    word: string,
-    run: (pipeline: string, word: string) => string = (pipeline, w) => this.run(pipeline, w),
-  ): CheckFailure[] {
+  public check(word: string): CheckFailure[] {
     if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
     const inputs = new Map<string, string | Error>();
     const failures: CheckFailure[] = [];
@@ -1017,7 +1003,7 @@ export class PipelineSet {
       if (check.input !== null) {
         if (!inputs.has(check.input)) {
           try {
-            inputs.set(check.input, run(check.input, word));
+            inputs.set(check.input, this.run(check.input, word));
           } catch (err) {
             inputs.set(check.input, err instanceof Error ? err : new Error(String(err)));
           }
@@ -1035,16 +1021,12 @@ export class PipelineSet {
     return failures;
   }
 
-  public syllables(
-    name: string,
-    word: string,
-    run: (pipeline: string, word: string) => string = (pipeline, w) => this.run(pipeline, w),
-  ): SyllableParts[] {
+  public syllables(name: string, word: string): SyllableParts[] {
     if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
     const check = this.#checks.get(name);
     if (check === undefined) throw new Error(`There's no check called "${name}".`);
     if (check.kind !== "syllable") throw new Error(`"${name}" isn't a syllable check.`);
-    const text = check.input === null ? word : run(check.input, word);
+    const text = check.input === null ? word : this.run(check.input, word);
     if (check.except?.test(text)) return [];
     const syllables = splitSyllables(check, text) ?? [];
     return syllables.map((s) => Object.fromEntries(check.parts.map((part) => [part, s.groups?.[part] ?? ""])));
@@ -1085,14 +1067,14 @@ export class PipelineSet {
     return { result, steps };
   }
 
-  public withFallback(name: string, legacy: WordTransform): WordTransform {
-    if (this.errors.length > 0 || !this.enabled.has(name)) return legacy;
+  public transform(name: string): WordTransform {
+    if (this.errors.length > 0 || !this.has(name)) return (word) => word;
     return (word, flags = {}) => {
       try {
         return this.run(name, word, flags);
       } catch (err) {
         console.error(`Pipeline "${name}" failed on "${word}"`, err);
-        return legacy(word, flags);
+        return word;
       }
     };
   }

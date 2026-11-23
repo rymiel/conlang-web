@@ -1,6 +1,6 @@
 import { PipelinesConfig } from "../../src/lang/pipeline";
 
-export const WORKED_EXAMPLES: PipelinesConfig = {
+export const EXAMPLES: PipelinesConfig = {
   groups: { full: "àeiouy" },
   tables: {
     vowel: {
@@ -90,5 +90,4 @@ export const WORKED_EXAMPLES: PipelinesConfig = {
       "@unicode NFC",
     ].join("\n"),
   },
-  enabled: [],
 };

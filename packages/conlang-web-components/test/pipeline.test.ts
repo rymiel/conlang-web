@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { PipelinesConfig, PipelineSet, unescapeText } from "../src/lang/pipeline";
-import { WORKED_EXAMPLES } from "./fixtures/workedExamples";
+import { EXAMPLES } from "./fixtures/examples";
 
 type Groups = PipelinesConfig["groups"];
 type Tables = NonNullable<PipelinesConfig["tables"]>;
@@ -31,17 +31,12 @@ const TABLES: Tables = {
   },
 };
 
-function load(
-  pipelines: Record<string, string>,
-  groups: Groups = GROUPS,
-  enabled: string[] = [],
-  tables: Tables = TABLES,
-) {
-  return new PipelineSet({ groups, tables, pipelines, enabled });
+function load(pipelines: Record<string, string>, groups: Groups = GROUPS, tables: Tables = TABLES) {
+  return new PipelineSet({ groups, tables, pipelines });
 }
 
 function parse(source: string, groups: Groups = GROUPS, tables: Tables = TABLES) {
-  const set = load({ p: source }, groups, [], tables);
+  const set = load({ p: source }, groups, tables);
   return { set, parsed: set.get("p")!, errors: set.errors.map((e) => [e.line, e.message]) };
 }
 
@@ -65,11 +60,11 @@ function show(value: unknown): unknown {
 }
 
 function groupErrors(groups: Record<string, unknown>, tables: Tables = TABLES) {
-  return new PipelineSet({ groups: groups as Groups, tables, pipelines: {}, enabled: [] }).errors;
+  return new PipelineSet({ groups: groups as Groups, tables, pipelines: {} }).errors;
 }
 
 function tableErrors(tables: Record<string, unknown>) {
-  return new PipelineSet({ groups: {}, tables: tables as Tables, pipelines: {}, enabled: [] }).errors;
+  return new PipelineSet({ groups: {}, tables: tables as Tables, pipelines: {} }).errors;
 }
 
 describe("lines", () => {
@@ -559,19 +554,13 @@ describe("the pipeline set", () => {
   });
 
   it("checks pipeline names and sources", () => {
-    const set = new PipelineSet({ groups: {}, pipelines: { "a-b": "", c: 3 as unknown as string }, enabled: [] });
+    const set = new PipelineSet({ groups: {}, pipelines: { "a-b": "", c: 3 as unknown as string } });
     expect(set.errors).toEqual([
       { pipeline: "a-b", message: '"a-b" isn\'t a valid pipeline name. Use letters, digits and _.' },
       { pipeline: "c", message: "A pipeline's source must be a string." },
     ]);
     expect(set.has("a-b")).toBe(true);
     expect(set.has("c")).toBe(false);
-  });
-
-  it("checks that enabled pipelines exist", () => {
-    const set = load({ a: "" }, {}, ["a", "gone"]);
-    expect(set.errors).toEqual([{ message: '"enabled" lists "gone", but there\'s no such pipeline.' }]);
-    expect([...set.enabled]).toEqual(["a", "gone"]);
   });
 
   it("lists the flags that @flag lines use, sorted, once each", () => {
@@ -589,7 +578,7 @@ describe("the pipeline set", () => {
 });
 
 function checks(checks: Record<string, unknown>, pipelines: Record<string, string> = {}, groups: Groups = GROUPS) {
-  return new PipelineSet({ groups, pipelines, enabled: [], checks: checks as PipelinesConfig["checks"] });
+  return new PipelineSet({ groups, pipelines, checks: checks as PipelinesConfig["checks"] });
 }
 
 describe("checks", () => {
@@ -624,12 +613,12 @@ describe("checks", () => {
   });
 
   it("reports a checks field that isn't an object", () => {
-    const set = new PipelineSet({ groups: {}, pipelines: {}, enabled: [], checks: [] as never });
+    const set = new PipelineSet({ groups: {}, pipelines: {}, checks: [] as never });
     expect(set.errors).toEqual([{ message: '"checks" must be an object.' }]);
   });
 
   it("loads without a checks field", () => {
-    const set = new PipelineSet({ groups: {}, pipelines: {}, enabled: [] });
+    const set = new PipelineSet({ groups: {}, pipelines: {} });
     expect(set.errors).toEqual([]);
     expect(set.check("anything")).toEqual([]);
   });
@@ -658,14 +647,10 @@ describe("checks", () => {
       },
       { p: "x -> y" },
     );
-    const calls: string[] = [];
-    const run = (name: string, word: string) => {
-      calls.push(name);
-      return set.run(name, word);
-    };
-    expect(set.check("ax", run)).toEqual([{ check: "a", message: "has y" }]);
-    expect(calls).toEqual(["p"]);
-    expect(set.check("aX", run)).toEqual([{ check: "b", message: "not lowercase" }]);
+    const run = vi.spyOn(set, "run");
+    expect(set.check("ax")).toEqual([{ check: "a", message: "has y" }]);
+    expect(run.mock.calls.map(([name]) => name)).toEqual(["p"]);
+    expect(set.check("aX")).toEqual([{ check: "b", message: "not lowercase" }]);
   });
 
   it("reports a failing input pipeline as a failure of each check that reads it", () => {
@@ -880,7 +865,7 @@ describe("@syllabify", () => {
 
 describe("group regexes", () => {
   it("expands a group, or gives null for one that's missing or broken", () => {
-    const set = new PipelineSet({ groups: { ...GROUPS, bad: "{nope}" }, pipelines: {}, enabled: [] });
+    const set = new PipelineSet({ groups: { ...GROUPS, bad: "{nope}" }, pipelines: {} });
     expect(set.groupRegex("V")).toEqual(/[aeiou]/);
     expect(set.groupRegex("voiced")).toEqual(/(?:dz|b|d)/);
     expect(set.groupRegex("nope")).toBeNull();
@@ -888,8 +873,8 @@ describe("group regexes", () => {
   });
 });
 
-describe("the design doc's worked examples", () => {
-  const set = new PipelineSet(WORKED_EXAMPLES);
+describe("example pipelines", () => {
+  const set = new PipelineSet(EXAMPLES);
 
   it("load without errors", () => {
     expect(set.errors).toEqual([]);

@@ -1,7 +1,5 @@
 import { pipelineSyllables, SlotValues, useData } from "@rymiel/conlang-web-components";
 
-import { Syllable } from "./word";
-
 export interface Rhyme {
   readonly initial: string;
   readonly vowel: string;
@@ -10,14 +8,6 @@ export interface Rhyme {
 }
 
 const KEYS = ["initial", "vowel", "tone", "final"] as const;
-
-function syllableToRhyme(syll: Syllable): Rhyme {
-  const initial = syll.initial?.[1] ?? "∅";
-  const vowel = syll.vowel[1];
-  const tone = syll.tone[1];
-  const final = syll.final?.[1] ?? "∅";
-  return { initial, vowel, tone, final } as const;
-}
 
 function partsToRhyme(parts: SlotValues): Rhyme {
   return {
@@ -30,9 +20,8 @@ function partsToRhyme(parts: SlotValues): Rhyme {
 
 export function useSyllableRhymes(): (phrase: string) => Rhyme[] {
   const { config } = useData();
-  const fromCheck = pipelineSyllables(config);
-  if (fromCheck !== null) return (phrase) => fromCheck(phrase).map(partsToRhyme);
-  return (phrase) => config.syllable.syllabifyPhraseFlat(phrase).map(syllableToRhyme);
+  const syllables = pipelineSyllables(config);
+  return (phrase) => syllables(phrase).map(partsToRhyme);
 }
 
 export function useRhymes(): Rhyme[] {

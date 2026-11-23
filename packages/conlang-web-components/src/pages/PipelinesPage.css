@@ -25,16 +25,6 @@
   letter-spacing: 0.05em;
 }
 
-.pipelines-nav-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.pipelines-nav-row .pipelines-enabled {
-  margin: 0;
-}
-
 .pipelines-nav p {
   margin: 0 0 0 0.5rem;
   font-size: 0.85em;
@@ -42,15 +32,6 @@
 
 .pipeline-new {
   margin: 0;
-}
-
-.pipelines-candidates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-  font-size: 0.85em;
 }
 
 .pipeline-code,

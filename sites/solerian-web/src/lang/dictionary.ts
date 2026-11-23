@@ -18,7 +18,7 @@ export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields
     cls = word.ex !== undefined ? "X" : (determinePattern(word.sol, part) ?? "?");
   }
   const script = lang.script(word.sol);
-  const flags = { markStress: markStress(word) };
+  const flags = markStress(word) ? { stress: true } : { nostress: true };
   const words = word.sol.split(" ");
   const phon = `/${words.map((w) => lang.phonemic(w, flags)).join(" ")}/`;
   const ipa = `[${words.map((w) => lang.phonetic(w, flags)).join(" ")}]`;

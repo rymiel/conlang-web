@@ -26,8 +26,8 @@ function broadcastEtag(newEtag: string) {
 async function loadData({ api, transformConfig, transformDictionary }: Loader): Promise<LoadedData> {
   const data = await api.lang<ApiData>("/data");
   const config = transformConfig(data.config ?? {});
-  if (config.pipelines.errors.length > 0 && config.pipelines.enabled.size > 0) {
-    showError(new Error("The pipelines have errors, so the old code is used instead."));
+  if (config.pipelines.errors.length > 0) {
+    showError(new Error("The pipelines have errors, so they don't run until they're fixed."));
   }
   const entries = transformDictionary(config, data);
   broadcastEtag(data.etag ?? "undefined");

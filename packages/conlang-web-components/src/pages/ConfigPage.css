@@ -50,12 +50,6 @@
   text-transform: lowercase;
 }
 
-/* KeyValueEditor sound_change */
-
-.sound-change-editor input {
-  font-family: monospace;
-}
-
 /* DocsEditor */
 
 .docs-editor {

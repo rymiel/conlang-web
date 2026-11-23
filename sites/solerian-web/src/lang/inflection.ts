@@ -97,7 +97,6 @@ export const POSS_FORMS = {
 } as const;
 
 const STRESSED = /[áéíóúý]/;
-const ANY_VOWEL = /[aeiouyàáéíóúý]/g;
 const FULL_VOWEL = /[eiouyàáéíóúý]/g;
 
 const DESTRESS: SubMap = [
@@ -113,7 +112,6 @@ const APPLY_STRESS: SubMap = [...APPLY_LAX_STRESS, ["a", "á"]];
 const STRESS_MARKERS: SubMap = APPLY_LAX_STRESS.map(([k, v]) => [k.toUpperCase(), v]);
 
 const isStressed = (word: string): boolean => STRESSED.test(word);
-const syllableCount = (word: string): number => (word.match(ANY_VOWEL) ?? []).length;
 const fullVowelCount = (word: string): number => (word.match(FULL_VOWEL) ?? []).length;
 
 export const applyDestress = (word: string): string => gsub(word, DESTRESS);
@@ -122,26 +120,6 @@ const reverse = (word: string): string => [...word].reverse().join("");
 const applyStressLast = (word: string): string => reverse(applyStressFirst(reverse(word)));
 const applyLaxStress = (word: string): string => sub(applyDestress(word), APPLY_LAX_STRESS);
 const applyMarkStress = (word: string): string => sub(applyDestress(word), STRESS_MARKERS);
-export const applyKnownStress = (word: string): string => (isStressed(word) ? word : applyLaxStress(word));
-
-export function applyNormalize(word: string): string {
-  if (isStressed(word)) {
-    if (syllableCount(word) === 1 || fullVowelCount(word) === 1) {
-      return applyDestress(word);
-    }
-  } else {
-    if (syllableCount(word) === 0) {
-      // There's literally nothing here to stress. This shouldn't *really* happen but it's fine
-      return word;
-    } else if (fullVowelCount(word) === 0) {
-      return applyNormalize(applyStressFirst(word));
-    } else if (fullVowelCount(word) > 1) {
-      return applyLaxStress(word);
-    }
-  }
-
-  return word;
-}
 
 type UnknownForms = {
   readonly [T in Patterns[Part]]?: GenericForms;

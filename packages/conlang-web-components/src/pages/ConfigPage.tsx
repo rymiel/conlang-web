@@ -31,7 +31,6 @@ import {
   WeightedChoices,
   WeightedGroups,
 } from "../lang/generation";
-import { DEFAULT_SOUND_CHANGE, SoundChangeConfig } from "../lang/soundChange";
 import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -199,23 +198,11 @@ function KeyValueEditor({ data, setData, className = "", transform = identity }:
   </div>;
 }
 
-function SoundChangeEditor(props: EditorProps<SoundChangeConfig>) {
-  return <>
-    <p>
-      <Link to="/sound_changes">Edit sound changes.</Link>
-    </p>
-    <FormGroup label="Groups">
-      <KeyValueEditor className="sound-change-editor" {...subField(props, "groups")} />
-    </FormGroup>
-  </>;
-}
-
-function PipelinesEditor(props: EditorProps<unknown>) {
+function PipelinesEditor() {
   return <>
     <p>
       <Link to="/pipelines">Edit pipelines.</Link>
     </p>
-    <DefaultEditor {...props} />
   </>;
 }
 
@@ -239,10 +226,8 @@ function Editor(props: TopLevelEditor) {
       />;
     case "parts":
       return <KeyValueEditor {...configEntry(props, DEFAULT_KEY_VALUE)} />;
-    case "sound_change":
-      return <SoundChangeEditor {...configEntry(props, DEFAULT_SOUND_CHANGE)} />;
     case "pipelines":
-      return <PipelinesEditor {...props} />;
+      return <PipelinesEditor />;
     case "docs":
       return <DocsEditor {...configEntry(props, DEFAULT_DOCS)} />;
     default:
@@ -286,9 +271,7 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
           <option value="generation">generation</option>
           <option value="abbr">abbr</option>
           <option value="parts">parts</option>
-          <option value="sound_change">sound_change</option>
           <option value="pipelines">pipelines</option>
-          <option value="syllable">syllable</option>
           <option value="docs">docs</option>
         </HTMLSelect>
         <Switch label="Inspect mode" onChange={(e) => setInspect(e.currentTarget.checked)} />

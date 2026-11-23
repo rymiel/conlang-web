@@ -17,7 +17,6 @@ import {
   InputGroup,
   NonIdealState,
   PopoverNext as Popover,
-  Switch,
   Tag,
   TextArea,
 } from "@blueprintjs/core";
@@ -26,13 +25,11 @@ import { Link, useBlocker } from "react-router-dom";
 import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
-import { importLegacySoundChange } from "../lang/legacyImport";
 import {
   CHECK_KINDS,
-  CheckFailure,
   CheckKind,
   DEFAULT_PIPELINES,
-  FLAG_NAME,
+  Flags,
   GROUP_NAME,
   ParsedPipeline,
   ParsedRule,
@@ -45,17 +42,15 @@ import {
   PipelinesConfig,
   PipelineSet,
   PipelineTable,
-  SoundChangeHooks,
   StackFrame,
   Trace,
   TraceStep,
 } from "../lang/pipeline";
-import { DEFAULT_SOUND_CHANGE, Flags, SoundChangeConfig } from "../lang/soundChange";
 import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
-import { LegacyPipeline, ValidationCandidate } from "../site/types";
+import { CheckResult, runChecks } from "../site/validation";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
@@ -64,7 +59,6 @@ type Checks = NonNullable<PipelinesConfig["checks"]>;
 type NameCheck = (name: string) => string | null;
 
 const EMPTY_ITEM = "∅";
-const OLD_INPUTS = "@old";
 const CHECKS = "@checks";
 const TABLES = "@tables";
 const PAGE_ROWS = 200;
@@ -76,11 +70,6 @@ function renameKey<T>(record: Named<T>, from: string, to: string): Named<T> {
 function withoutKey<T>(record: Named<T>, key: string): Named<T> {
   const { [key]: _, ...rest } = record;
   return rest;
-}
-
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
-  const set = new Set(a);
-  return set.size === new Set(b).size && b.every((i) => set.has(i));
 }
 
 function tablesOf(config: PipelinesConfig): Tables {
@@ -102,9 +91,7 @@ function checksOf(config: PipelinesConfig): Checks {
 }
 
 function sameConfig(a: PipelinesConfig, b: PipelinesConfig): boolean {
-  return (
-    sameSource(a, b) && sameSet(a.enabled, b.enabled) && JSON.stringify(checksOf(a)) === JSON.stringify(checksOf(b))
-  );
+  return sameSource(a, b) && JSON.stringify(checksOf(a)) === JSON.stringify(checksOf(b));
 }
 
 function nameCheck(pattern: RegExp, allowed: string, existing: readonly string[]): NameCheck {
@@ -595,36 +582,7 @@ function ChecksEditor({ checks, errors, pipelines, setChecks, generation }: Chec
   </div>;
 }
 
-function hookedRunner(set: PipelineSet, hooks: SoundChangeHooks) {
-  return (name: string, word: string): string => {
-    const pipelineHooks = hooksFor(name, hooks);
-    if (pipelineHooks === null) return set.run(name, word);
-    return pipelineHooks.finalize(set.run(name, pipelineHooks.initialize(word, {})), {});
-  };
-}
-
-type CheckResult = readonly [candidate: ValidationCandidate, failure: CheckFailure];
-
-function runChecks(
-  set: PipelineSet,
-  candidates: readonly ValidationCandidate[],
-  hooks: SoundChangeHooks,
-): CheckResult[] {
-  const run = hookedRunner(set, hooks);
-  return candidates.flatMap((c) => {
-    const failures = new Map<string, CheckFailure>();
-    for (const word of c.word.split(" ").filter((w) => w !== "")) {
-      for (const f of set.check(word, run)) if (!failures.has(f.check)) failures.set(f.check, f);
-    }
-    return [...failures.values()].map((f) => [c, f] as const);
-  });
-}
-
-interface ChecksPanelProps {
-  set: PipelineSet;
-  hooks: SoundChangeHooks;
-}
-function ChecksPanel({ set, hooks }: ChecksPanelProps) {
+function ChecksPanel({ set }: { set: PipelineSet }) {
   const { useValidationCandidates } = useSite();
   const candidates = useValidationCandidates();
   const [result, setResult] = useState<{ set: PipelineSet; failures: readonly CheckResult[] } | null>(null);
@@ -673,7 +631,7 @@ function ChecksPanel({ set, hooks }: ChecksPanelProps) {
       disabled={blocked !== null}
       onClick={() => {
         setLimit(PAGE_ROWS);
-        setResult({ set, failures: runChecks(set, candidates, hooks) });
+        setResult({ set, failures: runChecks(set, candidates) });
       }}
     />
     {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
@@ -878,45 +836,34 @@ function PipelineEditor(props: PipelineEditorProps) {
 
 interface WordRun {
   readonly word: string;
-  readonly start: string;
   readonly trace: Trace | null;
   readonly end: string | null;
   readonly error: Error | null;
 }
 
-function runWord(set: PipelineSet, name: string, word: string, flags: Flags, hooks: SoundChangeHooks | null): WordRun {
-  let start = word;
+function runWord(set: PipelineSet, name: string, word: string, flags: Flags): WordRun {
   try {
-    start = hooks === null ? word : hooks.initialize(word, flags);
-    const trace = set.trace(name, start, flags);
-    const end = hooks === null ? trace.result : hooks.finalize(trace.result, flags);
-    return { word, start, trace, end, error: null };
+    const trace = set.trace(name, word, flags);
+    return { word, trace, end: trace.result, error: null };
   } catch (err) {
-    return { word, start, trace: null, end: null, error: err instanceof Error ? err : new Error(String(err)) };
+    return { word, trace: null, end: null, error: err instanceof Error ? err : new Error(String(err)) };
   }
 }
 
 interface PhraseRun {
   readonly pipeline: string;
-  readonly hooks: boolean;
   readonly runs: readonly WordRun[];
   readonly end: string | null;
   readonly changes: number;
 }
 
-function hooksFor(name: string, hooks: SoundChangeHooks): SoundChangeHooks | null {
-  return name === "sound_change" ? hooks : null;
-}
-
-function runPhrase(set: PipelineSet, name: string, phrase: string, flags: Flags, hooks: SoundChangeHooks): PhraseRun {
-  const pipelineHooks = hooksFor(name, hooks);
+function runPhrase(set: PipelineSet, name: string, phrase: string, flags: Flags): PhraseRun {
   const runs = phrase
     .split(" ")
     .filter((w) => w !== "")
-    .map((w) => runWord(set, name, w, flags, pipelineHooks));
+    .map((w) => runWord(set, name, w, flags));
   return {
     pipeline: name,
-    hooks: pipelineHooks !== null,
     runs,
     end: runs.some((r) => r.end === null) ? null : runs.map((r) => r.end).join(" "),
     changes: runs.reduce((n, r) => n + (r.trace?.steps.length ?? 0), 0),
@@ -929,7 +876,7 @@ function leafResults(steps: readonly TraceStep[]): string[] {
 
 function wordKey(run: WordRun): string {
   return JSON.stringify([
-    run.start,
+    run.word,
     ...(run.trace === null ? [] : leafResults(run.trace.steps)),
     run.end,
     run.error?.message,
@@ -980,12 +927,11 @@ function TraceNote({ label, result }: { label: string; result?: string }) {
 interface WordTraceProps {
   run: WordRun;
   set: PipelineSet;
-  hooks: boolean;
   note?: string;
   onCall: (name: string) => void;
 }
-function WordTrace({ run, set, hooks, note, onCall }: WordTraceProps) {
-  const { word, start, trace, end, error } = run;
+function WordTrace({ run, set, note, onCall }: WordTraceProps) {
+  const { word, trace, end, error } = run;
   return <div className="pipeline-try-word">
     <p className="pipeline-try-result">
       {word} → <b>{end ?? "?"}</b>
@@ -998,17 +944,15 @@ function WordTrace({ run, set, hooks, note, onCall }: WordTraceProps) {
       </Callout>
     ) : (
       <div className="pipeline-trace">
-        {hooks && <TraceNote label="initialize" result={start} />}
         {trace !== null && <TraceRows steps={trace.steps} set={set} depth={0} onCall={onCall} />}
         {trace !== null && trace.steps.length === 0 && <TraceNote label="no changes" />}
-        {hooks && trace !== null && end !== trace.result && <TraceNote label="finalize" result={end ?? ""} />}
       </div>
     )}
   </div>;
 }
 
 function PhraseTrace({ run, set, onCall }: { run: PhraseRun; set: PipelineSet; onCall: (name: string) => void }) {
-  return run.runs.map((r, i) => <WordTrace key={i} run={r} set={set} hooks={run.hooks} onCall={onCall} />);
+  return run.runs.map((r, i) => <WordTrace key={i} run={r} set={set} onCall={onCall} />);
 }
 
 function DiffColumns({ saved, draft }: { saved: ReactNode; draft: ReactNode }) {
@@ -1029,17 +973,16 @@ interface WordDiffProps {
   draft: WordRun;
   savedSet: PipelineSet;
   draftSet: PipelineSet;
-  hooks: boolean;
   onCall: (name: string) => void;
 }
-function WordDiff({ saved, draft, savedSet, draftSet, hooks, onCall }: WordDiffProps) {
+function WordDiff({ saved, draft, savedSet, draftSet, onCall }: WordDiffProps) {
   if (wordKey(saved) === wordKey(draft)) {
-    return <WordTrace run={draft} set={draftSet} hooks={hooks} note="same as saved" onCall={onCall} />;
+    return <WordTrace run={draft} set={draftSet} note="same as saved" onCall={onCall} />;
   }
   return <div className="pipeline-try-word">
     <DiffColumns
-      saved={<WordTrace run={saved} set={savedSet} hooks={hooks} onCall={onCall} />}
-      draft={<WordTrace run={draft} set={draftSet} hooks={hooks} onCall={onCall} />}
+      saved={<WordTrace run={saved} set={savedSet} onCall={onCall} />}
+      draft={<WordTrace run={draft} set={draftSet} onCall={onCall} />}
     />
   </div>;
 }
@@ -1048,10 +991,8 @@ interface FlagsBarProps {
   flags: Flags;
   flagNames: readonly string[];
   setFlag: (name: string, on: boolean) => void;
-  addFlag: (name: string) => void;
 }
-function FlagsBar({ flags, flagNames, setFlag, addFlag }: FlagsBarProps) {
-  const flagCheck = nameCheck(FLAG_NAME, "letters, digits and _", flagNames);
+function FlagsBar({ flags, flagNames, setFlag }: FlagsBarProps) {
   return <div className="pipeline-flags">
     {flagNames.map((f) => <Checkbox
       key={f}
@@ -1060,46 +1001,13 @@ function FlagsBar({ flags, flagNames, setFlag, addFlag }: FlagsBarProps) {
       checked={flags[f] === true}
       onChange={(e) => setFlag(f, e.currentTarget.checked)}
     />)}
-    <NewName check={flagCheck} placeholder="Add a flag" onCreate={addFlag} />
   </div>;
-}
-
-type OldCode = LegacyPipeline["run"];
-
-interface OldRun {
-  readonly end: string | null;
-  readonly error: string | null;
-}
-
-function runOld(run: OldCode, phrase: string | null, flags: Flags): OldRun {
-  if (phrase === null) return { end: null, error: "The input pipeline failed." };
-  try {
-    const words = phrase.split(" ").filter((w) => w !== "");
-    return { end: words.map((w) => run(w, flags)).join(" "), error: null };
-  } catch (err) {
-    return { end: null, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-function OldResult({ run }: { run: OldRun }) {
-  return (
-    run.end ?? <span className="pipeline-error" title={run.error ?? undefined}>
-      error
-    </span>
-  );
-}
-
-function oldNote(old: OldRun, end: string | null): string {
-  if (old.end !== null && old.end === end) return "same as old code";
-  return `old code: ${old.end ?? `error (${old.error})`}`;
 }
 
 interface TryPanelProps {
   set: PipelineSet;
   name: string;
   savedSet: PipelineSet | null;
-  oldCode: OldCode | null;
-  hooks: SoundChangeHooks;
   blocked: string | null;
   input: string;
   setInput: (input: string) => void;
@@ -1107,24 +1015,13 @@ interface TryPanelProps {
   onCall: (name: string) => void;
 }
 function TryPanel(props: TryPanelProps) {
-  const { set, savedSet, oldCode, name, hooks, blocked, input, setInput, flags, onCall } = props;
-  const phrase = blocked === null ? runPhrase(set, name, input, flags, hooks) : null;
-  const saved = phrase === null || savedSet === null ? null : runPhrase(savedSet, name, input, flags, hooks);
+  const { set, savedSet, name, blocked, input, setInput, flags, onCall } = props;
+  const phrase = blocked === null ? runPhrase(set, name, input, flags) : null;
+  const saved = phrase === null || savedSet === null ? null : runPhrase(savedSet, name, input, flags);
   const runs = phrase?.runs ?? [];
   const end = runs.map((r) => r.end ?? "?").join(" ");
-  const old = phrase === null || oldCode === null ? null : runOld(oldCode, input, flags);
 
   const traces = (phrase: PhraseRun) => {
-    if (oldCode !== null) {
-      return phrase.runs.map((r, i) => <WordTrace
-        key={i}
-        run={r}
-        set={set}
-        hooks={phrase.hooks}
-        note={oldNote(runOld(oldCode, r.word, flags), r.end)}
-        onCall={onCall}
-      />);
-    }
     if (saved !== null && savedSet !== null) {
       return phrase.runs.map((r, i) => <WordDiff
         key={i}
@@ -1132,7 +1029,6 @@ function TryPanel(props: TryPanelProps) {
         draft={r}
         savedSet={savedSet}
         draftSet={set}
-        hooks={phrase.hooks}
         onCall={onCall}
       />);
     }
@@ -1155,14 +1051,11 @@ function TryPanel(props: TryPanelProps) {
     {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
     {runs.length > 1 && <p className="pipeline-try-result">
       {input.trim()} → <b>{end}</b>
-      {old !== null ? (
-        <span className={`pipeline-try-note ${Classes.TEXT_MUTED}`}>{oldNote(old, phrase?.end ?? null)}</span>
-      ) : (
-        saved !== null &&
-        phraseKey(saved) !== phraseKey(phrase) && <span className={`pipeline-try-note ${Classes.TEXT_MUTED}`}>
-          saved: {saved.runs.map((r) => r.end ?? "?").join(" ")}
-        </span>
-      )}
+      {saved !== null && phraseKey(saved) !== phraseKey(phrase) && <span
+        className={`pipeline-try-note ${Classes.TEXT_MUTED}`}
+      >
+        saved: {saved.runs.map((r) => r.end ?? "?").join(" ")}
+      </span>}
     </p>}
     {phrase !== null && traces(phrase)}
   </div>;
@@ -1186,16 +1079,11 @@ function runRow(
   source: string | null,
   { key, text: word }: RowInput,
   flags: Flags,
-  hooks: SoundChangeHooks,
 ): ResultRow {
-  const input = source === null ? null : runPhrase(set, source, word, flags, hooks);
+  const input = source === null ? null : runPhrase(set, source, word, flags);
   const text = input === null ? word : input.end;
-  const output = text === null ? null : runPhrase(set, name, text, flags, hooks);
+  const output = text === null ? null : runPhrase(set, name, text, flags);
   return { key, word, input, output };
-}
-
-function rowText(row: ResultRow): string | null {
-  return row.input === null ? row.word : row.input.end;
 }
 
 function shownRun(row: ResultRow): PhraseRun {
@@ -1274,22 +1162,14 @@ interface ResultsTableProps {
   savedSet: PipelineSet | null;
   name: string;
   source: string | null;
-  sourceValue: string;
-  oldInputsLabel: string | null;
   pipelines: Named<string>;
   setSource: (value: string) => void;
-  hasOldCode: boolean;
-  compareOld: boolean;
-  setCompareOld: (compare: boolean) => void;
-  oldCode: OldCode | null;
   flags: Flags;
-  hooks: SoundChangeHooks;
   note: string | null;
   onCall: (name: string) => void;
 }
 const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
-  const { inputs, set, savedSet, name, source, sourceValue, oldInputsLabel, pipelines, setSource } = props;
-  const { hasOldCode, compareOld, setCompareOld, oldCode, flags, hooks, note, onCall } = props;
+  const { inputs, set, savedSet, name, source, pipelines, setSource, flags, note, onCall } = props;
   const [ignoreNoChanges, setIgnoreNoChanges] = useState(false);
   const [limit, setLimit] = useState(PAGE_ROWS);
   const [limitFor, setLimitFor] = useState({ inputs, name });
@@ -1299,21 +1179,12 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
   }
 
   const rows = useMemo(
-    () => inputs.map((i) => runRow(set, name, source, i, flags, hooks)),
-    [inputs, set, name, source, flags, hooks],
+    () => inputs.map((i) => runRow(set, name, source, i, flags)),
+    [inputs, set, name, source, flags],
   );
   const savedRows = useMemo(
-    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, source, i, flags, hooks))),
-    [inputs, savedSet, name, source, flags, hooks],
-  );
-  const oldDiffering = useMemo(
-    () =>
-      oldCode === null
-        ? null
-        : rows
-            .map((row) => ({ row, old: runOld(oldCode, rowText(row), flags) }))
-            .filter(({ row, old }) => old.end === null || old.end !== row.output?.end),
-    [rows, oldCode, flags],
+    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, source, i, flags))),
+    [inputs, savedSet, name, source, flags],
   );
   const differing = useMemo(
     () =>
@@ -1332,14 +1203,13 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
   const visible = ignoreNoChanges
     ? rows.filter((r) => r.output === null || r.output.end === null || r.output.changes > 0)
     : rows;
-  const total = (oldDiffering ?? differing ?? visible).length;
+  const total = (differing ?? visible).length;
 
   return <div className="pipeline-results">
     <div className="pipeline-results-controls">
       <FormGroup inline label="Input" className="pipeline-results-input">
-        <HTMLSelect value={sourceValue} onChange={(e) => setSource(e.currentTarget.value)}>
+        <HTMLSelect value={source ?? ""} onChange={(e) => setSource(e.currentTarget.value)}>
           <option value="">Dictionary</option>
-          {oldInputsLabel !== null && <option value={OLD_INPUTS}>{oldInputsLabel}</option>}
           {Object.keys(pipelines)
             .filter((n) => n !== name)
             .map((n) => <option key={n} value={n}>
@@ -1347,13 +1217,7 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
             </option>)}
         </HTMLSelect>
       </FormGroup>
-      {hasOldCode && <Checkbox
-        inline
-        checked={compareOld}
-        label="Compare with old code"
-        onChange={(e) => setCompareOld(e.currentTarget.checked)}
-      />}
-      {differing === null && oldDiffering === null && <Checkbox
+      {differing === null && <Checkbox
         inline
         checked={ignoreNoChanges}
         labelElement={
@@ -1365,11 +1229,6 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
       />}
     </div>
     {note !== null && <p className={Classes.TEXT_MUTED}>{note}</p>}
-    {oldDiffering !== null && <p className="pipeline-results-mode">
-      {oldDiffering.length === 0
-        ? `None of the ${plural(rows.length, "word")} differ from the old code.`
-        : `${oldDiffering.length} of ${plural(rows.length, "word")} differ from the old code.`}
-    </p>}
     {differing !== null && <p className="pipeline-results-mode">
       {differing.length === 0
         ? `None of the ${plural(rows.length, "word")} differ from the saved pipelines.`
@@ -1386,8 +1245,8 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
           </tr>
         </thead>
         <tbody>
-          {oldDiffering !== null
-            ? oldDiffering.slice(0, limit).map(({ row, old }) => <tr key={row.key}>
+          {differing === null
+            ? visible.slice(0, limit).map((row) => <tr key={row.key}>
                 <td>{row.word}</td>
                 {source !== null && <td>
                   <Result run={row.input} />
@@ -1396,38 +1255,25 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
                   <ChangesLink row={row} set={set} onCall={onCall} />
                 </td>
                 <td>
-                  <Compared before={<OldResult run={old} />} after={<Result run={row.output} />} />
+                  <Result run={row.output} />
                 </td>
               </tr>)
-            : differing === null
-              ? visible.slice(0, limit).map((row) => <tr key={row.key}>
-                  <td>{row.word}</td>
-                  {source !== null && <td>
-                    <Result run={row.input} />
-                  </td>}
-                  <td>
-                    <ChangesLink row={row} set={set} onCall={onCall} />
-                  </td>
-                  <td>
-                    <Result run={row.output} />
-                  </td>
-                </tr>)
-              : differing.slice(0, limit).map(({ saved, draft }) => <tr key={draft.key}>
-                  <td>{draft.word}</td>
-                  {source !== null && <td>
-                    {saved.input?.end === draft.input?.end ? (
-                      <Result run={draft.input} />
-                    ) : (
-                      <Compared before={<Result run={saved.input} />} after={<Result run={draft.input} />} />
-                    )}
-                  </td>}
-                  <td>
-                    <DiffLink saved={saved} draft={draft} savedSet={savedSet!} draftSet={set} onCall={onCall} />
-                  </td>
-                  <td>
-                    <Compared before={<Result run={saved.output} />} after={<Result run={draft.output} />} />
-                  </td>
-                </tr>)}
+            : differing.slice(0, limit).map(({ saved, draft }) => <tr key={draft.key}>
+                <td>{draft.word}</td>
+                {source !== null && <td>
+                  {saved.input?.end === draft.input?.end ? (
+                    <Result run={draft.input} />
+                  ) : (
+                    <Compared before={<Result run={saved.input} />} after={<Result run={draft.input} />} />
+                  )}
+                </td>}
+                <td>
+                  <DiffLink saved={saved} draft={draft} savedSet={savedSet!} draftSet={set} onCall={onCall} />
+                </td>
+                <td>
+                  <Compared before={<Result run={saved.output} />} after={<Result run={draft.output} />} />
+                </td>
+              </tr>)}
         </tbody>
       </HTMLTable>
     </div>
@@ -1455,7 +1301,7 @@ function Status({ modified, errors }: { modified: boolean; errors: number }) {
   </span>;
 }
 
-function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacySoundChange: SoundChangeConfig }) {
+function Content({ saved }: { saved: PipelinesConfig }) {
   const [draft, setDraft] = useState(saved);
   const [generation, setGeneration] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -1463,13 +1309,10 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
-  const [extraFlags, setExtraFlags] = useState<readonly string[]>([]);
   const [sources, setSources] = useState<Named<string>>({});
-  const [compareOld, setCompareOld] = useState(false);
   const [saving, runSave] = useAction();
-  const { refresh, config, entries } = useData();
-  const { api, legacyPipelines } = useSite();
-  const legacyCode = useMemo(() => legacyPipelines(config), [legacyPipelines, config]);
+  const { refresh, entries } = useData();
+  const { api } = useSite();
 
   const dirty = !sameConfig(draft, saved);
   const blocker = useBlocker(
@@ -1494,28 +1337,10 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
-  const canImport =
-    names.length === 0 &&
-    Object.keys(draft.groups).length === 0 &&
-    Object.keys(tablesOf(draft)).length === 0 &&
-    legacySoundChange.changes.length > 0;
-  const oldCode = current === null ? undefined : legacyCode[current];
-  const oldInputs = oldCode?.inputs;
-  const chosen = current === null ? "" : (sources[current] ?? (oldInputs === undefined ? "" : OLD_INPUTS));
+  const chosen = current === null ? "" : (sources[current] ?? "");
   const source = chosen !== current && chosen in draft.pipelines ? chosen : null;
-  const useOldInputs = chosen === OLD_INPUTS && oldInputs !== undefined;
-  const sourceValue = source ?? (useOldInputs ? OLD_INPUTS : "");
-  const compareWithOld = compareOld && oldCode !== undefined;
-  const withoutPipeline = Object.keys(legacyCode).filter((n) => !(n in draft.pipelines));
 
-  const rowInputs = useMemo(
-    () =>
-      useOldInputs
-        ? [...new Set(oldInputs.words(entries))].filter((w) => w !== "").map((w) => ({ key: w, text: w }))
-        : entries.map((e) => ({ key: e.hash, text: e.sol })),
-    [useOldInputs, oldInputs, entries],
-  );
-  const flagNames = [...set.flags, ...extraFlags.filter((f) => !set.flags.includes(f))];
+  const rowInputs = useMemo(() => entries.map((e) => ({ key: e.hash, text: e.sol })), [entries]);
   const blocked =
     current === null
       ? null
@@ -1543,8 +1368,7 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
     return { savedSet, note: null };
   })();
 
-  const isModified = (name: string) =>
-    saved.pipelines[name] !== draft.pipelines[name] || saved.enabled.includes(name) !== draft.enabled.includes(name);
+  const isModified = (name: string) => saved.pipelines[name] !== draft.pipelines[name];
 
   const setPipelineEditing = (name: string, on: boolean) =>
     setEditing((e) => new Set(on ? [...e, name] : [...e].filter((i) => i !== name)));
@@ -1559,7 +1383,6 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
     setDraft((d) => ({
       ...d,
       pipelines: renameKey(d.pipelines, from, to),
-      enabled: d.enabled.map((i) => (i === from ? to : i)),
       checks: Object.fromEntries(
         Object.entries(checksOf(d)).map(([k, c]) => [k, c.input === from ? { ...c, input: to } : c]),
       ),
@@ -1572,21 +1395,9 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
   };
 
   const deletePipeline = (name: string) => {
-    setDraft((d) => ({ ...d, pipelines: withoutKey(d.pipelines, name), enabled: d.enabled.filter((i) => i !== name) }));
+    setDraft((d) => ({ ...d, pipelines: withoutKey(d.pipelines, name) }));
     setPipelineEditing(name, false);
     setSelected(null);
-  };
-
-  const setEnabled = (name: string, enabled: boolean) =>
-    setDraft((d) => ({
-      ...d,
-      enabled: enabled ? [...d.enabled.filter((i) => i !== name), name] : d.enabled.filter((i) => i !== name),
-    }));
-
-  const runImport = () => {
-    setDraft((d) => ({ ...d, ...importLegacySoundChange(legacySoundChange) }));
-    setGeneration((g) => g + 1);
-    setSelected("sound_change");
   };
 
   const forget = () => {
@@ -1670,35 +1481,19 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
             onClick={() => setSelected(CHECKS)}
           />
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
-          {names.map((name) => <div className="pipelines-nav-row" key={name}>
-            <Button
-              alignText="start"
-              fill
-              icon="flow-linear"
-              text={name}
-              active={current === name}
-              endIcon={<Status modified={isModified(name)} errors={errorsFor(name).length} />}
-              onClick={() => setSelected(name)}
-            />
-            <Switch
-              className="pipelines-enabled"
-              innerLabel="off"
-              innerLabelChecked="on"
-              aria-label={`Enable ${name}`}
-              checked={draft.enabled.includes(name)}
-              onChange={(e) => setEnabled(name, e.currentTarget.checked)}
-            />
-          </div>)}
+          {names.map((name) => <Button
+            key={name}
+            alignText="start"
+            fill
+            icon="flow-linear"
+            text={name}
+            active={current === name}
+            endIcon={<Status modified={isModified(name)} errors={errorsFor(name).length} />}
+            onClick={() => setSelected(name)}
+          />)}
           {names.length === 0 && <p className={Classes.TEXT_MUTED}>No pipelines yet.</p>}
         </div>
         <NewName check={pipelineCheck} placeholder="New pipeline" onCreate={createPipeline} />
-        {withoutPipeline.length > 0 && <div className="pipelines-candidates">
-          <span className={Classes.TEXT_MUTED}>Old code with no pipeline yet:</span>
-          {withoutPipeline.map((n) => <Tag key={n} minimal interactive icon="plus" onClick={() => createPipeline(n)}>
-            {n}
-          </Tag>)}
-        </div>}
-        {canImport && <Button text="Import from sound_change" icon="import" fill onClick={runImport} />}
       </aside>
       <div className="pipelines-main">
         {selected === CHECKS ? (
@@ -1710,7 +1505,7 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
               generation={generation}
               setChecks={(checks) => setDraft((d) => ({ ...d, checks }))}
             />
-            <ChecksPanel set={set} hooks={config.soundChangeHooks} />
+            <ChecksPanel set={set} />
           </div>
         ) : selected === TABLES ? (
           <TablesEditor
@@ -1745,16 +1540,13 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
             <div className="pipeline-output">
               <FlagsBar
                 flags={flags}
-                flagNames={flagNames}
+                flagNames={set.flags}
                 setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
-                addFlag={(name) => setExtraFlags((f) => [...f, name])}
               />
               <TryPanel
                 set={set}
-                savedSet={compareWithOld ? null : comparison.savedSet}
-                oldCode={compareWithOld ? oldCode.run : null}
+                savedSet={comparison.savedSet}
                 name={current}
-                hooks={config.soundChangeHooks}
                 blocked={blocked}
                 input={tryInput}
                 setInput={setTryInput}
@@ -1765,20 +1557,13 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
               {blocked === null && <ResultsTable
                 inputs={rowInputs}
                 set={set}
-                savedSet={compareWithOld ? null : comparison.savedSet}
+                savedSet={comparison.savedSet}
                 name={current}
                 source={source}
-                sourceValue={sourceValue}
-                oldInputsLabel={oldInputs?.label ?? null}
                 pipelines={draft.pipelines}
                 setSource={setSource}
-                hasOldCode={oldCode !== undefined}
-                compareOld={compareOld}
-                setCompareOld={setCompareOld}
-                oldCode={compareWithOld ? oldCode.run : null}
                 flags={flags}
-                hooks={config.soundChangeHooks}
-                note={compareWithOld ? null : comparison.note}
+                note={comparison.note}
                 onCall={selectPipeline}
               />}
             </div>
@@ -1814,10 +1599,12 @@ function Content({ saved, legacySoundChange }: { saved: PipelinesConfig; legacyS
 
 export default function PipelinesPage() {
   const { config } = useData();
-  const saved = useMemo(() => configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES), [config.config.pipelines]);
-  const legacySoundChange = configOrEmpty(config.config.sound_change, DEFAULT_SOUND_CHANGE);
+  const saved = useMemo((): PipelinesConfig => {
+    const { groups, tables, pipelines, checks } = configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES);
+    return { groups, tables, pipelines, checks };
+  }, [config.config.pipelines]);
 
   return <div className="page-content">
-    <Content saved={saved} legacySoundChange={legacySoundChange} />
+    <Content saved={saved} />
   </div>;
 }

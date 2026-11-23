@@ -1,28 +1,27 @@
 import { Button, ControlGroup, Divider, NumericInput, Tag } from "@blueprintjs/core";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { GenerationInstance } from "../lang/generation";
 import { WordTransform } from "../lang/pipeline";
-import { useData, useSite } from "../site/context";
+import { useData } from "../site/context";
 import { useValidate } from "../site/validation";
 
 function Content({ phonetic, generation }: { phonetic: WordTransform; generation: GenerationInstance }) {
-  const { validationValue } = useSite();
   const validate = useValidate();
   const [sylls, setSylls] = useState(1);
   const [history, setHistory] = useState(() => [generation.generateWord(1)]);
   const [current, setCurrent] = useState(history[0]);
-  const [validity, setValidity] = useState<{ word: string; valid: boolean } | null>(null);
-  const isValid = validity?.word === current ? validity.valid : undefined;
+  const isValid = useMemo(() => {
+    try {
+      return validate([{ key: current, label: `"${current}"`, word: current }]).length === 0;
+    } catch {
+      return null;
+    }
+  }, [current, validate]);
   const ipa = `[${current
     .split(" ")
-    .map((w) => phonetic(w, { markStress: false }))
+    .map((w) => phonetic(w, { nostress: true }))
     .join(" ")}]`;
-
-  useEffect(() => {
-    const candidate = { key: current, label: `"${current}"`, word: current, value: validationValue(current) };
-    validate([candidate]).then((fail) => setValidity({ word: current, valid: fail.length === 0 }));
-  }, [current, validate, validationValue]);
 
   const generate = (s: number) => {
     const word = generation.generateWord(s);
@@ -43,8 +42,8 @@ function Content({ phonetic, generation }: { phonetic: WordTransform; generation
     <p>{current}</p>
     <p>{ipa}</p>
     <p>
-      {isValid === undefined ? (
-        <Tag intent="warning">Checking validity...</Tag>
+      {isValid === null ? (
+        <Tag intent="warning">Couldn't check validity</Tag>
       ) : isValid ? (
         <Tag intent="success">Valid</Tag>
       ) : (

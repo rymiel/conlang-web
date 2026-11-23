@@ -1,32 +1,33 @@
 import { useCallback } from "react";
 
-import { ApiClient } from "../api";
+import { CheckFailure, PipelineSet } from "../lang/pipeline";
 import { useData, useSite } from "./context";
-import { showError } from "./toast";
 import { ValidationCandidate, ValidationFailure } from "./types";
 
-export type Validate = (candidates: readonly ValidationCandidate[]) => Promise<ValidationFailure[]>;
+export type CheckResult = readonly [candidate: ValidationCandidate, failure: CheckFailure];
 
-async function validateRemote(
-  api: ApiClient,
-  candidates: readonly ValidationCandidate[],
-): Promise<ValidationFailure[]> {
-  const lookup = candidates.map((c) => [c.key, c.value] as const);
-  try {
-    const failIdx = await api.lang<number[]>("/validate", "POST", JSON.stringify(lookup));
-    return failIdx.map((f) => [candidates[f], "invalid word"] as const);
-  } catch (e) {
-    showError(e);
-    return [];
-  }
+export type Validate = (candidates: readonly ValidationCandidate[]) => ValidationFailure[];
+
+export function runChecks(set: PipelineSet, candidates: readonly ValidationCandidate[]): CheckResult[] {
+  return candidates.flatMap((c) => {
+    const failures = new Map<string, CheckFailure>();
+    for (const word of c.word.split(" ").filter((w) => w !== "")) {
+      for (const f of set.check(word)) if (!failures.has(f.check)) failures.set(f.check, f);
+    }
+    return [...failures.values()].map((f) => [c, f] as const);
+  });
 }
 
 export function useValidate(): Validate {
-  const { api, validateLocal } = useSite();
+  const { validateLocal } = useSite();
   const { config } = useData();
 
   return useCallback(
-    async (candidates) => [...validateLocal(candidates, config), ...(await validateRemote(api, candidates))],
-    [api, validateLocal, config],
+    (candidates) => {
+      if (config.pipelines.errors.length > 0) throw new Error("The pipelines have errors, so the checks can't run.");
+      const checks = runChecks(config.pipelines, candidates).map(([c, f]) => [c, f.message] as const);
+      return [...validateLocal(candidates, config), ...checks];
+    },
+    [validateLocal, config],
   );
 }

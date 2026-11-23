@@ -16,7 +16,7 @@ export function usePopulateDualInfo() {
     script: scriptMultiUnicode(word),
     ipa: `[${word
       .split(" ")
-      .map((w) => lang.phonetic(w, { markStress }))
+      .map((w) => lang.phonetic(w, markStress ? { stress: true } : { nostress: true }))
       .join(" ")}]`,
   });
 }

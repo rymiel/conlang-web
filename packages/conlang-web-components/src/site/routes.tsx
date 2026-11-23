@@ -10,7 +10,6 @@ import IdPage from "../pages/IdPage";
 import NewWordPage from "../pages/NewWordPage";
 import PipelinesPage from "../pages/PipelinesPage";
 import ReversePage from "../pages/ReversePage";
-import SoundChangePage from "../pages/SoundChangePage";
 import StatsPage from "../pages/StatsPage";
 import TranslationsPage from "../pages/TranslationsPage";
 import ValidationPage from "../pages/ValidationPage";
@@ -93,13 +92,6 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     handle: { title: "Validate" } satisfies RouteHandle,
     element: <UserOnly error>
       <ValidationPage />
-    </UserOnly>,
-  },
-  {
-    path: "/sound_changes",
-    handle: { title: "Sound changes" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <SoundChangePage />
     </UserOnly>,
   },
   {

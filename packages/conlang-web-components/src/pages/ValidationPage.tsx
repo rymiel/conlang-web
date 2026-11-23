@@ -35,7 +35,7 @@ export default function ValidationPage() {
       onClick={() => {
         setFail(null);
         run(async () => {
-          setFail(await validate(candidates));
+          setFail(validate(candidates));
         });
       }}
     />

@@ -22,7 +22,7 @@ export {
 } from "./components/dictionary";
 export { default as UserOnly } from "./components/UserOnly";
 export { default as GlossSelect } from "./components/GlossSelect";
-export { type KeyValue, configOrEmpty, DEFAULT_KEY_VALUE } from "./providers/config";
+export { type KeyValue, DEFAULT_KEY_VALUE } from "./providers/config";
 export { User, Login, Logout } from "./providers/user";
 export { entrySort, prefixSplit } from "./providers/dictionary";
 export type {
@@ -37,8 +37,6 @@ export type {
   LangData,
   LanguageConfig,
   DerivedFields,
-  LegacyPipeline,
-  LegacyPipelines,
   GeneratedField,
   EditField,
   ReverseResult,
@@ -63,17 +61,9 @@ export { columns, increment, PartsContent, pipelineSyllables, SyllableContent } 
 export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
 export { type GenerationConfig, GenerationInstance, DEFAULT_GENERATION } from "./lang/generation";
 export {
-  type IPATransform,
-  type Flags,
-  type Change,
-  type SoundChangeSteps,
-  type SoundChangeConfig,
-  SoundChangeInstance,
-  DEFAULT_SOUND_CHANGE,
-} from "./lang/soundChange";
-export {
   type CheckFailure,
   type CheckKind,
+  type Flags,
   type SyllableParts,
   type PipelineCheck,
   type PipelineError,
@@ -82,7 +72,6 @@ export {
   type Trace,
   type TraceStep,
   type StackFrame,
-  type SoundChangeHooks,
   type WordTransform,
   CHECK_KINDS,
   FLAG_NAME,
@@ -92,4 +81,3 @@ export {
   GROUP_NAME,
   PIPELINE_NAME,
 } from "./lang/pipeline";
-export { sentenceConvert, phraseConvert } from "./lang/word";

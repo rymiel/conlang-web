@@ -14,8 +14,8 @@ export function increment(m: Record<string, number>, k: string): Record<string, 
   return m;
 }
 
-export function pipelineSyllables({ pipelines }: LangConfigData): ((phrase: string) => SlotValues[]) | null {
-  if (pipelines.errors.length > 0 || pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return null;
+export function pipelineSyllables({ pipelines }: LangConfigData): (phrase: string) => SlotValues[] {
+  if (pipelines.errors.length > 0 || pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return () => [];
   const word = (w: string): SlotValues[] => {
     try {
       return pipelines.syllables(SYLLABLE_CHECK, w);

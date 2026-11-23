@@ -9,18 +9,6 @@ import {
 } from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
-import { Syllable } from "./word";
-
-function slotValues(syll: Syllable): SlotValues {
-  return {
-    initial: syll.initial ?? "∅",
-    glide: syll.glide ?? "∅",
-    vowel: syll.vowel,
-    final: syll.final ?? "∅",
-    suffix: syll.suffix ?? "∅",
-  };
-}
-
 function slotMatchName(match: Partial<SlotValues>): string {
   let initial = match.initial ?? "";
   if (match.initial === undefined && match.glide !== undefined) initial = "C";
@@ -42,12 +30,7 @@ const SLOTS: readonly SyllableSlot[] = [
 
 function useSyllables(): { syllables: (phrase: string) => SlotValues[]; voiced: RegExp } {
   const { config } = useData();
-  const fromCheck = pipelineSyllables(config);
-  if (fromCheck !== null) return { syllables: fromCheck, voiced: config.pipelines.groupRegex("D") ?? /(?!)/ };
-  return {
-    syllables: (phrase) => config.syllable.syllabifyPhraseFlat(phrase).map(slotValues),
-    voiced: new RegExp(config.soundChange.config.groups["D"] ?? "[]"),
-  };
+  return { syllables: pipelineSyllables(config), voiced: config.pipelines.groupRegex("D") ?? /(?!)/ };
 }
 
 function SyllableSection() {

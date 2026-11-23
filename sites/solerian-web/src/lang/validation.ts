@@ -9,13 +9,8 @@ import {
 } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
-import { LEGACY_SOUND_CHANGE } from "lang/config";
 import { applyDestress } from "lang/inflection";
 import { useInflEntries } from "lang/inflEntries";
-
-export function validationValue(word: string): string {
-  return LEGACY_SOUND_CHANGE.unromanize(word);
-}
 
 function isAffix(sol: string): boolean {
   return sol.includes("-");
@@ -32,7 +27,6 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
           key: e.hash,
           label: `"${e.sol}"`,
           word: e.sol,
-          value: validationValue(e.sol),
           link: uri`/reverse/${e.sol}`,
           entry: e,
         })),
@@ -42,7 +36,6 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
           key: `"${i.original.hash}"-${i.form}`,
           label: `"${i.sol}" (${i.form} of ${i.original.sol})`,
           word: i.sol,
-          value: validationValue(i.sol),
           link: uri`/reverse/${i.sol}`,
         })),
     ],
@@ -71,19 +64,12 @@ function normalizationFailure(entry: FullEntry, normalize: WordTransform): strin
   return "not normalized";
 }
 
-const INVALID_CLUSTERS = ["aa", "rr"].map(validationValue);
-
 export function validateLocal(candidates: readonly ValidationCandidate[], lang: LangConfigData): ValidationFailure[] {
   const fail: ValidationFailure[] = [];
   for (const c of candidates) {
     const reason = c.entry && normalizationFailure(c.entry, lang.normalize);
     if (reason) {
       fail.push([c, reason]);
-    }
-  }
-  for (const c of candidates) {
-    if (INVALID_CLUSTERS.some((cluster) => c.value.includes(cluster))) {
-      fail.push([c, "invalid cluster"]);
     }
   }
   return fail;

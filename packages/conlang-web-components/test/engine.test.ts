@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
-import { Flags } from "../src/lang/soundChange";
-import { WORKED_EXAMPLES } from "./fixtures/workedExamples";
+import { Flags, MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
+import { EXAMPLES } from "./fixtures/examples";
 
 type Groups = PipelinesConfig["groups"];
 type Tables = NonNullable<PipelinesConfig["tables"]>;
 
 function load(pipelines: Record<string, string>, groups: Groups = {}, tables: Tables = {}) {
-  const set = new PipelineSet({ groups, tables, pipelines, enabled: [] });
+  const set = new PipelineSet({ groups, tables, pipelines });
   expect(set.errors).toEqual([]);
   return set;
 }
@@ -331,7 +330,7 @@ describe("limits", () => {
 
 describe("running", () => {
   it("refuses while the pipelines have errors", () => {
-    const set = new PipelineSet({ groups: {}, pipelines: { p: "a -> b", q: "@bogus" }, enabled: [] });
+    const set = new PipelineSet({ groups: {}, pipelines: { p: "a -> b", q: "@bogus" } });
     expect(() => set.run("p", "a")).toThrow("The pipelines can't run while they have errors.");
     expect(() => set.trace("p", "a")).toThrow("The pipelines can't run while they have errors.");
   });
@@ -382,8 +381,8 @@ describe("traces", () => {
   });
 });
 
-describe("the design doc's worked examples", () => {
-  const set = new PipelineSet(WORKED_EXAMPLES);
+describe("example pipelines", () => {
+  const set = new PipelineSet(EXAMPLES);
 
   it.each([
     ["tat", "tàt"],
@@ -413,39 +412,34 @@ describe("the design doc's worked examples", () => {
   });
 });
 
-describe("withFallback", () => {
-  const legacy = (word: string, flags: Flags = {}) => `old ${word}${flags.f ? " f" : ""}`;
-  const config = (enabled: string[], p = "a -> b") => new PipelineSet({ groups: {}, pipelines: { p }, enabled });
+describe("transform", () => {
+  const config = (p = "a -> b") => new PipelineSet({ groups: {}, pipelines: { p } });
 
-  it("runs the pipeline when it's enabled", () => {
-    expect(config(["p"]).withFallback("p", legacy)("aa")).toBe("bb");
+  it("runs the pipeline", () => {
+    expect(config().transform("p")("aa")).toBe("bb");
   });
 
   it("passes flags to the pipeline", () => {
-    const set = config(["p"], "@flag f\na -> b");
-    expect(set.withFallback("p", legacy)("aa", { f: true })).toBe("bb");
-    expect(set.withFallback("p", legacy)("aa")).toBe("aa");
+    const run = config("@flag f\na -> b").transform("p");
+    expect(run("aa", { f: true })).toBe("bb");
+    expect(run("aa")).toBe("aa");
   });
 
-  it("runs the old code when the pipeline isn't enabled", () => {
-    expect(config([]).withFallback("p", legacy)("aa", { f: true })).toBe("old aa f");
+  it("leaves the word unchanged when the pipeline doesn't exist", () => {
+    expect(config().transform("q")("aa")).toBe("aa");
   });
 
-  it("runs the old code when the pipeline doesn't exist", () => {
-    expect(config(["p"]).withFallback("q", legacy)("aa")).toBe("old aa");
-  });
-
-  it("runs the old code when the set has errors", () => {
-    const set = config(["p"], "a ->");
+  it("leaves the word unchanged when the set has errors", () => {
+    const set = config("a ->");
     expect(set.errors).not.toEqual([]);
-    expect(set.withFallback("p", legacy)("aa")).toBe("old aa");
+    expect(set.transform("p")("aa")).toBe("aa");
   });
 
-  it("runs the old code when the pipeline fails on a word", () => {
-    const set = new PipelineSet({ groups: {}, pipelines: { p: "@if x\n@call p\na -> b" }, enabled: ["p"] });
-    const run = set.withFallback("p", legacy);
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(run("xa")).toBe("old xa");
+  it("leaves the word unchanged when the pipeline fails on it", () => {
+    const run = config("@if x\n@call p\na -> b").transform("p");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(run("xa")).toBe("xa");
+    expect(error).toHaveBeenCalledOnce();
     expect(run("aa")).toBe("bb");
   });
 });
