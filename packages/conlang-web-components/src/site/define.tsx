@@ -63,7 +63,12 @@ function noLanguageConfig(): LanguageConfig {
   return {} as LanguageConfig;
 }
 
-export function defineSite({ languageConfig = noLanguageConfig, deriveFields, ...site }: SiteDefinition): Site {
+export function defineSite({
+  languageConfig = noLanguageConfig,
+  deriveFields,
+  transcriptionFlags = () => ({}),
+  ...site
+}: SiteDefinition): Site {
   return {
     routes: [],
     generatedFields: () => [],
@@ -76,7 +81,8 @@ export function defineSite({ languageConfig = noLanguageConfig, deriveFields, ..
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
     ...site,
+    transcriptionFlags,
     transformConfig: createTransformConfig(languageConfig),
-    transformDictionary: createTransformDictionary(deriveFields),
+    transformDictionary: createTransformDictionary(deriveFields, transcriptionFlags),
   };
 }

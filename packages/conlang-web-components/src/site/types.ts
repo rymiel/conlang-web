@@ -60,7 +60,9 @@ export interface LangConfigData extends LangConfigFields {
 
 export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
-export type DerivedFields = Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
+export type DerivedFields = Pick<FullEntry, "disp"> & LangEntryFields;
+
+export type TranscribedWord = Pick<ApiWord, "sol" | "extra">;
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
 
@@ -121,7 +123,7 @@ export interface BaseSiteDefinition {
   readonly language: string;
   readonly tag: string;
   readonly api: ApiClient;
-  readonly deriveFields: (lang: LangConfigData, word: ApiWord) => DerivedFields;
+  readonly deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
   readonly privateMenuLinks: readonly MenuLink[];
   readonly routes?: readonly RouteObject[];
@@ -130,6 +132,7 @@ export interface BaseSiteDefinition {
   readonly extraEditFields?: readonly EditField[];
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
+  readonly transcriptionFlags?: (word: TranscribedWord) => Flags;
   readonly draftClass?: (sol: string, extra: string) => string | null;
   readonly useNewWordExtra?: (sol: string, extra: string) => NewWordExtra;
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;

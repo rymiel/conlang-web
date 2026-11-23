@@ -1,4 +1,4 @@
-import { ApiWord, DerivedFields, LangConfigData } from "@rymiel/conlang-web-components";
+import { ApiWord, DerivedFields } from "@rymiel/conlang-web-components";
 
 import { Part, partOfExtra } from "./extra";
 
@@ -16,10 +16,8 @@ function displayWord({ extra, sol }: { extra: string; sol: string }): string {
   }
 }
 
-export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields {
+export function deriveFields(word: ApiWord): DerivedFields {
   const part = partOfExtra(word.extra);
-  const phonetic = lang.phonetic(word.sol);
-  const phonemic = lang.phonemic(word.sol);
   const disp = displayWord(word);
-  return { part, phonetic, phonemic, disp };
+  return { part, disp };
 }

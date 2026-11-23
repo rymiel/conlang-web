@@ -1,3 +1,5 @@
+import { Flags } from "@rymiel/conlang-web-components";
+
 export enum Part {
   Noun,
   Verb,
@@ -123,4 +125,8 @@ export function separateRoot(word: string, part: Part): SeparatedRoot | null {
 export function markStress(word: { extra: string } | { original: { extra: string } }): boolean {
   const extra = "extra" in word ? word.extra : word.original.extra;
   return !extra.startsWith("NAME");
+}
+
+export function transcriptionFlags(word: { extra: string }): Flags {
+  return markStress(word) ? { stress: true } : { nostress: true };
 }

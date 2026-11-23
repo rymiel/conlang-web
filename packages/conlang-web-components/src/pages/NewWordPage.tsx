@@ -13,7 +13,7 @@ import { uri } from "../util";
 
 function Editor({ lang }: { lang: LangConfigData }) {
   const { refresh } = useData();
-  const { api, language, draftClass, useNewWordExtra } = useSite();
+  const { api, language, draftClass, transcriptionFlags, useNewWordExtra } = useSite();
   const [query, _] = useSearchParams();
   const navigate = useNavigate();
   const [sol, setSol] = useState(query.get("sol") ?? "");
@@ -55,7 +55,7 @@ function Editor({ lang }: { lang: LangConfigData }) {
         <InputGroup onValueChange={setGloss} placeholder="Gloss" defaultValue={gloss} />
         {fields}
         <span>
-          <Phonetic>{lang.phonetic(sol)}</Phonetic>
+          <Phonetic>{lang.phonetic(sol, transcriptionFlags({ sol, extra }))}</Phonetic>
         </span>
         <Button fill intent="success" text="Submit" onClick={submit} loading={submitting} />
       </ControlGroup>

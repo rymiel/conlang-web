@@ -6,7 +6,7 @@ import { sentenceConvert } from "../lang/word";
 import { configOrEmpty, DEFAULT_KEY_VALUE } from "../providers/config";
 import { entrySort, prefixSplit } from "../providers/dictionary";
 import { uri } from "../util";
-import { BaseEntry, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction } from "./types";
+import { BaseEntry, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction, TranscribedWord } from "./types";
 
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
@@ -48,7 +48,14 @@ export function transformEntries<T extends object>(d: ApiDictionary, derive: (wo
 }
 
 export function createTransformDictionary(
-  deriveFields: (lang: LangConfigData, word: ApiWord) => DerivedFields,
+  deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields,
+  transcriptionFlags: (word: TranscribedWord) => Flags,
 ): (lang: LangConfigData, d: ApiDictionary) => FullEntry[] {
-  return (lang, d) => transformEntries(d, (word) => deriveFields(lang, word));
+  return (lang, d) =>
+    transformEntries(d, (word) => {
+      const flags = transcriptionFlags(word);
+      const phonemic = lang.phonemic(word.sol, flags);
+      const phonetic = lang.phonetic(word.sol, flags);
+      return { ...deriveFields(word, lang), phonemic, phonetic };
+    });
 }
