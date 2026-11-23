@@ -20,8 +20,8 @@ export function createTransformConfig(languageConfig: LanguageConfigFunction): (
     const lang = languageConfig(config, pipelines);
     const phonemic = pipelines.transform("phonemic");
     const phonetic = pipelines.transform("phonetic");
-    const phon = (sentence: string, flags: Flags = {}) => `/${sentenceConvert(sentence, (w) => phonemic(w, flags))}/`;
-    const ipa = (sentence: string, flags: Flags = {}) => `[${sentenceConvert(sentence, (w) => phonetic(w, flags))}]`;
+    const phon = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonemic(w, flags));
+    const ipa = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonetic(w, flags));
 
     return { ...lang, generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, phon, ipa, config };
   };

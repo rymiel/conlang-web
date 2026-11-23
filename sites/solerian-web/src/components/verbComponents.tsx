@@ -1,5 +1,5 @@
 import { Code, Dialog, DialogBody, HTMLTable, Tag } from "@blueprintjs/core";
-import { Abbr, showError, useData, zip } from "@rymiel/conlang-web-components";
+import { Abbr, Phonetic, showError, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { NounTable } from "components/nounComponents";
@@ -13,7 +13,9 @@ function VerbTableEntry({ word }: { word: DisplayWord }) {
       <i>{word.sol}</i>
       <span lang="x-sol">{word.script}</span>
     </span>
-    <p>{word.ipa}</p>
+    <p>
+      <Phonetic>{word.ipa}</Phonetic>
+    </p>
   </td>;
 }
 
@@ -40,7 +42,9 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
       </a>
       <span lang="x-sol">{word.script}</span>
     </span>
-    <p>{word.ipa}</p>
+    <p>
+      <Phonetic>{word.ipa}</Phonetic>
+    </p>
     <Dialog
       isOpen={isOpen}
       onClose={() => setOpen(false)}

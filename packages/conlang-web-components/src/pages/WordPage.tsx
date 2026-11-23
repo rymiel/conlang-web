@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { coalesceInterlinearData, InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
+import { Phonemic, Phonetic } from "../components/transcription";
 import UserOnly from "../components/UserOnly";
 import { useData, useSite } from "../site/context";
 import { partName, shortPartName, StatusTags } from "../site/display";
@@ -43,8 +44,12 @@ function WordPageHeader({ entry }: { entry: FullEntry }) {
     {entry.script !== undefined && <p className="word-pronunciation" lang={tag}>
       {entry.script}
     </p>}
-    {entry.phon !== undefined && <span className="word-pronunciation">{entry.phon}</span>}
-    <span className="word-pronunciation">{entry.ipa}</span>
+    {entry.phon !== undefined && <span className="word-pronunciation">
+      <Phonemic>{entry.phon}</Phonemic>
+    </span>}
+    <span className="word-pronunciation">
+      <Phonetic>{entry.ipa}</Phonetic>
+    </span>
   </>;
 }
 

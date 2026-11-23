@@ -26,6 +26,7 @@ import {
 } from "../components/editor";
 import PendingFieldset from "../components/PendingFieldset";
 import { RichText } from "../components/richText";
+import { Phonemic, Phonetic } from "../components/transcription";
 import { WordSelect } from "../components/wordSelect";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -56,8 +57,8 @@ function EntryData({ v }: { v: FullEntry }) {
     <InfoTag left="gloss" right={v.gloss} onClick={doEdit} />
     {generatedFields(v).map(([left, right]) => <InfoTag key={left} left={left} right={right} generated />)}
     <InfoTag left="disp" right={v.disp} generated />
-    <InfoTag left="ipa" right={v.ipa} generated />
-    {v.phon !== undefined && <InfoTag left="phon" right={v.phon} generated />}
+    <InfoTag left="ipa" right={<Phonetic>{v.ipa}</Phonetic>} generated />
+    {v.phon !== undefined && <InfoTag left="phon" right={<Phonemic>{v.phon}</Phonemic>} generated />}
     {v.script !== undefined && <InfoTag left="script" right={<span lang={tag}>{v.script}</span>} generated />}
     {v.class !== undefined && <InfoTag left="class" right={v.class} generated />}
     <InfoSection title="meanings">

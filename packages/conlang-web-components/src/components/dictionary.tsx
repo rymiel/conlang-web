@@ -6,6 +6,7 @@ import { Meaning } from "../providers/dictionary";
 import { useData, useSite } from "../site/context";
 import { FullEntry } from "../site/types";
 import { AnchorButton } from "./button";
+import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
 import { entryHasMatch } from "./wordSelect";
 
@@ -54,7 +55,9 @@ function defaultRowValues(e: FullEntry): DictionaryRowValues {
     </span>,
     trans: <i>{e.disp}</i>,
     extra: <ExtraCell entry={e} />,
-    ipa: <span>{e.ipa}</span>,
+    ipa: <span>
+      <Phonetic>{e.ipa}</Phonetic>
+    </span>,
   };
 }
 

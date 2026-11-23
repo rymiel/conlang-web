@@ -11,6 +11,7 @@ export {
   useEditContext,
 } from "./components/editor";
 export { RichText } from "./components/richText";
+export { Phonemic, Phonetic } from "./components/transcription";
 export { entryHasMatch, WordSelect } from "./components/wordSelect";
 export { AnchorButton } from "./components/button";
 export {

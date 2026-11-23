@@ -5,6 +5,7 @@ import {
   FullEntry,
   GeneratedField,
   NewWordExtra,
+  Phonemic,
   uri,
   useData,
 } from "@rymiel/conlang-web-components";
@@ -48,7 +49,9 @@ export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
   return {
     fields: <>
       <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
-      <span>{lang.phon(sol)}</span>
+      <span>
+        <Phonemic>{lang.phon(sol)}</Phonemic>
+      </span>
     </>,
     data: { ex: fid === "" ? undefined : fid },
   };

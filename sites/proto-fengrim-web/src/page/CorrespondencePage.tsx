@@ -1,5 +1,5 @@
 import { Icon } from "@blueprintjs/core";
-import { BaseEntry, FullEntry, FullMeaning, showError, uri, useData } from "@rymiel/conlang-web-components";
+import { BaseEntry, FullEntry, FullMeaning, Phonetic, showError, uri, useData } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -57,7 +57,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
         <em>{e.disp}</em>
       </Link>
     }
-    to={e.ipa}
+    to={<Phonetic>{e.ipa}</Phonetic>}
     roman={r}
     mfrom={meaning(e.meanings)}
     {...{ target, status, mto }}
@@ -73,7 +73,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
         <em>{e.disp}</em>
       </Link>
     }
-    to={e.ipa}
+    to={<Phonetic>{e.ipa}</Phonetic>}
     roman={roman}
     target={add ? <Link to={MODERN + uri`/new?sol=${roman}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}

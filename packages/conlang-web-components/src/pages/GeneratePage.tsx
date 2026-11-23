@@ -1,12 +1,13 @@
 import { Button, ControlGroup, Divider, NumericInput, Tag } from "@blueprintjs/core";
 import { useMemo, useState } from "react";
 
+import { Phonetic } from "../components/transcription";
 import { GenerationInstance } from "../lang/generation";
-import { WordTransform } from "../lang/pipeline";
 import { useData } from "../site/context";
+import { LangConfigData } from "../site/types";
 import { useValidate } from "../site/validation";
 
-function Content({ phonetic, generation }: { phonetic: WordTransform; generation: GenerationInstance }) {
+function Content({ ipa, generation }: { ipa: LangConfigData["ipa"]; generation: GenerationInstance }) {
   const validate = useValidate();
   const [sylls, setSylls] = useState(1);
   const [history, setHistory] = useState(() => [generation.generateWord(1)]);
@@ -18,10 +19,6 @@ function Content({ phonetic, generation }: { phonetic: WordTransform; generation
       return null;
     }
   }, [current, validate]);
-  const ipa = `[${current
-    .split(" ")
-    .map((w) => phonetic(w, { nostress: true }))
-    .join(" ")}]`;
 
   const generate = (s: number) => {
     const word = generation.generateWord(s);
@@ -40,7 +37,9 @@ function Content({ phonetic, generation }: { phonetic: WordTransform; generation
     </ControlGroup>
     <Divider />
     <p>{current}</p>
-    <p>{ipa}</p>
+    <p>
+      <Phonetic>{ipa(current, { nostress: true })}</Phonetic>
+    </p>
     <p>
       {isValid === null ? (
         <Tag intent="warning">Couldn't check validity</Tag>
@@ -60,9 +59,9 @@ function Content({ phonetic, generation }: { phonetic: WordTransform; generation
 }
 
 export default function GeneratePage() {
-  const { config: lang } = useData();
+  const { config } = useData();
 
   return <div className="page-content">
-    <Content phonetic={lang.phonetic} generation={lang.generation} />
+    <Content ipa={config.ipa} generation={config.generation} />
   </div>;
 }

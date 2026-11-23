@@ -1,5 +1,5 @@
 import { Dialog, DialogBody, HTMLTable, Tag } from "@blueprintjs/core";
-import { Abbr, useData, zip } from "@rymiel/conlang-web-components";
+import { Abbr, Phonetic, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
@@ -12,7 +12,9 @@ function PossTableEntry({ word }: { word: DisplayWord }) {
       <i>{word.sol}</i>
       <span lang="x-sol">{word.script}</span>
     </span>
-    <p>{word.ipa}</p>
+    <p>
+      <Phonetic>{word.ipa}</Phonetic>
+    </p>
   </td>;
 }
 
@@ -38,7 +40,9 @@ function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: bool
       )}
       <span lang="x-sol">{word.script}</span>
     </span>
-    <p>{word.ipa}</p>
+    <p>
+      <Phonetic>{word.ipa}</Phonetic>
+    </p>
     {stress && <Dialog
       isOpen={isOpen}
       onClose={() => setOpen(false)}

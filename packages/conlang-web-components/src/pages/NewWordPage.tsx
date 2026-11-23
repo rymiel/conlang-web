@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiMeaning, ApiWord } from "../apiTypes";
 import PendingFieldset from "../components/PendingFieldset";
+import { Phonetic } from "../components/transcription";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName } from "../site/display";
@@ -53,7 +54,9 @@ function Editor({ lang }: { lang: LangConfigData }) {
         <InputGroup onValueChange={setEng} placeholder="Translation" defaultValue={eng} />
         <InputGroup onValueChange={setGloss} placeholder="Gloss" defaultValue={gloss} />
         {fields}
-        <span>{lang.ipa(sol)}</span>
+        <span>
+          <Phonetic>{lang.ipa(sol)}</Phonetic>
+        </span>
         <Button fill intent="success" text="Submit" onClick={submit} loading={submitting} />
       </ControlGroup>
       {content}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
 import { uri } from "../util";
+import { Phonetic } from "./transcription";
 
 export type InterlinearLines = readonly [source: string, gloss: string, translation: string];
 
@@ -121,7 +122,9 @@ export function InterlinearGloss({
 
   const body = <>
     {...parts}
-    <p className="interlinear-ipa">{config.ipa(srcText)}</p>
+    <p className="interlinear-ipa">
+      <Phonetic>{config.ipa(srcText)}</Phonetic>
+    </p>
     <p className="interlinear-translation">{eng}</p>
   </>;
 
