@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import { CheckFailure, PipelineSet } from "../lang/pipeline";
+import { hasLetter, phraseWords } from "../lang/word";
 import { useData, useSite } from "./context";
 import { ValidationCandidate, ValidationFailure } from "./types";
 
@@ -11,7 +12,7 @@ export type Validate = (candidates: readonly ValidationCandidate[]) => Validatio
 export function runChecks(set: PipelineSet, candidates: readonly ValidationCandidate[]): CheckResult[] {
   return candidates.flatMap((c) => {
     const failures = new Map<string, CheckFailure>();
-    for (const word of c.word.split(" ").filter((w) => w !== "")) {
+    for (const word of phraseWords(c.word).filter(hasLetter)) {
       for (const f of set.check(word)) if (!failures.has(f.check)) failures.set(f.check, f);
     }
     return [...failures.values()].map((f) => [c, f] as const);
