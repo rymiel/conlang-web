@@ -28,7 +28,9 @@ import reactStringReplace from "react-string-replace";
 import PendingFieldset from "../components/PendingFieldset";
 import { importLegacySoundChange } from "../lang/legacyImport";
 import {
+  CHECK_KINDS,
   CheckFailure,
+  CheckKind,
   DEFAULT_PIPELINES,
   FLAG_NAME,
   GROUP_NAME,
@@ -59,7 +61,6 @@ type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
 type Tables = NonNullable<PipelinesConfig["tables"]>;
 type Checks = NonNullable<PipelinesConfig["checks"]>;
-type CheckKind = "require" | "forbid";
 type NameCheck = (name: string) => string | null;
 
 const EMPTY_ITEM = "∅";
@@ -473,8 +474,14 @@ function TablesEditor({ tables, errors, setTables, generation }: TablesEditorPro
 }
 
 function checkKind(check: PipelineCheck): CheckKind {
-  return check.require === undefined && check.forbid !== undefined ? "forbid" : "require";
+  return CHECK_KINDS.find((k) => check[k] !== undefined) ?? "require";
 }
+
+const CHECK_PLACEHOLDERS: Record<CheckKind, string> = {
+  require: "Regex the whole word must match",
+  forbid: "Regex that must match nowhere",
+  syllable: "Regex for one syllable, with a named group for each part",
+};
 
 interface CheckEditorProps {
   name: string;
@@ -490,7 +497,8 @@ function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRe
   const kind = checkKind(check);
   const pattern = check[kind] ?? "";
   const inputs = check.input === undefined || pipelines.includes(check.input) ? pipelines : [...pipelines, check.input];
-  const { input: _, require: __, forbid: ___, ...rest } = check;
+  const { input: _, require: __, forbid: ___, syllable: ____, ...rest } = check;
+  const { except: _except, ...withoutExcept } = check;
 
   return <Card compact className="pipeline-check">
     <div className="pipeline-check-header">
@@ -524,15 +532,24 @@ function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRe
       >
         <option value="require">require (whole word)</option>
         <option value="forbid">forbid (anywhere)</option>
+        <option value="syllable">syllable (each syllable)</option>
       </HTMLSelect>
     </div>
     <InputGroup
       className="pipeline-code"
       value={pattern}
-      placeholder={kind === "require" ? "Regex the whole word must match" : "Regex that must match nowhere"}
+      placeholder={CHECK_PLACEHOLDERS[kind]}
       fill
       spellCheck={false}
       onValueChange={(v) => setCheck({ ...check, [kind]: v })}
+    />
+    <InputGroup
+      className="pipeline-code"
+      value={check.except ?? ""}
+      placeholder="Exempt words that match this regex (optional)"
+      fill
+      spellCheck={false}
+      onValueChange={(v) => setCheck(v === "" ? withoutExcept : { ...check, except: v })}
     />
     <InputGroup
       value={check.message}
@@ -730,6 +747,13 @@ function LineContent({ line, onCall }: { line: PipelineLine; onCall: (name: stri
         <Tag minimal intent="success">
           @lowercase
         </Tag>
+      </>;
+    case "syllabify":
+      return <>
+        <Tag minimal intent="success">
+          @syllabify
+        </Tag>{" "}
+        <Code>{line.check}</Code>
       </>;
     case "invalid":
       return <Code>{line.text}</Code>;

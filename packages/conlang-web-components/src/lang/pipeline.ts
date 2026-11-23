@@ -8,8 +8,12 @@ export interface PipelineCheck {
   readonly input?: string;
   readonly require?: string;
   readonly forbid?: string;
+  readonly syllable?: string;
+  readonly except?: string;
   readonly message: string;
 }
+
+export type SyllableParts = Readonly<Record<string, string>>;
 
 export interface PipelineTable {
   readonly columns: readonly string[];
@@ -92,7 +96,13 @@ export interface LowercaseAction {
   readonly kind: "lowercase";
 }
 
-export type Action = RuleAction | TableAction | CallAction | UnicodeAction | LowercaseAction;
+export interface SyllabifyAction {
+  readonly kind: "syllabify";
+  readonly name: string;
+  readonly check: LoadedCheck;
+}
+
+export type Action = RuleAction | TableAction | CallAction | UnicodeAction | LowercaseAction | SyllabifyAction;
 
 export interface Step {
   readonly line: number;
@@ -118,6 +128,7 @@ export type PipelineLine = { readonly line: number } & (
   | { readonly kind: "call"; readonly name: string }
   | { readonly kind: "unicode"; readonly form: string }
   | { readonly kind: "lowercase" }
+  | { readonly kind: "syllabify"; readonly check: string }
   | { readonly kind: "invalid"; readonly text: string }
 );
 
@@ -312,15 +323,17 @@ class PipelineParser {
   readonly #name: string;
   readonly #groups: GroupExpander;
   readonly #pipelines: ReadonlySet<string>;
+  readonly #checks: CheckLookup;
   readonly #errors: PipelineError[] = [];
   readonly #lines: PipelineLine[] = [];
   readonly #steps: Step[] = [];
   #pending: PendingModifier[] = [];
 
-  constructor(name: string, groups: GroupExpander, pipelines: ReadonlySet<string>) {
+  constructor(name: string, groups: GroupExpander, pipelines: ReadonlySet<string>, checks: CheckLookup) {
     this.#name = name;
     this.#groups = groups;
     this.#pipelines = pipelines;
+    this.#checks = checks;
   }
 
   #error(line: number, message: string) {
@@ -422,6 +435,20 @@ class PipelineParser {
     } else if (name === "lowercase") {
       this.#lines.push({ kind: "lowercase", line });
       this.#addStep(line, { kind: "lowercase" });
+    } else if (name === "syllabify") {
+      if (value === null) {
+        this.#lines.push({ kind: "invalid", line, text });
+        this.#error(line, "@syllabify needs a check name.");
+        this.#addStep(line, null);
+        return;
+      }
+      this.#lines.push({ kind: "syllabify", line, check: value });
+      const check = this.#checks.loaded.get(value);
+      if (!this.#checks.names.has(value)) this.#error(line, `There's no check called "${value}".`);
+      else if (check !== undefined && check.kind !== "syllable")
+        this.#error(line, `"${value}" isn't a syllable check.`);
+      const ok = check !== undefined && check.kind === "syllable";
+      this.#addStep(line, ok ? { kind: "syllabify", name: value, check } : null);
     } else {
       this.#lines.push({ kind: "invalid", line, text });
       this.#error(line, name === "" ? "A directive needs a name after @." : `Unknown directive @${name}.`);
@@ -625,18 +652,76 @@ function loadGroups(raw: unknown, tables: ReadonlyMap<string, LoadedTable | null
   return expander;
 }
 
-const CHECK_FIELDS: readonly string[] = ["input", "require", "forbid", "message"];
+const CHECK_FIELDS: readonly string[] = ["input", "require", "forbid", "syllable", "except", "message"];
+export const CHECK_KINDS = ["require", "forbid", "syllable"] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
 
 export interface LoadedCheck {
   readonly input: string | null;
-  readonly kind: "require" | "forbid";
+  readonly kind: CheckKind;
   readonly regex: RegExp;
+  readonly except: RegExp | null;
+  readonly splitter: RegExp | null;
+  readonly parts: readonly string[];
   readonly message: string;
 }
 
 export interface CheckFailure {
   readonly check: string;
   readonly message: string;
+}
+
+interface CheckLookup {
+  readonly names: ReadonlySet<string>;
+  readonly loaded: ReadonlyMap<string, LoadedCheck>;
+}
+
+interface RenamedParts {
+  readonly copy: string;
+  readonly parts: readonly string[];
+  readonly errors: readonly string[];
+}
+
+const NAMED_GROUP = /^\(\?<([^=!>][^>]*)>/;
+const NAMED_BACKREFERENCE = /^\\k<([^>]*)>/;
+
+function renameParts(regex: string): RenamedParts {
+  const parts: string[] = [];
+  const errors: string[] = [];
+  let numbered = false;
+  let inClass = false;
+  let copy = "";
+  let i = 0;
+  while (i < regex.length) {
+    const c = regex[i];
+    if (c === "\\") {
+      const reference = inClass ? null : NAMED_BACKREFERENCE.exec(regex.slice(i));
+      if (reference !== null) {
+        copy += `\\k<${reference[1]}$>`;
+        i += reference[0].length;
+        continue;
+      }
+      if (!inClass && /[1-9]/.test(regex[i + 1] ?? "")) numbered = true;
+      copy += regex.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    const group = c === "(" && !inClass ? NAMED_GROUP.exec(regex.slice(i)) : null;
+    if (group !== null) {
+      const name = group[1];
+      if (name.includes("$")) errors.push(`The part name "${name}" can't contain $.`);
+      parts.push(name);
+      copy += `(?<${name}$>`;
+      i += group[0].length;
+      continue;
+    }
+    if (c === "[" && !inClass) inClass = true;
+    else if (c === "]" && inClass) inClass = false;
+    copy += c;
+    i++;
+  }
+  if (numbered) errors.push("A syllable regex can't use numbered backreferences. Name the group, and use \\k<name>.");
+  return { copy, parts, errors };
 }
 
 function loadCheck(
@@ -647,6 +732,19 @@ function loadCheck(
   errors: PipelineError[],
 ): LoadedCheck | null {
   const error = (message: string) => errors.push({ check: name, message });
+  const expand = (pattern: string): string | null => {
+    const expanded = groups.expand(pattern);
+    for (const e of expanded.errors.filter((e) => !e.nested)) error(e.message);
+    return expanded.errors.length === 0 ? expanded.out : null;
+  };
+  const compile = (source: string, flags = ""): RegExp | null => {
+    try {
+      return new RegExp(source, flags);
+    } catch (err) {
+      error(err instanceof Error ? err.message : String(err));
+      return null;
+    }
+  };
   const before = errors.length;
   if (!PIPELINE_NAME.test(name)) error(`"${name}" isn't a valid check name. Use letters, digits and _.`);
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -657,31 +755,65 @@ function loadCheck(
   for (const field of Object.keys(check).filter((f) => !CHECK_FIELDS.includes(f))) {
     error(`Unknown field "${field}".`);
   }
-  const { input, require, forbid, message } = check;
+  const { input, except, message } = check;
   if (input !== undefined && typeof input !== "string") error('"input" must be a string.');
   else if (input !== undefined && !pipelines.has(input)) error(`There's no pipeline called "${input}".`);
   if (typeof message !== "string" || message.trim() === "") error("A check needs a message.");
-  if ((require === undefined) === (forbid === undefined)) error('A check needs exactly one of "require" and "forbid".');
-  const kind = require === undefined ? "forbid" : "require";
-  const pattern = require ?? forbid;
+  const kinds = CHECK_KINDS.filter((k) => check[k] !== undefined);
+  if (kinds.length !== 1) error('A check needs exactly one of "require", "forbid" and "syllable".');
+  const kind = kinds[0] ?? "require";
+  const pattern = check[kind];
+  let expanded: string | null = null;
+  if (pattern !== undefined && typeof pattern !== "string") error(`"${kind}" must be a string.`);
+  else if (pattern === "") error(`"${kind}" is empty.`);
+  else if (pattern !== undefined) expanded = expand(pattern);
   let regex: RegExp | null = null;
-  if (pattern !== undefined && typeof pattern !== "string") {
-    error(`"${kind}" must be a string.`);
-  } else if (pattern === "") {
-    error(`"${kind}" is empty.`);
-  } else if (pattern !== undefined) {
-    const expanded = groups.expand(pattern);
-    for (const e of expanded.errors.filter((e) => !e.nested)) error(e.message);
-    if (expanded.errors.length === 0) {
-      try {
-        regex = new RegExp(kind === "require" ? `^(?:${expanded.out})$` : expanded.out);
-      } catch (err) {
-        error(err instanceof Error ? err.message : String(err));
-      }
+  let splitter: RegExp | null = null;
+  let parts: readonly string[] = [];
+  if (expanded !== null && kind === "syllable") {
+    const renamed = renameParts(expanded);
+    for (const e of renamed.errors) error(e);
+    if (renamed.parts.length === 0) error("A syllable regex needs at least one named part, such as (?<vowel>…).");
+    const whole = compile(`^(?:${expanded})$`);
+    if (whole !== null && whole.test("")) error("A syllable can't be empty, but this regex matches an empty string.");
+    if (errors.length === before) {
+      regex = compile(`^(?:${renamed.copy})+$`);
+      splitter = compile(`${expanded}(?=(?:${renamed.copy})*$)`, "y");
+      parts = renamed.parts;
     }
+  } else if (expanded !== null) {
+    regex = compile(kind === "require" ? `^(?:${expanded})$` : expanded);
+  }
+  let exceptRegex: RegExp | null = null;
+  if (except !== undefined && typeof except !== "string") error('"except" must be a string.');
+  else if (except === "") error('"except" is empty.');
+  else if (except !== undefined) {
+    const exceptExpanded = expand(except);
+    if (exceptExpanded !== null) exceptRegex = compile(exceptExpanded);
   }
   if (errors.length > before || regex === null) return null;
-  return { input: (input as string | undefined) ?? null, kind, regex, message: message as string };
+  return {
+    input: (input as string | undefined) ?? null,
+    kind,
+    regex,
+    except: exceptRegex,
+    splitter,
+    parts,
+    message: message as string,
+  };
+}
+
+function splitSyllables(check: LoadedCheck, word: string): RegExpExecArray[] | null {
+  const splitter = check.splitter;
+  if (splitter === null || !check.regex.test(word)) return null;
+  const syllables: RegExpExecArray[] = [];
+  splitter.lastIndex = 0;
+  while (splitter.lastIndex < word.length) {
+    const match = splitter.exec(word);
+    if (match === null || match[0] === "") return null;
+    syllables.push(match);
+  }
+  return syllables;
 }
 
 export interface SoundChangeHooks {
@@ -795,6 +927,11 @@ class PipelineRunner {
         return word.normalize(action.form);
       case "lowercase":
         return word.toLowerCase();
+      case "syllabify": {
+        if (action.check.except?.test(word)) return word;
+        const syllables = splitSyllables(action.check, word);
+        return syllables === null ? word : syllables.map((s) => s[0]).join(".");
+      }
       case "call": {
         const inner = [...stack, { pipeline: name, line: step.line }];
         if (inner.length > MAX_CALL_DEPTH) {
@@ -809,6 +946,7 @@ class PipelineRunner {
 export class PipelineSet {
   readonly #pipelines = new Map<string, ParsedPipeline>();
   readonly #checks = new Map<string, LoadedCheck>();
+  readonly #groups: GroupExpander;
   readonly errors: readonly PipelineError[];
   readonly enabled: ReadonlySet<string>;
 
@@ -816,8 +954,19 @@ export class PipelineSet {
     const errors: PipelineError[] = [];
     const tables = loadTables(config.tables, errors);
     const groups = loadGroups(config.groups, tables, errors);
+    this.#groups = groups;
     const sources = typeof config.pipelines === "object" && config.pipelines !== null ? config.pipelines : {};
     const names = new Set(Object.keys(sources));
+    const checkErrors: PipelineError[] = [];
+    const checks = config.checks ?? {};
+    const checksValid = isObject(checks);
+    if (checksValid) {
+      for (const [name, raw] of Object.entries(checks)) {
+        const check = loadCheck(name, raw, groups, names, checkErrors);
+        if (check !== null) this.#checks.set(name, check);
+      }
+    }
+    const lookup: CheckLookup = { names: new Set(checksValid ? Object.keys(checks) : []), loaded: this.#checks };
     for (const [name, source] of Object.entries(sources)) {
       if (!PIPELINE_NAME.test(name)) {
         errors.push({ pipeline: name, message: `"${name}" isn't a valid pipeline name. Use letters, digits and _.` });
@@ -826,7 +975,7 @@ export class PipelineSet {
         errors.push({ pipeline: name, message: "A pipeline's source must be a string." });
         continue;
       }
-      const result = new PipelineParser(name, groups, names).parse(source);
+      const result = new PipelineParser(name, groups, names, lookup).parse(source);
       this.#pipelines.set(name, result.parsed);
       errors.push(...result.errors);
     }
@@ -836,16 +985,20 @@ export class PipelineSet {
       if (!names.has(name)) errors.push({ message: `"enabled" lists "${name}", but there's no such pipeline.` });
     }
     this.enabled = new Set(enabled);
-    const checks = config.checks ?? {};
-    if (typeof checks !== "object" || checks === null || Array.isArray(checks)) {
-      errors.push({ message: '"checks" must be an object.' });
-    } else {
-      for (const [name, raw] of Object.entries(checks)) {
-        const check = loadCheck(name, raw, groups, names, errors);
-        if (check !== null) this.#checks.set(name, check);
-      }
-    }
+    if (!checksValid) errors.push({ message: '"checks" must be an object.' });
+    errors.push(...checkErrors);
     this.errors = errors;
+  }
+
+  public groupRegex(name: string): RegExp | null {
+    if (this.#groups.get(name) === undefined) return null;
+    const expanded = this.#groups.expand(`{${name}}`);
+    if (expanded.errors.length > 0) return null;
+    try {
+      return new RegExp(expanded.out);
+    } catch {
+      return null;
+    }
   }
 
   public get checks(): ReadonlyMap<string, LoadedCheck> {
@@ -873,11 +1026,28 @@ export class PipelineSet {
       }
       if (text instanceof Error) {
         failures.push({ check: name, message: `error in ${check.input}: ${text.message}` });
-      } else if (check.regex.test(text) !== (check.kind === "require")) {
+      } else if (check.except?.test(text)) {
+        continue;
+      } else if (check.regex.test(text) !== (check.kind !== "forbid")) {
         failures.push({ check: name, message: check.message });
       }
     }
     return failures;
+  }
+
+  public syllables(
+    name: string,
+    word: string,
+    run: (pipeline: string, word: string) => string = (pipeline, w) => this.run(pipeline, w),
+  ): SyllableParts[] {
+    if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
+    const check = this.#checks.get(name);
+    if (check === undefined) throw new Error(`There's no check called "${name}".`);
+    if (check.kind !== "syllable") throw new Error(`"${name}" isn't a syllable check.`);
+    const text = check.input === null ? word : run(check.input, word);
+    if (check.except?.test(text)) return [];
+    const syllables = splitSyllables(check, text) ?? [];
+    return syllables.map((s) => Object.fromEntries(check.parts.map((part) => [part, s.groups?.[part] ?? ""])));
   }
 
   public has(name: string): boolean {

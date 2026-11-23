@@ -73,6 +73,8 @@ export {
 } from "./lang/soundChange";
 export {
   type CheckFailure,
+  type CheckKind,
+  type SyllableParts,
   type PipelineCheck,
   type PipelineError,
   type PipelineGroup,
@@ -82,6 +84,7 @@ export {
   type StackFrame,
   type SoundChangeHooks,
   type WordTransform,
+  CHECK_KINDS,
   FLAG_NAME,
   PipelineRunError,
   PipelineSet,
