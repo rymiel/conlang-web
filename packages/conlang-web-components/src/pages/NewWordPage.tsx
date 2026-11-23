@@ -55,7 +55,7 @@ function Editor({ lang }: { lang: LangConfigData }) {
         <InputGroup onValueChange={setGloss} placeholder="Gloss" defaultValue={gloss} />
         {fields}
         <span>
-          <Phonetic>{lang.ipa(sol)}</Phonetic>
+          <Phonetic>{lang.phonetic(sol)}</Phonetic>
         </span>
         <Button fill intent="success" text="Submit" onClick={submit} loading={submitting} />
       </ControlGroup>

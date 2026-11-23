@@ -43,7 +43,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
   target = mto = loading;
   let status = <Icon icon="more" size={20} />;
   const romanize = useRomanize();
-  const r = lexeme(romanize(e.ipa));
+  const r = lexeme(romanize(e.phonetic));
   if (m) {
     const t = lexeme(m.sol);
     target = <Link to={m.link}>{t}</Link>;
@@ -57,7 +57,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
         <em>{e.disp}</em>
       </Link>
     }
-    to={<Phonetic>{e.ipa}</Phonetic>}
+    to={<Phonetic>{e.phonetic}</Phonetic>}
     roman={r}
     mfrom={meaning(e.meanings)}
     {...{ target, status, mto }}
@@ -66,14 +66,14 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
 
 function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
   const romanize = useRomanize();
-  const roman = romanize(e.ipa);
+  const roman = romanize(e.phonetic);
   return <Row
     from={
       <Link to={e.link}>
         <em>{e.disp}</em>
       </Link>
     }
-    to={<Phonetic>{e.ipa}</Phonetic>}
+    to={<Phonetic>{e.phonetic}</Phonetic>}
     roman={roman}
     target={add ? <Link to={MODERN + uri`/new?sol=${roman}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}

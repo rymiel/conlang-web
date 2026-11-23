@@ -5,7 +5,7 @@ import { scriptMultiUnicode } from "lang/script";
 export interface DisplayWord {
   sol: string;
   script: string;
-  ipa: string;
+  phonetic: string;
 }
 
 export function usePopulateDualInfo() {
@@ -14,6 +14,6 @@ export function usePopulateDualInfo() {
   return (word: string, markStress = true) => ({
     sol: word,
     script: scriptMultiUnicode(word),
-    ipa: lang.ipa(word, markStress ? { stress: true } : { nostress: true }),
+    phonetic: lang.phonetic(word, markStress ? { stress: true } : { nostress: true }),
   });
 }

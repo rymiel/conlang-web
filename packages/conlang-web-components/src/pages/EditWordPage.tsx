@@ -57,8 +57,8 @@ function EntryData({ v }: { v: FullEntry }) {
     <InfoTag left="gloss" right={v.gloss} onClick={doEdit} />
     {generatedFields(v).map(([left, right]) => <InfoTag key={left} left={left} right={right} generated />)}
     <InfoTag left="disp" right={v.disp} generated />
-    <InfoTag left="ipa" right={<Phonetic>{v.ipa}</Phonetic>} generated />
-    {v.phon !== undefined && <InfoTag left="phon" right={<Phonemic>{v.phon}</Phonemic>} generated />}
+    <InfoTag left="phonemic" right={<Phonemic>{v.phonemic}</Phonemic>} generated />
+    <InfoTag left="phonetic" right={<Phonetic>{v.phonetic}</Phonetic>} generated />
     {v.script !== undefined && <InfoTag left="script" right={<span lang={tag}>{v.script}</span>} generated />}
     {v.class !== undefined && <InfoTag left="class" right={v.class} generated />}
     <InfoSection title="meanings">

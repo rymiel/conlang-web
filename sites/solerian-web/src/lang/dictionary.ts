@@ -5,7 +5,6 @@ import { scriptMultiUnicode } from "lang/script";
 
 declare module "@rymiel/conlang-web-components" {
   interface LangEntryFields {
-    phon: string;
     part: Part | null;
     class: AnyPattern | null;
     script: string;
@@ -20,8 +19,8 @@ export function deriveFields(lang: LangConfigData, word: ApiWord): DerivedFields
   }
   const script = scriptMultiUnicode(word.sol);
   const flags = markStress(word) ? { stress: true } : { nostress: true };
-  const phon = lang.phon(word.sol, flags);
-  const ipa = lang.ipa(word.sol, flags);
+  const phonemic = lang.phonemic(word.sol, flags);
+  const phonetic = lang.phonetic(word.sol, flags);
   const disp = word.sol;
-  return { part, class: cls, script, ipa, disp, phon };
+  return { part, class: cls, script, phonetic, disp, phonemic };
 }

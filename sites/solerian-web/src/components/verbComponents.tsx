@@ -14,7 +14,7 @@ function VerbTableEntry({ word }: { word: DisplayWord }) {
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
-      <Phonetic>{word.ipa}</Phonetic>
+      <Phonetic>{word.phonetic}</Phonetic>
     </p>
   </td>;
 }
@@ -43,7 +43,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
-      <Phonetic>{word.ipa}</Phonetic>
+      <Phonetic>{word.phonetic}</Phonetic>
     </p>
     <Dialog
       isOpen={isOpen}

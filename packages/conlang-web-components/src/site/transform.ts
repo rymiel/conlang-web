@@ -18,12 +18,12 @@ export function createTransformConfig(languageConfig: LanguageConfigFunction): (
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
     const pipelines = new PipelineSet(configOrEmpty(config.pipelines, DEFAULT_PIPELINES));
     const lang = languageConfig(config, pipelines);
-    const phonemic = pipelines.transform("phonemic");
-    const phonetic = pipelines.transform("phonetic");
-    const phon = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonemic(w, flags));
-    const ipa = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonetic(w, flags));
+    const phonemicWord = pipelines.transform("phonemic");
+    const phoneticWord = pipelines.transform("phonetic");
+    const phonemic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonemicWord(w, flags));
+    const phonetic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phoneticWord(w, flags));
 
-    return { ...lang, generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, phon, ipa, config };
+    return { ...lang, generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, config };
   };
 }
 

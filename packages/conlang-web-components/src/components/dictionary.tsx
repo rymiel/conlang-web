@@ -10,7 +10,7 @@ import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
 import { entryHasMatch } from "./wordSelect";
 
-type DictionaryRowKey = "index" | "eng" | "trans" | "extra" | "ipa";
+type DictionaryRowKey = "index" | "eng" | "trans" | "extra" | "phonetic";
 export type DictionaryRowValues = {
   readonly [K in DictionaryRowKey]: ReactNode;
 };
@@ -55,13 +55,13 @@ function defaultRowValues(e: FullEntry): DictionaryRowValues {
     </span>,
     trans: <i>{e.disp}</i>,
     extra: <ExtraCell entry={e} />,
-    ipa: <span>
-      <Phonetic>{e.ipa}</Phonetic>
+    phonetic: <span>
+      <Phonetic>{e.phonetic}</Phonetic>
     </span>,
   };
 }
 
-function DictionaryRow({ entry, index, eng, trans, extra, ipa }: DictionaryRowProps) {
+function DictionaryRow({ entry, index, eng, trans, extra, phonetic }: DictionaryRowProps) {
   return <tr>
     <td>
       <Link to={entry.link} className="dictionary-row-link">
@@ -85,7 +85,7 @@ function DictionaryRow({ entry, index, eng, trans, extra, ipa }: DictionaryRowPr
     </td>
     <td className="dictionary-pronunciation">
       <Link to={entry.link} className="dictionary-row-link">
-        {ipa}
+        {phonetic}
       </Link>
     </td>
   </tr>;

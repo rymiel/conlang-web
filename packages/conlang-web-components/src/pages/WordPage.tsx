@@ -44,11 +44,11 @@ function WordPageHeader({ entry }: { entry: FullEntry }) {
     {entry.script !== undefined && <p className="word-pronunciation" lang={tag}>
       {entry.script}
     </p>}
-    {entry.phon !== undefined && <span className="word-pronunciation">
-      <Phonemic>{entry.phon}</Phonemic>
-    </span>}
     <span className="word-pronunciation">
-      <Phonetic>{entry.ipa}</Phonetic>
+      <Phonemic>{entry.phonemic}</Phonemic>
+    </span>
+    <span className="word-pronunciation">
+      <Phonetic>{entry.phonetic}</Phonetic>
     </span>
   </>;
 }

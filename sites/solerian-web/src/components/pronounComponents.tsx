@@ -12,7 +12,7 @@ function PronounTableEntry({ word }: { word: DisplayWord }) {
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
-      <Phonetic>{word.ipa}</Phonetic>
+      <Phonetic>{word.phonetic}</Phonetic>
     </p>
   </td>;
 }

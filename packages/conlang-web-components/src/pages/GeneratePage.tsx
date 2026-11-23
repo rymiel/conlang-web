@@ -7,7 +7,7 @@ import { useData } from "../site/context";
 import { LangConfigData } from "../site/types";
 import { useValidate } from "../site/validation";
 
-function Content({ ipa, generation }: { ipa: LangConfigData["ipa"]; generation: GenerationInstance }) {
+function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"]; generation: GenerationInstance }) {
   const validate = useValidate();
   const [sylls, setSylls] = useState(1);
   const [history, setHistory] = useState(() => [generation.generateWord(1)]);
@@ -38,7 +38,7 @@ function Content({ ipa, generation }: { ipa: LangConfigData["ipa"]; generation: 
     <Divider />
     <p>{current}</p>
     <p>
-      <Phonetic>{ipa(current, { nostress: true })}</Phonetic>
+      <Phonetic>{phonetic(current, { nostress: true })}</Phonetic>
     </p>
     <p>
       {isValid === null ? (
@@ -62,6 +62,6 @@ export default function GeneratePage() {
   const { config } = useData();
 
   return <div className="page-content">
-    <Content ipa={config.ipa} generation={config.generation} />
+    <Content phonetic={config.phonetic} generation={config.generation} />
   </div>;
 }

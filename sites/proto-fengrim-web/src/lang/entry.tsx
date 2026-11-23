@@ -50,7 +50,7 @@ export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
     fields: <>
       <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
       <span>
-        <Phonemic>{lang.phon(sol)}</Phonemic>
+        <Phonemic>{lang.phonemic(sol)}</Phonemic>
       </span>
     </>,
     data: { ex: fid === "" ? undefined : fid },

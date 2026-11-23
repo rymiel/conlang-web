@@ -5,12 +5,10 @@ import { Params, RouteObject } from "react-router-dom";
 import { ApiClient } from "../api";
 import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord } from "../apiTypes";
 import { GenerationInstance } from "../lang/generation";
-import { Flags, PipelineSet, WordTransform } from "../lang/pipeline";
+import { Flags, PipelineSet } from "../lang/pipeline";
 import { KeyValue } from "../providers/config";
 
 export interface OptionalEntryFields {
-  /** Phonemic IPA transcription (broad) / ... / */
-  phon?: string;
   script?: string;
   class?: string | null;
 }
@@ -29,8 +27,10 @@ export interface BaseEntry extends Omit<ApiWord, "meanings" | "sections"> {
 
 export interface FullEntry extends BaseEntry, LangEntryFields {
   disp: string;
+  /** Phonemic IPA transcription (broad) / ... / */
+  phonemic: string;
   /** Phonetic IPA transcription (narrow) [ ... ] */
-  ipa: string;
+  phonetic: string;
 }
 
 export interface FullMeaning extends Omit<ApiMeaning, "sections"> {
@@ -53,16 +53,14 @@ export interface LangConfigData extends LangConfigFields {
   parts: KeyValue;
   docs: string;
   pipelines: PipelineSet;
-  phonemic: WordTransform;
-  phonetic: WordTransform;
-  phon: (sentence: string, flags?: Flags) => string;
-  ipa: (sentence: string, flags?: Flags) => string;
+  phonemic: (sentence: string, flags?: Flags) => string;
+  phonetic: (sentence: string, flags?: Flags) => string;
   script?: (sentence: string) => string;
 }
 
 export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
-export type DerivedFields = Pick<FullEntry, "disp" | "ipa"> & LangEntryFields;
+export type DerivedFields = Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
 
