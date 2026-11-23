@@ -37,6 +37,7 @@ export type {
   LangConfigData,
   LangData,
   LanguageConfig,
+  BasicWord,
   DerivedFields,
   GeneratedField,
   EditField,

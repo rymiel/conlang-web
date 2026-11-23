@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiMeaning, ApiWord } from "../apiTypes";
 import PendingFieldset from "../components/PendingFieldset";
 import { Phonetic } from "../components/transcription";
+import { Validity } from "../components/validity";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName } from "../site/display";
@@ -57,6 +58,9 @@ function Editor({ lang }: { lang: LangConfigData }) {
         <span>
           <Phonetic>{lang.phonetic(sol, transcriptionFlags({ sol, extra }))}</Phonetic>
         </span>
+        {sol !== "" && <span>
+          <Validity sol={sol} extra={extra} />
+        </span>}
         <Button fill intent="success" text="Submit" onClick={submit} loading={submitting} />
       </ControlGroup>
       {content}

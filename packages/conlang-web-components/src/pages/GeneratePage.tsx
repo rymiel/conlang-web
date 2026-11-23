@@ -1,24 +1,16 @@
-import { Button, ControlGroup, Divider, NumericInput, Tag } from "@blueprintjs/core";
-import { useMemo, useState } from "react";
+import { Button, ControlGroup, Divider, NumericInput } from "@blueprintjs/core";
+import { useState } from "react";
 
 import { Phonetic } from "../components/transcription";
+import { Validity } from "../components/validity";
 import { GenerationInstance } from "../lang/generation";
 import { useData } from "../site/context";
 import { LangConfigData } from "../site/types";
-import { useValidate } from "../site/validation";
 
 function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"]; generation: GenerationInstance }) {
-  const validate = useValidate();
   const [sylls, setSylls] = useState(1);
   const [history, setHistory] = useState(() => [generation.generateWord(1)]);
   const [current, setCurrent] = useState(history[0]);
-  const isValid = useMemo(() => {
-    try {
-      return validate([{ key: current, label: `"${current}"`, word: current }]).length === 0;
-    } catch {
-      return null;
-    }
-  }, [current, validate]);
 
   const generate = (s: number) => {
     const word = generation.generateWord(s);
@@ -41,13 +33,7 @@ function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"
       <Phonetic>{phonetic(current, { nostress: true })}</Phonetic>
     </p>
     <p>
-      {isValid === null ? (
-        <Tag intent="warning">Couldn't check validity</Tag>
-      ) : isValid ? (
-        <Tag intent="success">Valid</Tag>
-      ) : (
-        <Tag intent="danger">Invalid</Tag>
-      )}
+      <Validity sol={current} />
     </p>
     <Divider />
     <ul>

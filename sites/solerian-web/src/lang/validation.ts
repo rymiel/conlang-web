@@ -1,5 +1,5 @@
 import {
-  FullEntry,
+  BasicWord,
   LangConfigData,
   uri,
   useData,
@@ -43,7 +43,7 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
-function normalizationFailure(entry: FullEntry, normalize: WordTransform): string | null {
+function normalizationFailure(entry: BasicWord, normalize: WordTransform): string | null {
   if (entry.extra.includes("NAME")) {
     return null; // Skip onomatonyms for now
   }

@@ -62,7 +62,7 @@ export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Pick<FullEntry, "disp"> & LangEntryFields;
 
-export type TranscribedWord = Pick<ApiWord, "sol" | "extra">;
+export type BasicWord = Pick<ApiWord, "sol" | "extra">;
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
 
@@ -98,7 +98,7 @@ export interface ValidationCandidate {
   readonly label: string;
   readonly word: string;
   readonly link?: string;
-  readonly entry?: FullEntry;
+  readonly entry?: BasicWord;
 }
 
 export type ValidationFailure = readonly [candidate: ValidationCandidate, reason: string];
@@ -132,7 +132,7 @@ export interface BaseSiteDefinition {
   readonly extraEditFields?: readonly EditField[];
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
-  readonly transcriptionFlags?: (word: TranscribedWord) => Flags;
+  readonly transcriptionFlags?: (word: BasicWord) => Flags;
   readonly draftClass?: (sol: string, extra: string) => string | null;
   readonly useNewWordExtra?: (sol: string, extra: string) => NewWordExtra;
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;

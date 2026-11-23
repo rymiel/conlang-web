@@ -1,9 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { CheckFailure, PipelineSet } from "../lang/pipeline";
 import { hasLetter, phraseWords } from "../lang/word";
 import { useData, useSite } from "./context";
-import { ValidationCandidate, ValidationFailure } from "./types";
+import { BasicWord, ValidationCandidate, ValidationFailure } from "./types";
 
 export type CheckResult = readonly [candidate: ValidationCandidate, failure: CheckFailure];
 
@@ -31,4 +31,16 @@ export function useValidate(): Validate {
     },
     [validateLocal, config],
   );
+}
+
+export function useWordValidity(sol: string, extra?: string): readonly string[] | null {
+  const validate = useValidate();
+  return useMemo(() => {
+    const entry: BasicWord | undefined = extra === undefined ? undefined : { sol, extra };
+    try {
+      return validate([{ key: sol, label: `"${sol}"`, word: sol, entry }]).map(([, reason]) => reason);
+    } catch {
+      return null;
+    }
+  }, [validate, sol, extra]);
 }
