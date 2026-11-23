@@ -725,6 +725,12 @@ function LineContent({ line, onCall }: { line: PipelineLine; onCall: (name: stri
         </Tag>{" "}
         <Code>{line.form}</Code>
       </>;
+    case "lowercase":
+      return <>
+        <Tag minimal intent="success">
+          @lowercase
+        </Tag>
+      </>;
     case "invalid":
       return <Code>{line.text}</Code>;
   }

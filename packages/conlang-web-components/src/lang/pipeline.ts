@@ -87,7 +87,12 @@ export interface UnicodeAction {
   readonly form: UnicodeForm;
 }
 
-export type Action = RuleAction | TableAction | CallAction | UnicodeAction;
+// TODO(rymiel): other more general string operations? (of which lowercase would be just one form)
+export interface LowercaseAction {
+  readonly kind: "lowercase";
+}
+
+export type Action = RuleAction | TableAction | CallAction | UnicodeAction | LowercaseAction;
 
 export interface Step {
   readonly line: number;
@@ -105,14 +110,16 @@ export interface ParsedRule {
   readonly right: string | null;
 }
 
-export type PipelineLine =
-  | { readonly kind: "blank"; readonly line: number }
-  | { readonly kind: "comment"; readonly line: number; readonly text: string }
-  | { readonly kind: "modifier"; readonly line: number; readonly name: ModifierName; readonly value: string | null }
-  | { readonly kind: "rule"; readonly line: number; readonly rule: ParsedRule; readonly table: boolean }
-  | { readonly kind: "call"; readonly line: number; readonly name: string }
-  | { readonly kind: "unicode"; readonly line: number; readonly form: string }
-  | { readonly kind: "invalid"; readonly line: number; readonly text: string };
+export type PipelineLine = { readonly line: number } & (
+  | { readonly kind: "blank" }
+  | { readonly kind: "comment"; readonly text: string }
+  | { readonly kind: "modifier"; readonly name: ModifierName; readonly value: string | null }
+  | { readonly kind: "rule"; readonly rule: ParsedRule; readonly table: boolean }
+  | { readonly kind: "call"; readonly name: string }
+  | { readonly kind: "unicode"; readonly form: string }
+  | { readonly kind: "lowercase" }
+  | { readonly kind: "invalid"; readonly text: string }
+);
 
 export interface ParsedPipeline {
   readonly lines: readonly PipelineLine[];
@@ -412,6 +419,9 @@ class PipelineParser {
       const form = UNICODE_FORMS.find((f) => f === value);
       if (form === undefined) this.#error(line, `@unicode needs one of ${UNICODE_FORMS.join(", ")}.`);
       this.#addStep(line, form === undefined ? null : { kind: "unicode", form });
+    } else if (name === "lowercase") {
+      this.#lines.push({ kind: "lowercase", line });
+      this.#addStep(line, { kind: "lowercase" });
     } else {
       this.#lines.push({ kind: "invalid", line, text });
       this.#error(line, name === "" ? "A directive needs a name after @." : `Unknown directive @${name}.`);
@@ -783,6 +793,8 @@ class PipelineRunner {
         return replaceAt(word, action.regex, step.position, (w, r) => w.replace(r, (m) => action.map.get(m) ?? m));
       case "unicode":
         return word.normalize(action.form);
+      case "lowercase":
+        return word.toLowerCase();
       case "call": {
         const inner = [...stack, { pipeline: name, line: step.line }];
         if (inner.length > MAX_CALL_DEPTH) {

@@ -269,6 +269,13 @@ describe("@unicode", () => {
   });
 });
 
+describe("@lowercase", () => {
+  it("lowercases the string", () => {
+    expect(run("@lowercase", "A")).toBe("a");
+    expect(run("@lowercase", "\u0130")).toBe("i\u0307");
+  });
+});
+
 describe("limits", () => {
   it(`allow ${MAX_STEPS} steps, counting every step reached`, () => {
     expect(run(Array(MAX_STEPS).fill("@if q\na -> b").join("\n"), "a")).toBe("a");
