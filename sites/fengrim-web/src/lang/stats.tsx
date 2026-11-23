@@ -16,39 +16,43 @@ import {
   RhymeMatch,
   rhymeMatches,
   rhymeMatchToString,
-  syllableToRhyme,
   useRhymes,
+  useSyllableRhymes,
 } from "./rhyme";
 
 function slotMatchName(match: Partial<SlotValues>): string {
   return rhymeMatchToString(match, { alwaysInitial: true, alwaysFinal: true });
 }
 
+const SLOTS: readonly SyllableSlot[] = [
+  { key: "initial", name: "Initial", size: 2 },
+  { key: "vowel", name: "Vowel", size: 1 },
+  { key: "final", name: "Final", size: 1 },
+  { key: "tone", name: "Tone", size: 1 },
+];
+
+const NO_TONE = "";
+
+function sortedValues(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort((a, b) => Number(a === "∅") - Number(b === "∅") || (a < b ? -1 : a > b ? 1 : 0));
+}
+
 function SyllableSection() {
-  const { config } = useData();
+  const rhymes = useSyllableRhymes();
+  const syllables = (word: string) => rhymes(word).map((rhyme): SlotValues => ({ ...rhyme }));
 
-  const data = config.syllable.config;
-  const slots: readonly SyllableSlot[] = [
-    { key: "initial", name: "Initial", size: 2, values: [...data.initial, ...data.consonant].map((i) => i[1]) },
-    { key: "vowel", name: "Vowel", size: 1, values: data.vowel.map((i) => i[1]) },
-    { key: "final", name: "Final", size: 1, values: data.final.map((i) => i[1]) },
-    { key: "tone", name: "Tone", size: 1, values: data.tones.map((i) => i[1]) },
-  ];
-  const syllables = (word: string) =>
-    config.syllable.syllabifyPhraseFlat(word).map((syll): SlotValues => ({ ...syllableToRhyme(syll) }));
-
-  return <SyllableContent slots={slots} syllables={syllables} matchName={slotMatchName} />;
+  return <SyllableContent slots={SLOTS} syllables={syllables} matchName={slotMatchName} />;
 }
 
 function RhymeDialog({ match, close }: { match: RhymeMatch | null; close: () => void }) {
-  const { entries, config } = useData();
+  const { entries } = useData();
+  const syllables = useSyllableRhymes();
 
   if (match === null) return null;
 
   const map = new Map<string, FullEntry[]>();
   for (const entry of entries) {
-    for (const syll of config.syllable.syllabifyPhraseFlat(entry.sol)) {
-      const rhyme = syllableToRhyme(syll);
+    for (const rhyme of syllables(entry.sol)) {
       if (rhymeMatches(rhyme, match)) {
         const key = rhymeMatchToString(invertRhymeMatch(rhyme, match), { alwaysInitial: true });
         map.set(key, [...(map.get(key) ?? []), entry]);
@@ -93,18 +97,16 @@ interface RhymeBaseProps {
   init: (table: Table, rhyme: Rhyme) => void;
 }
 function RhymeBase({ body: Body, title, init }: RhymeBaseProps) {
-  const { config } = useData();
   const rhymes = useRhymes();
   const [match, setMatch] = useState<RhymeMatch | null>(null);
 
-  const data = config.syllable.config;
-  const vowels = data.vowel.map((i) => i[1]);
-  const finals = [...data.final.map((i) => i[1]), "∅"];
-  const tones = data.tones.map((i) => i[1]);
+  const vowels = sortedValues(rhymes.map((r) => r.vowel));
+  const finals = sortedValues([...rhymes.map((r) => r.final), "∅"]);
+  const tones = sortedValues(rhymes.map((r) => r.tone));
   const table: Record<string, Record<string, Record<string, number>>> = {};
   for (const v of vowels) {
     table[v] = table[v] ?? {};
-    for (const t of tones) {
+    for (const t of [...tones, NO_TONE]) {
       table[v][t] = table[v][t] ?? {};
       for (const f of finals) {
         table[v][t][f] = 0;
@@ -168,7 +170,7 @@ const NoToneRhymeBody: RhymeBody = ({ vowels, finals, table, popup }: RhymeBodyP
         <th>{v}</th>
         {finals.map((f) => <RhymeCell
           key={f}
-          value={table[v]["M"][f]}
+          value={table[v][NO_TONE][f]}
           onClick={() => popup({ vowel: v, final: f })}
         />)}
       </tr>)}
@@ -190,7 +192,7 @@ function NoToneRhymeContent() {
     title="Rhymes without tones"
     body={NoToneRhymeBody}
     init={(table, r) => {
-      table[r.vowel]["M"][r.final] += 1;
+      table[r.vowel][NO_TONE][r.final] += 1;
     }}
   />;
 }

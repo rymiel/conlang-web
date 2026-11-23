@@ -1,5 +1,12 @@
 import { H4, HTMLTable } from "@blueprintjs/core";
-import { PartsContent, SlotValues, SyllableContent, SyllableSlot, useData } from "@rymiel/conlang-web-components";
+import {
+  PartsContent,
+  pipelineSyllables,
+  SlotValues,
+  SyllableContent,
+  SyllableSlot,
+  useData,
+} from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
 import { Syllable } from "./word";
@@ -25,26 +32,34 @@ function slotMatchName(match: Partial<SlotValues>): string {
   return `${initial}${glide}${vowel}${final}${suffix}`;
 }
 
-function SyllableSection() {
+const SLOTS: readonly SyllableSlot[] = [
+  { key: "initial", name: "Initial", size: 2 },
+  { key: "glide", name: "Glide", size: 1 },
+  { key: "vowel", name: "Vowel", size: 1 },
+  { key: "final", name: "Final", size: 1 },
+  { key: "suffix", name: "Suffix", size: 1 },
+];
+
+function useSyllables(): { syllables: (phrase: string) => SlotValues[]; voiced: RegExp } {
   const { config } = useData();
+  const fromCheck = pipelineSyllables(config);
+  if (fromCheck !== null) return { syllables: fromCheck, voiced: config.pipelines.groupRegex("D") ?? /(?!)/ };
+  return {
+    syllables: (phrase) => config.syllable.syllabifyPhraseFlat(phrase).map(slotValues),
+    voiced: new RegExp(config.soundChange.config.groups["D"] ?? "[]"),
+  };
+}
 
-  const data = config.syllable.config;
-  const slots: readonly SyllableSlot[] = [
-    { key: "initial", name: "Initial", size: 2, values: data.initial },
-    { key: "glide", name: "Glide", size: 1, values: data.glide },
-    { key: "vowel", name: "Vowel", size: 1, values: data.vowel },
-    { key: "final", name: "Final", size: 1, values: data.final },
-    { key: "suffix", name: "Suffix", size: 1, values: data.suffix },
-  ];
-  const syllables = (word: string) => config.syllable.syllabifyPhraseFlat(word).map(slotValues);
+function SyllableSection() {
+  const { syllables } = useSyllables();
 
-  return <SyllableContent slots={slots} syllables={syllables} matchName={slotMatchName} />;
+  return <SyllableContent slots={SLOTS} syllables={syllables} matchName={slotMatchName} />;
 }
 
 function ToneSplitContent() {
-  const { entries, config } = useData();
+  const { entries } = useData();
+  const { syllables, voiced } = useSyllables();
 
-  const voiced = new RegExp(config.soundChange.config.groups["D"] ?? "[]");
   const table = {
     R: { L: 0, H: 0 },
     F: { L: 0, H: 0 },
@@ -52,15 +67,14 @@ function ToneSplitContent() {
   };
 
   for (const entry of entries) {
-    const sylls = config.syllable.syllabify(entry.sol);
-    for (const syll of sylls) {
+    for (const syll of syllables(entry.sol)) {
       let contour: "R" | "F" | "N";
       if (syll.suffix === "ʔ") contour = "R";
       else if (syll.suffix === "s") contour = "F";
       else contour = "N";
 
       let height: "L" | "H";
-      if (voiced.test(syll.initial ?? "") || syll.vowel.length === 2) height = "L";
+      if (voiced.test(syll.initial) || syll.vowel.length === 2) height = "L";
       else height = "H";
 
       table[contour][height] += 1;

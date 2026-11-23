@@ -59,7 +59,7 @@ export { defineSite } from "./site/define";
 export { transformEntries } from "./site/transform";
 export { showError, showSuccess } from "./site/toast";
 export { renderSite } from "./site/render";
-export { columns, increment, PartsContent, seedTally, SyllableContent } from "./site/stats";
+export { columns, increment, PartsContent, pipelineSyllables, SyllableContent } from "./site/stats";
 export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
 export { type GenerationConfig, GenerationInstance, DEFAULT_GENERATION } from "./lang/generation";
 export {

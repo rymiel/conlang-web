@@ -1,6 +1,6 @@
-import { useData } from "@rymiel/conlang-web-components";
+import { pipelineSyllables, SlotValues, useData } from "@rymiel/conlang-web-components";
 
-import { Syllable, syllableToIPA } from "./word";
+import { Syllable } from "./word";
 
 export interface Rhyme {
   readonly initial: string;
@@ -9,7 +9,9 @@ export interface Rhyme {
   readonly final: string;
 }
 
-export function syllableToRhyme(syll: Syllable): Rhyme {
+const KEYS = ["initial", "vowel", "tone", "final"] as const;
+
+function syllableToRhyme(syll: Syllable): Rhyme {
   const initial = syll.initial?.[1] ?? "∅";
   const vowel = syll.vowel[1];
   const tone = syll.tone[1];
@@ -17,17 +19,34 @@ export function syllableToRhyme(syll: Syllable): Rhyme {
   return { initial, vowel, tone, final } as const;
 }
 
-export function useRhymes(): Rhyme[] {
-  const { entries, config } = useData();
+function partsToRhyme(parts: SlotValues): Rhyme {
+  return {
+    initial: parts.initial ?? "∅",
+    vowel: parts.vowel ?? "∅",
+    tone: parts.tone ?? "∅",
+    final: parts.final ?? "∅",
+  };
+}
 
-  const map = new Map<string, Syllable>();
+export function useSyllableRhymes(): (phrase: string) => Rhyme[] {
+  const { config } = useData();
+  const fromCheck = pipelineSyllables(config);
+  if (fromCheck !== null) return (phrase) => fromCheck(phrase).map(partsToRhyme);
+  return (phrase) => config.syllable.syllabifyPhraseFlat(phrase).map(syllableToRhyme);
+}
+
+export function useRhymes(): Rhyme[] {
+  const { entries } = useData();
+  const syllables = useSyllableRhymes();
+
+  const map = new Map<string, Rhyme>();
   for (const entry of entries) {
-    for (const syll of config.syllable.syllabifyPhraseFlat(entry.sol)) {
-      map.set(syllableToIPA(syll), syll);
+    for (const rhyme of syllables(entry.sol)) {
+      map.set(KEYS.map((key) => rhyme[key]).join("|"), rhyme);
     }
   }
 
-  return [...map.values()].map(syllableToRhyme);
+  return [...map.values()];
 }
 
 export type RhymeMatch = Partial<Rhyme>;
@@ -45,8 +64,6 @@ export function rhymeMatchToString(
   const hyphen = match.initial === undefined || match.vowel === undefined ? "-" : "";
   return `${initial}${hyphen}${vowel}${tone}${final}`;
 }
-
-const KEYS = ["initial", "vowel", "tone", "final"] as const;
 
 export function rhymeMatches(rhyme: Rhyme, match: RhymeMatch): boolean {
   for (const key of KEYS) {

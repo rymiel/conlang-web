@@ -2,20 +2,31 @@ import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
-import { FullEntry, SlotValues, SyllableSlot } from "./types";
+import { FullEntry, LangConfigData, SlotValues, SyllableSlot } from "./types";
+
+const SYLLABLE_CHECK = "syllables";
+const MISSING_PART = "∅";
 
 export function increment(m: Record<string, number>, k: string): Record<string, number> {
   m[k] = (m[k] ?? 0) + 1;
   return m;
 }
 
-export function seedTally(keys: readonly string[]): Record<string, number> {
-  const obj: Record<string, number> = {};
-  for (const k of keys) {
-    obj[k] = 0;
-  }
-  return obj;
+export function pipelineSyllables({ pipelines }: LangConfigData): ((phrase: string) => SlotValues[]) | null {
+  if (pipelines.errors.length > 0 || pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return null;
+  const word = (w: string): SlotValues[] => {
+    try {
+      return pipelines.syllables(SYLLABLE_CHECK, w);
+    } catch {
+      return [];
+    }
+  };
+  return (phrase) =>
+    phraseConvert(phrase, word)
+      .flat()
+      .map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v === "" ? MISSING_PART : v])));
 }
 
 export function columns<T>(arr: T[], n: number): T[][] {
@@ -108,7 +119,7 @@ export function SyllableContent({ slots, syllables, matchName }: SyllableContent
   const { entries } = useData();
   const [match, setMatch] = useState<SlotMatch | null>(null);
 
-  const tallies = slots.map((slot) => seedTally(slot.values));
+  const tallies = slots.map((): Record<string, number> => ({}));
   for (const entry of entries) {
     for (const syll of syllables(entry.sol)) {
       slots.forEach((slot, i) => increment(tallies[i], syll[slot.key]));

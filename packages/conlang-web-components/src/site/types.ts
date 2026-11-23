@@ -125,7 +125,6 @@ export interface SyllableSlot {
   readonly key: string;
   readonly name: string;
   readonly size: number;
-  readonly values: readonly string[];
 }
 
 export type MenuLink = readonly [slug: string, name: string];
