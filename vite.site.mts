@@ -48,7 +48,7 @@ export function siteConfig(dir: string): UserConfig {
     plugins: [react(), precompress()],
     resolve: { tsconfigPaths: true },
     define: { BUILD_INFO: JSON.stringify(buildInfo()) },
-    server: { port: 3002, strictPort: true, host: true },
+    server: { port: 3002, host: true },
     build: { outDir: resolve(dir, "build"), emptyOutDir: true, assetsDir: "static" },
   });
 }
