@@ -23,12 +23,11 @@ export const FORM_NAMES = {
   ] as const,
   [Paradigm.Pronoun]: ["nom", "acc", "gen"] as const,
 };
-export type FormNames<P extends Paradigm> = (typeof FORM_NAMES)[P][number];
 
 type SlotStrings<Tuple extends readonly [...unknown[]]> = {
   [Index in keyof Tuple]: string;
 };
-export type Forms = {
+type Forms = {
   readonly [P in Paradigm]: {
     readonly [T in Patterns[P]]: {
       readonly cur: SlotStrings<(typeof FORM_NAMES)[P]>;
@@ -36,7 +35,7 @@ export type Forms = {
     };
   };
 };
-export type GenericForms = { cur: string[]; old: string[] };
+type GenericForms = { cur: string[]; old: string[] };
 
 // prettier-ignore
 const FORM_SUFFIXES: Forms = {
