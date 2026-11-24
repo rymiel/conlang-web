@@ -43,12 +43,8 @@ export class ApiClient {
 
   async #baseFetch<T>(endpoint: string, method?: HTTPMethod, body?: Body, json?: object): Promise<T> {
     const headers = new Headers();
-    const key = localStorage.getItem("token");
     let formBody;
 
-    if (key !== null) {
-      headers.set("Authorization", key);
-    }
     headers.set("X-Solerian-Client", `cwc/2.0 ${this.#language}/${buildInfo()?.commit ?? "dev"} rymiel`);
 
     if (body instanceof FormData) {
