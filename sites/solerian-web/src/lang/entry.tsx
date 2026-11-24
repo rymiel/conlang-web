@@ -53,9 +53,13 @@ export function useNewWordExtra(lemma: string, part: string): NewWordExtra {
   const names = patternNames(paradigm, pattern);
 
   const half = exForms.length / 2;
-  const irregular = exForms.length === 0 ? undefined : { current: exForms.slice(0, half), old: exForms.slice(half) };
+  const irregular = exForms.some((w) => w.length === 0)
+    ? undefined
+    : { current: exForms.slice(0, half), old: exForms.slice(half) };
   const entry: InflectableEntry = { paradigm, part, lemma, irregular };
-  const valid = (paradigm === null ? false : separateRoot(lemma, paradigm) !== null) || exForms.length > 0;
+  const valid =
+    (paradigm === null ? false : separateRoot(lemma, paradigm) !== null) ||
+    (exForms.length > 0 && exForms.every((w) => w.length !== 0));
 
   const content = <>
     {names !== null && paradigm !== null && <p>
