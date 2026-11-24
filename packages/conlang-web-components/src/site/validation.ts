@@ -33,14 +33,14 @@ export function useValidate(): Validate {
   );
 }
 
-export function useWordValidity(sol: string, extra?: string): readonly string[] | null {
+export function useWordValidity(lemma: string, part?: string): readonly string[] | null {
   const validate = useValidate();
   return useMemo(() => {
-    const entry: BasicWord | undefined = extra === undefined ? undefined : { sol, extra };
+    const entry: BasicWord | undefined = part === undefined ? undefined : { lemma, part };
     try {
-      return validate([{ key: sol, label: `"${sol}"`, word: sol, entry }]).map(([, reason]) => reason);
+      return validate([{ key: lemma, label: `"${lemma}"`, word: lemma, entry }]).map(([, reason]) => reason);
     } catch {
       return null;
     }
-  }, [validate, sol, extra]);
+  }, [validate, lemma, part]);
 }

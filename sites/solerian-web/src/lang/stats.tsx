@@ -2,7 +2,7 @@ import { Divider, H4, HTMLTable } from "@blueprintjs/core";
 import { increment, PartsContent, useData } from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
-import { Part } from "./extra";
+import { Paradigm } from "./paradigm";
 
 const NOUN_GENDERS: Record<string, string> = {
   "1": "F",
@@ -48,12 +48,12 @@ function ClassContent() {
 
   for (const e of entries) {
     if (e.class === null) continue;
-    if (e.part === Part.Noun) {
+    if (e.paradigm === Paradigm.Noun) {
       increment(nounClassTally, e.class);
       const gender = NOUN_GENDERS[e.class];
       if (gender === undefined) continue;
       increment(nounGenderTally, gender);
-    } else if (e.part === Part.Verb) {
+    } else if (e.paradigm === Paradigm.Verb) {
       increment(verbClassTally, e.class);
       const base = VERB_BASES[e.class[0]];
       if (base === undefined) continue;

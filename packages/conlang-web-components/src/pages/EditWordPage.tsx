@@ -11,10 +11,10 @@ import {
   Tag,
   TextArea,
 } from "@blueprintjs/core";
-import { PropsWithChildren, ReactElement, useCallback, useEffect, useState } from "react";
+import { PropsWithChildren, ReactElement, ReactNode, useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { ApiBase, ApiSection } from "../apiTypes";
+import { ApiBase, ApiSection, clientFields } from "../apiTypes";
 import {
   BaseData,
   EditWordPageContent,
@@ -33,10 +33,25 @@ import { useData, useSite } from "../site/context";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { FullEntry, FullMeaning, FullSection } from "../site/types";
 
+const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
+
+function showValue(value: unknown): ReactNode {
+  return value === undefined || value === null || typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function showText(value: unknown): string {
+  return value === undefined || value === null ? "" : String(value);
+}
+
+function readText(text: string): string | undefined {
+  return text === "" ? undefined : text;
+}
+
 function EntryData({ v }: { v: FullEntry }) {
   const edit = useEditContext();
   const { refresh } = useData();
-  const { tag, api, generatedFields } = useSite();
+  const { tag, api, generatedFields, extraEditFields } = useSite();
+  const otherFields = Object.entries(clientFields(v.stored)).filter(([key]) => !CORE_FIELDS.includes(key));
   const [deleting, runDelete] = useAction();
 
   const doDelete = () =>
@@ -50,11 +65,14 @@ function EntryData({ v }: { v: FullEntry }) {
 
   return <PendingFieldset pending={deleting}>
     <BaseData v={v} />
-    <InfoTag left="sol" right={v.sol} onClick={doEdit} />
-    <InfoTag left="extra" right={v.extra} onClick={doEdit} />
-    <InfoTag left="tag" right={v.tag} onClick={doEdit} />
-    <InfoTag left="ex" right={v.ex} onClick={doEdit} />
+    <InfoTag left="lemma" right={v.lemma} onClick={doEdit} />
+    <InfoTag left="part" right={v.part} onClick={doEdit} />
     <InfoTag left="gloss" right={v.gloss} onClick={doEdit} />
+    <InfoTag left="obsolete" right={showValue(v.obsolete)} onClick={doEdit} />
+    {otherFields.map(([key, value]) => {
+      const editable = extraEditFields.some((f) => f.key === key);
+      return <InfoTag key={key} left={key} right={showValue(value)} onClick={doEdit} fixed={!editable} />;
+    })}
     {generatedFields(v).map(([left, right]) => <InfoTag key={left} left={left} right={right} generated />)}
     <InfoTag left="disp" right={v.disp} generated />
     <InfoTag left="phonemic" right={<Phonemic>{v.phonemic}</Phonemic>} generated />
@@ -247,22 +265,25 @@ function EntryEditor({ existing }: { existing: FullEntry }) {
   const edit = useEditContext();
   const { refresh } = useData();
   const { api, language, extraEditFields } = useSite();
-  const [sol, setSol] = useState(existing.sol);
-  const [extra, setExtra] = useState(existing.extra);
-  const [isObsolete, setObsolete] = useState(existing.tag === "obsolete");
-  const [gloss, setGloss] = useState(existing.gloss);
-  const [fields, setFields] = useState(() => extraEditFields.map(([key]) => existing[key]));
+  const [lemma, setLemma] = useState(existing.lemma);
+  const [part, setPart] = useState(existing.part);
+  const [isObsolete, setObsolete] = useState(existing.obsolete === true);
+  const [gloss, setGloss] = useState(existing.gloss ?? "");
+  const [fields, setFields] = useState(() => {
+    const stored = existing.stored as unknown as Readonly<Record<string, unknown>>;
+    return extraEditFields.map((f) => (f.show ?? showText)(stored[f.key]));
+  });
   const as = existing.hash;
   const [submitting, runSubmit] = useAction();
 
   const submit = () => {
     const data = {
-      sol,
-      extra,
-      tag: isObsolete ? "obsolete" : existing.tag === "obsolete" ? undefined : existing.tag,
-      ex: existing.ex,
-      gloss: gloss === "" ? undefined : gloss,
-      ...Object.fromEntries(extraEditFields.map(([key], i) => [key, fields[i] === "" ? undefined : fields[i]])),
+      ...clientFields(existing.stored),
+      lemma,
+      part,
+      gloss: readText(gloss),
+      obsolete: isObsolete ? true : undefined,
+      ...Object.fromEntries(extraEditFields.map((f, i) => [f.key, (f.read ?? readText)(fields[i])])),
     };
     runSubmit(async () => {
       await api.lang("/word", "POST", { as }, data);
@@ -276,10 +297,10 @@ function EntryEditor({ existing }: { existing: FullEntry }) {
       <p>
         Editing entry <Code>{as}</Code>.
       </p>
-      <InputGroup onValueChange={setSol} defaultValue={sol} placeholder={language} />
-      <InputGroup onValueChange={setExtra} defaultValue={extra} placeholder="Extra" />
+      <InputGroup onValueChange={setLemma} defaultValue={lemma} placeholder={language} />
+      <InputGroup onValueChange={setPart} defaultValue={part} placeholder="Part" />
       <InputGroup onValueChange={setGloss} defaultValue={gloss} placeholder="Gloss" />
-      {extraEditFields.map(([key, placeholder], i) => <InputGroup
+      {extraEditFields.map(({ key, placeholder }, i) => <InputGroup
         key={key}
         onValueChange={(value) => setFields((f) => f.map((old, j) => (j === i ? value : old)))}
         defaultValue={fields[i]}
@@ -306,9 +327,9 @@ function MeaningEditor({ to, existing }: { to?: string; existing?: FullMeaning }
   }
 
   const doSubmit = () => {
-    const eng = prefix === undefined || prefix === "" ? rest : `(${prefix}) ${rest}`;
+    const data = { eng: rest, prefix: readText(prefix) };
     runSubmit(async () => {
-      await api.lang("/meaning", "POST", { to, as }, { eng });
+      await api.lang("/meaning", "POST", { to, as }, data);
       await refresh();
       edit.closeDrawer();
     });

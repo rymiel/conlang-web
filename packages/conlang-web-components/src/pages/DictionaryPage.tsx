@@ -8,7 +8,7 @@ import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 const rowRender: RowRenderer = (e) => ({
   eng: <span>
     <StatusIcons entry={e} />
-    {e.tag && <Tag intent="danger">{e.tag}</Tag>}
+    {e.obsolete && <Tag intent="danger">obsolete</Tag>}
     <Meanings meanings={e.meanings} />
     {e.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)) && <Icon
       icon="label"

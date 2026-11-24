@@ -1,7 +1,7 @@
 import { FullEntry, GeneratedField } from "@rymiel/conlang-web-components";
 
-import { Part } from "./extra";
+import { WordClass } from "./wordClass";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
-  return [["part", entry.part === null ? null : Part[entry.part]]];
+  return [["wordClass", entry.wordClass === null ? null : WordClass[entry.wordClass]]];
 }

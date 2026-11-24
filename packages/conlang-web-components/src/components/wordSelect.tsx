@@ -15,7 +15,9 @@ export function entryHasMatch(query: string, entry: FullEntry): boolean {
   const normalizedGloss = entry.gloss?.toLowerCase();
   const normalizedQuery = filterDiacritics(query.toLowerCase());
 
-  return `${filterDiacritics(entry.sol)} ${normalizedGloss} ${normalizedEng.join("; ")}`.indexOf(normalizedQuery) >= 0;
+  return (
+    `${filterDiacritics(entry.lemma)} ${normalizedGloss} ${normalizedEng.join("; ")}`.indexOf(normalizedQuery) >= 0
+  );
 }
 
 const filterEntry: ItemPredicate<FullEntry> = (query: string, entry: FullEntry, _index, _exactMatch) => {
@@ -34,7 +36,7 @@ const renderEntry: ItemRenderer<FullEntry> = (entry, { handleClick, handleFocus,
     active={modifiers.active}
     disabled={modifiers.disabled}
     key={entry.hash}
-    label={entry.extra}
+    label={entry.part}
     onClick={handleClick}
     onFocus={handleFocus}
     roleStructure="listoption"

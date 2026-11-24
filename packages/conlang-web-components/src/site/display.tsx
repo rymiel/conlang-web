@@ -4,12 +4,12 @@ import { KeyValue } from "../providers/config";
 import { useSite } from "./context";
 import { FullEntry } from "./types";
 
-export function partName(parts: KeyValue, extra: string, cls: string | null | undefined): string {
-  return (parts[extra] ?? extra).replace("%", cls ?? "?");
+export function partName(parts: KeyValue, part: string, cls: string | null | undefined): string {
+  return (parts[part] ?? part).replace("%", cls ?? "?");
 }
 
-export function shortPartName(parts: KeyValue, extra: string): string {
-  return (parts[extra] ?? extra).replace(/ \(.*\)$/, "");
+export function shortPartName(parts: KeyValue, part: string): string {
+  return (parts[part] ?? part).replace(/ \(.*\)$/, "");
 }
 
 export function ScriptCell({ entry }: { entry: FullEntry }) {

@@ -9,6 +9,14 @@ export enum Modern {
   UNKNOWN,
 }
 
+export function showModern(modern: unknown): string {
+  return modern === null ? "-" : typeof modern === "string" ? modern : "";
+}
+
+export function readModern(text: string): string | null | undefined {
+  return text === "" ? undefined : text === "-" ? null : text;
+}
+
 export async function loadModernEntries(): Promise<BaseEntry[]> {
   const data = await MODERN_API.lang<ApiData>("/data");
   return transformEntries(data, () => ({})).map((entry) => ({ ...entry, link: MODERN + entry.link }));

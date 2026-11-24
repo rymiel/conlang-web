@@ -3,35 +3,35 @@ import { FullEntry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-com
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
-import { Part } from "./extra";
+import { WordClass } from "./wordClass";
 
 export interface Affix {
   readonly entry: FullEntry;
   readonly isSuffix: boolean;
   readonly isPrefix: boolean;
-  readonly applies: Part | undefined;
+  readonly applies: WordClass | undefined;
   readonly raw: string;
 }
 
 const AFFIX_PARTS = {
-  noun: Part.Noun,
-  verb: Part.Verb,
-  adjective: Part.Adjective,
+  noun: WordClass.Noun,
+  verb: WordClass.Verb,
+  adjective: WordClass.Adjective,
 } as const;
 
 export function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
   return useMemo(
     () =>
       entries
-        .filter((i) => i.extra === "affix")
+        .filter((i) => i.part === "affix")
         .map((entry) => {
-          const isSuffix = entry.sol.startsWith("-");
-          const isPrefix = entry.sol.endsWith("-");
+          const isSuffix = entry.lemma.startsWith("-");
+          const isPrefix = entry.lemma.endsWith("-");
           // noun+verb affixes?
           const applies = Object.entries(AFFIX_PARTS).find(([prefix]) =>
             entry.meanings.some((i) => i.prefix === prefix),
           )?.[1];
-          const raw = isSuffix ? entry.sol.slice(1) : isPrefix ? entry.sol.slice(0, -1) : entry.sol;
+          const raw = isSuffix ? entry.lemma.slice(1) : isPrefix ? entry.lemma.slice(0, -1) : entry.lemma;
           return { entry, isSuffix, isPrefix, applies, raw };
         }),
     [entries],
@@ -55,8 +55,8 @@ export interface Lookup {
 }
 
 function makeLookup(entries: readonly FullEntry[], affixes: readonly Affix[]): (query: string) => Lookup {
-  const lookup = (q: string, { only }: { only?: Part } = {}): TerminalNode[] =>
-    entries.filter((i) => i.sol === q && (only === undefined || i.part === only)).map((e) => ({ entry: e }));
+  const lookup = (q: string, { only }: { only?: WordClass } = {}): TerminalNode[] =>
+    entries.filter((i) => i.lemma === q && (only === undefined || i.wordClass === only)).map((e) => ({ entry: e }));
 
   return (query: string) => {
     const terminalNodes = lookup(query);
@@ -79,12 +79,12 @@ function makeLookup(entries: readonly FullEntry[], affixes: readonly Affix[]): (
 
 function TerminalTreeNode({ node: { entry } }: { node: TerminalNode }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
-  const tag = entry.tag === undefined ? undefined : <Tag intent="danger">{entry.tag}</Tag>;
+  const tag = entry.obsolete && <Tag intent="danger">obsolete</Tag>;
   return <>
     <Link to={entry.link}>
       <i>{entry.disp}</i>
     </Link>
-    : {tag} ({entry.extra}) "{meaning}"
+    : {tag} ({entry.part}) "{meaning}"
   </>;
 }
 
@@ -103,11 +103,11 @@ function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Af
   let verbs = 0;
   let adjs = 0;
   for (const e of entries) {
-    if (e.part === Part.Noun) {
+    if (e.wordClass === WordClass.Noun) {
       nouns++;
-    } else if (e.part === Part.Verb) {
+    } else if (e.wordClass === WordClass.Verb) {
       verbs++;
-    } else if (e.part === Part.Adjective) {
+    } else if (e.wordClass === WordClass.Adjective) {
       adjs++;
     }
   }
@@ -116,11 +116,11 @@ function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Af
   let verbAffixes = 0;
   let adjAffixes = 0;
   for (const a of affixes) {
-    if (a.applies === Part.Noun) {
+    if (a.applies === WordClass.Noun) {
       nounAffixes++;
-    } else if (a.applies === Part.Verb) {
+    } else if (a.applies === WordClass.Verb) {
       verbAffixes++;
-    } else if (a.applies === Part.Adjective) {
+    } else if (a.applies === WordClass.Adjective) {
       adjAffixes++;
     }
   }

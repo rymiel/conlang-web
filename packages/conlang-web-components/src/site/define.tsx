@@ -18,12 +18,12 @@ import {
 
 function Terminal({ entry }: { entry: FullEntry }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
-  const tag = entry.tag === undefined ? undefined : <Tag intent="danger">{entry.tag}</Tag>;
+  const tag = entry.obsolete && <Tag intent="danger">obsolete</Tag>;
   return <>
     <Link to={entry.link}>
       <i>{entry.disp}</i>
     </Link>
-    : {tag} ({entry.extra}) "{meaning}"
+    : {tag} ({entry.part}) "{meaning}"
   </>;
 }
 
@@ -31,7 +31,7 @@ function useDirectReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
   const lookup = useMemo(
     () =>
       (query: string): ReverseResult => {
-        const found = entries.filter((e) => e.sol === query);
+        const found = entries.filter((e) => e.lemma === query);
         return { items: found.map((entry) => <Terminal key={entry.hash} entry={entry} />), entries: found };
       },
     [entries],
@@ -46,9 +46,9 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
     () =>
       entries.map((e) => ({
         key: e.hash,
-        label: `"${e.sol}"`,
-        word: e.sol,
-        link: uri`/reverse/${e.sol}`,
+        label: `"${e.lemma}"`,
+        word: e.lemma,
+        link: uri`/reverse/${e.lemma}`,
         entry: e,
       })),
     [entries],

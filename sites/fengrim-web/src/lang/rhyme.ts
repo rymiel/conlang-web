@@ -30,7 +30,7 @@ export function useRhymes(): Rhyme[] {
 
   const map = new Map<string, Rhyme>();
   for (const entry of entries) {
-    for (const rhyme of syllables(entry.sol)) {
+    for (const rhyme of syllables(entry.lemma)) {
       map.set(KEYS.map((key) => rhyme[key]).join("|"), rhyme);
     }
   }

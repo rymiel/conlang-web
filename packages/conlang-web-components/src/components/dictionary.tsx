@@ -10,7 +10,7 @@ import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
 import { entryHasMatch } from "./wordSelect";
 
-type DictionaryRowKey = "index" | "eng" | "trans" | "extra" | "phonetic";
+type DictionaryRowKey = "index" | "eng" | "trans" | "part" | "phonetic";
 export type DictionaryRowValues = {
   readonly [K in DictionaryRowKey]: ReactNode;
 };
@@ -35,10 +35,10 @@ export function Meanings({ meanings }: { meanings: Meaning[] }) {
   });
 }
 
-export function ExtraCell({ entry }: { entry: FullEntry }) {
+export function PartCell({ entry }: { entry: FullEntry }) {
   const { config } = useData();
-  const name = config.parts[entry.extra];
-  const text = entry.class ? `${entry.extra}-${entry.class}` : entry.extra;
+  const name = config.parts[entry.part];
+  const text = entry.class ? `${entry.part}-${entry.class}` : entry.part;
 
   if (name) {
     return <abbr title={name.replace("%", entry.class ?? "")}>{text}</abbr>;
@@ -54,14 +54,14 @@ function defaultRowValues(e: FullEntry): DictionaryRowValues {
       <Meanings meanings={e.meanings} />
     </span>,
     trans: <i>{e.disp}</i>,
-    extra: <ExtraCell entry={e} />,
+    part: <PartCell entry={e} />,
     phonetic: <span>
       <Phonetic>{e.phonetic}</Phonetic>
     </span>,
   };
 }
 
-function DictionaryRow({ entry, index, eng, trans, extra, phonetic }: DictionaryRowProps) {
+function DictionaryRow({ entry, index, eng, trans, part, phonetic }: DictionaryRowProps) {
   return <tr>
     <td>
       <Link to={entry.link} className="dictionary-row-link">
@@ -80,7 +80,7 @@ function DictionaryRow({ entry, index, eng, trans, extra, phonetic }: Dictionary
     </td>
     <td>
       <Link to={entry.link} className="dictionary-row-link">
-        {extra}
+        {part}
       </Link>
     </td>
     <td className="dictionary-pronunciation">
@@ -126,7 +126,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
           <th>#</th>
           <th>English</th>
           <th>{language}</th>
-          <th>Extra</th>
+          <th>Part</th>
           <th className="dictionary-pronunciation">Pronunciation</th>
         </tr>
       </thead>

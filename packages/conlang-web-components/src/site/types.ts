@@ -3,7 +3,7 @@ import { FC, ReactElement, ReactNode } from "react";
 import { Params, RouteObject } from "react-router-dom";
 
 import { ApiClient } from "../api";
-import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord } from "../apiTypes";
+import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields } from "../apiTypes";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
 import { KeyValue } from "../providers/config";
@@ -20,6 +20,7 @@ export interface LangConfigFields {}
 export interface BaseEntry extends Omit<ApiWord, "meanings" | "sections"> {
   link: string;
   index: number;
+  stored: ApiWord;
 
   meanings: FullMeaning[];
   sections: FullSection[];
@@ -34,7 +35,6 @@ export interface FullEntry extends BaseEntry, LangEntryFields {
 }
 
 export interface FullMeaning extends Omit<ApiMeaning, "sections"> {
-  prefix?: string;
   sections: FullSection[];
 }
 
@@ -62,11 +62,16 @@ export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Pick<FullEntry, "disp"> & LangEntryFields;
 
-export type BasicWord = Pick<ApiWord, "sol" | "extra">;
+export type BasicWord = Pick<ApiWord, "lemma" | "part">;
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
 
-export type EditField = readonly [key: "ex", placeholder: string];
+export interface EditField {
+  readonly key: string;
+  readonly placeholder: string;
+  readonly show?: (value: unknown) => string;
+  readonly read?: (text: string) => unknown;
+}
 
 export interface ReverseResult {
   readonly items: readonly ReactNode[];
@@ -90,7 +95,7 @@ export interface EntryStatus {
 export interface NewWordExtra {
   readonly fields?: ReactNode;
   readonly content?: ReactNode;
-  readonly data: { readonly ex?: string };
+  readonly data: Readonly<Partial<LangWordFields>>;
 }
 
 export interface ValidationCandidate {
@@ -133,8 +138,8 @@ export interface BaseSiteDefinition {
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;
-  readonly draftClass?: (sol: string, extra: string) => string | null;
-  readonly useNewWordExtra?: (sol: string, extra: string) => NewWordExtra;
+  readonly draftClass?: (lemma: string, part: string) => string | null;
+  readonly useNewWordExtra?: (lemma: string, part: string) => NewWordExtra;
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];

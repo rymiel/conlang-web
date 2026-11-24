@@ -1,11 +1,11 @@
 import { FullEntry, useData } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
-import { markStress, separateRoot } from "lang/extra";
 import { applyFromSeparatedRoot } from "lang/inflection";
+import { markStress, separateRoot } from "lang/paradigm";
 
 export interface InflEntry {
-  sol: string;
+  word: string;
   old: boolean;
   form: number;
   original: FullEntry;
@@ -16,20 +16,18 @@ export function useInflEntries() {
   return useMemo(() => {
     const infls: InflEntry[] = [];
     for (const i of entries) {
-      if (i.part === null) continue;
+      if (i.paradigm === null) continue;
 
-      if (i.ex) {
-        const ex = i.ex.split(",");
-        const old = ex.length / 2;
-
-        ex.forEach((f, fi) => infls.push({ sol: f, form: fi % old, original: i, old: fi >= old }));
+      if (i.irregular) {
+        i.irregular.current.forEach((f, fi) => infls.push({ word: f, form: fi, original: i, old: false }));
+        i.irregular.old.forEach((f, fi) => infls.push({ word: f, form: fi, original: i, old: true }));
       } else {
-        const s = separateRoot(i.sol, i.part);
+        const s = separateRoot(i.lemma, i.paradigm);
         if (s === null) throw new Error("Failed to separate root");
 
         const forms = applyFromSeparatedRoot(s, markStress(i), config.normalize);
-        forms.cur.forEach((f, fi) => infls.push({ sol: f, form: fi, original: i, old: false }));
-        forms.old.forEach((f, fi) => infls.push({ sol: f, form: fi, original: i, old: true }));
+        forms.cur.forEach((f, fi) => infls.push({ word: f, form: fi, original: i, old: false }));
+        forms.old.forEach((f, fi) => infls.push({ word: f, form: fi, original: i, old: true }));
       }
     }
     return infls;

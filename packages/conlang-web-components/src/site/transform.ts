@@ -4,7 +4,7 @@ import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
 import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { configOrEmpty, DEFAULT_KEY_VALUE } from "../providers/config";
-import { entrySort, prefixSplit } from "../providers/dictionary";
+import { entrySort } from "../providers/dictionary";
 import { uri } from "../util";
 import { BaseEntry, BasicWord, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction } from "./types";
 
@@ -29,20 +29,19 @@ export function createTransformConfig(languageConfig: LanguageConfigFunction): (
 
 export function transformEntries<T extends object>(d: ApiDictionary, derive: (word: ApiWord) => T): (BaseEntry & T)[] {
   const mMeanings = d.meanings.map((meaning) => {
-    const [prefix, eng] = prefixSplit(meaning.eng);
     const sections = meaning.sections.map((s) => d.sections.find((j) => j.hash === s)!);
-    return { ...meaning, eng, prefix, sections };
+    return { ...meaning, sections };
   });
   const mWords = d.words
     .map((word) => {
       const sections = word.sections.map((s) => d.sections.find((j) => j.hash === s)!);
       const meanings = word.meanings.map((s) => mMeanings.find((j) => j.hash === s)!);
-      return { ...word, ...derive(word), sections, meanings };
+      return { ...word, ...derive(word), stored: word, sections, meanings };
     })
     .sort(entrySort);
   return mWords.map((word, idx) => {
-    const matching = mWords.filter((j) => j.sol === word.sol);
-    const link = matching.length === 1 ? uri`/w/${word.sol}` : uri`/w/${word.sol}/${matching.indexOf(word) + 1}`;
+    const matching = mWords.filter((j) => j.lemma === word.lemma);
+    const link = matching.length === 1 ? uri`/w/${word.lemma}` : uri`/w/${word.lemma}/${matching.indexOf(word) + 1}`;
     return { ...word, link, index: idx + 1 };
   });
 }
@@ -54,8 +53,8 @@ export function createTransformDictionary(
   return (lang, d) =>
     transformEntries(d, (word) => {
       const flags = transcriptionFlags(word);
-      const phonemic = lang.phonemic(word.sol, flags);
-      const phonetic = lang.phonetic(word.sol, flags);
+      const phonemic = lang.phonemic(word.lemma, flags);
+      const phonetic = lang.phonetic(word.lemma, flags);
       return { ...deriveFields(word, lang), phonemic, phonetic };
     });
 }

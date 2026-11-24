@@ -52,7 +52,7 @@ function RhymeDialog({ match, close }: { match: RhymeMatch | null; close: () => 
 
   const map = new Map<string, FullEntry[]>();
   for (const entry of entries) {
-    for (const rhyme of syllables(entry.sol)) {
+    for (const rhyme of syllables(entry.lemma)) {
       if (rhymeMatches(rhyme, match)) {
         const key = rhymeMatchToString(invertRhymeMatch(rhyme, match), { alwaysInitial: true });
         map.set(key, [...(map.get(key) ?? []), entry]);

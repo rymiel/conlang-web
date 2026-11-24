@@ -45,7 +45,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
   const romanize = useRomanize();
   const r = lexeme(romanize(e.phonetic));
   if (m) {
-    const t = lexeme(m.sol);
+    const t = lexeme(m.lemma);
     target = <Link to={m.link}>{t}</Link>;
     status =
       t === r ? <Icon intent="success" icon="tick" size={20} /> : <Icon intent="danger" icon="cross" size={20} />;
@@ -75,7 +75,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
     }
     to={<Phonetic>{e.phonetic}</Phonetic>}
     roman={roman}
-    target={add ? <Link to={MODERN + uri`/new?sol=${roman}`}>[ + ]</Link> : undefined}
+    target={add ? <Link to={MODERN + uri`/new?lemma=${roman}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}
     mfrom={meaning(e.meanings)}
   />;
@@ -84,7 +84,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
 function EmptyModernEntry({ to: m, status }: { to: BaseEntry; status?: ReactNode }) {
   return <Row
     roman={<Link to={uri`/new?fid=${m.hash}`}>[ + ]</Link>}
-    target={<Link to={m.link}>{m.sol}</Link>}
+    target={<Link to={m.link}>{m.lemma}</Link>}
     mto={meaning(m.meanings)}
     status={status}
   />;
@@ -102,14 +102,14 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
           case Modern.NO:
             return <EmptyProtoEntry key={e.hash} from={e} />;
           case Modern.YES: {
-            const m = modern.find((m) => m.hash === e.ex);
+            const m = modern.find((m) => m.hash === e.modern);
             return e.mod == Modern.YES && <Entry key={e.hash} from={e} to={m} />;
           }
         }
       })}
     {modern.map(
       (m) =>
-        !proto.some((e) => m.hash === e.ex) && <EmptyModernEntry
+        !proto.some((e) => m.hash === e.modern) && <EmptyModernEntry
           key={m.hash}
           to={m}
           status={<Icon icon="help" size={20} />}

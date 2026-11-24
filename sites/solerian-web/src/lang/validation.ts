@@ -12,8 +12,8 @@ import { useMemo } from "react";
 import { applyDestress } from "lang/inflection";
 import { useInflEntries } from "lang/inflEntries";
 
-function isAffix(sol: string): boolean {
-  return sol.includes("-");
+function isAffix(lemma: string): boolean {
+  return lemma.includes("-");
 }
 
 export function useValidationCandidates(): readonly ValidationCandidate[] {
@@ -22,21 +22,21 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
   return useMemo(
     () => [
       ...entries
-        .filter((e) => !isAffix(e.sol))
+        .filter((e) => !isAffix(e.lemma))
         .map((e) => ({
           key: e.hash,
-          label: `"${e.sol}"`,
-          word: e.sol,
-          link: uri`/reverse/${e.sol}`,
+          label: `"${e.lemma}"`,
+          word: e.lemma,
+          link: uri`/reverse/${e.lemma}`,
           entry: e,
         })),
       ...infl
-        .filter((i) => !i.old && !isAffix(i.sol))
+        .filter((i) => !i.old && !isAffix(i.word))
         .map((i) => ({
           key: `"${i.original.hash}"-${i.form}`,
-          label: `"${i.sol}" (${i.form} of ${i.original.sol})`,
-          word: i.sol,
-          link: uri`/reverse/${i.sol}`,
+          label: `"${i.word}" (${i.form} of ${i.original.lemma})`,
+          word: i.word,
+          link: uri`/reverse/${i.word}`,
         })),
     ],
     [entries, infl],
@@ -44,20 +44,20 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
 }
 
 function normalizationFailure(entry: BasicWord, normalize: WordTransform): string | null {
-  if (entry.extra.includes("NAME")) {
+  if (entry.part.includes("NAME")) {
     return null; // Skip onomatonyms for now
   }
-  const norm = normalize(entry.sol);
-  if (entry.extra === "conj." || entry.extra === "postpos.") {
+  const norm = normalize(entry.lemma);
+  if (entry.part === "conj." || entry.part === "postpos.") {
     // TODO(rymiel): special normalization for these words which are allowed to lack stress?
-    if (norm.replaceAll("à", "a") === entry.sol) {
+    if (norm.replaceAll("à", "a") === entry.lemma) {
       return null; // Allow conjunctions and postpositions to have no full vowels
     }
-    if (applyDestress(norm) === entry.sol) {
+    if (applyDestress(norm) === entry.lemma) {
       return null; // Allow conjunctions and postpositions to not mark stress on the first syllable
     }
   }
-  if (norm === entry.sol) {
+  if (norm === entry.lemma) {
     return null;
   }
 

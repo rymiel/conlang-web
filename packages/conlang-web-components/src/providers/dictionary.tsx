@@ -4,8 +4,8 @@ export interface Meaning {
 }
 
 interface SortableEntry {
-  extra: string;
-  tag?: string;
+  part: string;
+  obsolete?: boolean;
   meanings: Meaning[];
 }
 
@@ -20,9 +20,9 @@ export function prefixSplit(eng: string): [prefix: string | undefined, rest: str
 }
 
 export const entrySort = (a: SortableEntry, b: SortableEntry): number => {
-  if (a.tag === undefined && b.tag !== undefined) return -1;
-  if (a.tag !== undefined && b.tag === undefined) return 1;
-  let f = compare(a.extra, b.extra);
+  if (a.obsolete !== true && b.obsolete === true) return -1;
+  if (a.obsolete === true && b.obsolete !== true) return 1;
+  let f = compare(a.part, b.part);
   if (f !== 0) return f;
   for (let i = 0; i < a.meanings.length && i < b.meanings.length; i++) {
     f = compare(a.meanings[i]?.eng ?? "", b.meanings[i]?.eng ?? "");

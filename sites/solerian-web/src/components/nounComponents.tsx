@@ -3,13 +3,13 @@ import { Abbr, Phonetic, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
-import { Part } from "lang/extra";
 import { FORM_NAMES, formsFromEntry, InflectableEntry, POSS_FORMS, POSS_SUFFIXES } from "lang/inflection";
+import { Paradigm } from "lang/paradigm";
 
 function PossTableEntry({ word }: { word: DisplayWord }) {
   return <td>
     <span className="dual-script">
-      <i>{word.sol}</i>
+      <i>{word.form}</i>
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
@@ -26,17 +26,17 @@ function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: bool
   const key = old ? "old" : "cur";
   const map = zip(
     POSS_FORMS[key],
-    POSS_SUFFIXES[key].map((suffix) => populate(config.normalize(`${word.sol}${suffix}`), true)),
+    POSS_SUFFIXES[key].map((suffix) => populate(config.normalize(`${word.form}${suffix}`), true)),
   );
 
   return <td>
     <span className="dual-script">
       {stress ? (
         <a onClick={() => setOpen(true)}>
-          <i>{word.sol}</i>
+          <i>{word.form}</i>
         </a>
       ) : (
-        <i>{word.sol}</i>
+        <i>{word.form}</i>
       )}
       <span lang="x-sol">{word.script}</span>
     </span>
@@ -48,7 +48,7 @@ function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: bool
       onClose={() => setOpen(false)}
       title={
         <>
-          Possessive forms of <i>{word.sol}</i> {old && <Tag intent="warning">old forms</Tag>}
+          Possessive forms of <i>{word.form}</i> {old && <Tag intent="warning">old forms</Tag>}
         </>
       }
     >
@@ -71,7 +71,7 @@ function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: bool
 export function NounTable({ forms, stress, old }: { forms: readonly string[]; stress: boolean; old: boolean }) {
   const populate = usePopulateDualInfo();
   const infos = forms.map((i) => populate(i, stress));
-  const map = zip(FORM_NAMES[Part.Noun], infos);
+  const map = zip(FORM_NAMES[Paradigm.Noun], infos);
 
   return <HTMLTable compact bordered className="inflection">
     <thead>
@@ -113,7 +113,7 @@ export function NounTable({ forms, stress, old }: { forms: readonly string[]; st
 
 export function NounInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms, stress] = formsFromEntry(entry, Part.Noun, config.normalize);
+  const [forms, stress] = formsFromEntry(entry, Paradigm.Noun, config.normalize);
 
   return <>
     <NounTable forms={forms.cur} stress={stress} old={false} />

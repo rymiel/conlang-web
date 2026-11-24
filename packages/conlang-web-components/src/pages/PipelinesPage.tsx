@@ -1340,7 +1340,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const chosen = current === null ? "" : (sources[current] ?? "");
   const source = chosen !== current && chosen in draft.pipelines ? chosen : null;
 
-  const rowInputs = useMemo(() => entries.map((e) => ({ key: e.hash, text: e.sol })), [entries]);
+  const rowInputs = useMemo(() => entries.map((e) => ({ key: e.hash, text: e.lemma })), [entries]);
   const blocked =
     current === null
       ? null

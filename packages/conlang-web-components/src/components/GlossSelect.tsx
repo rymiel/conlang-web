@@ -23,11 +23,11 @@ export default function GlossSelect({
 }) {
   return <WordSelect
     onSelect={(t) => {
-      const suffix = t.sol.startsWith("-");
+      const suffix = t.lemma.startsWith("-");
       const separator = suffix ? "" : " ";
       const append = (a: string, b: string) => `${a.trimEnd()}${separator}${b}`.trimStart();
 
-      let src = t.sol.replaceAll(" ", "_");
+      let src = t.lemma.replaceAll(" ", "_");
       let eng = t.gloss ?? normalizeEng(t.meanings[0]?.eng ?? "?");
       if (suffix) eng = `-${eng}`;
       if (t.hash === active) src = `*${src}`;

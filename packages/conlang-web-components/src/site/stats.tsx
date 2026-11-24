@@ -45,10 +45,10 @@ export function columns<T>(arr: T[], n: number): T[][] {
 export function PartsContent() {
   const { entries } = useData();
 
-  const extraTally: Record<string, number> = {};
+  const partTally: Record<string, number> = {};
 
   for (const e of entries) {
-    increment(extraTally, e.extra);
+    increment(partTally, e.part);
   }
 
   return <div className="stats-section stats-general">
@@ -56,11 +56,11 @@ export function PartsContent() {
       <H4>Parts</H4>
       <HTMLTable compact striped>
         <tbody>
-          {Object.keys(extraTally)
+          {Object.keys(partTally)
             .sort()
             .map((i) => <tr key={i}>
               <td>{i}</td>
-              <td>{extraTally[i]}</td>
+              <td>{partTally[i]}</td>
             </tr>)}
         </tbody>
         <tfoot>
@@ -98,7 +98,7 @@ function MatchDialog({
 
   const matching: Set<FullEntry> = new Set();
   for (const entry of entries) {
-    for (const syll of syllables(entry.sol)) {
+    for (const syll of syllables(entry.lemma)) {
       if (slotMatches(syll, match)) {
         matching.add(entry);
       }
@@ -121,7 +121,7 @@ export function SyllableContent({ slots, syllables, matchName }: SyllableContent
 
   const tallies = slots.map((): Record<string, number> => ({}));
   for (const entry of entries) {
-    for (const syll of syllables(entry.sol)) {
+    for (const syll of syllables(entry.lemma)) {
       slots.forEach((slot, i) => increment(tallies[i], syll[slot.key]));
     }
   }

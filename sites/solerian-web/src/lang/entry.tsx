@@ -6,20 +6,20 @@ import { NounInfo } from "components/nounComponents";
 import { PronounInfo } from "components/pronounComponents";
 import { VerbInfo } from "components/verbComponents";
 
-import { determinePattern, Part, partOfExtra, patternNames, separateRoot } from "./extra";
 import { FORM_NAMES, InflectableEntry } from "./inflection";
+import { determinePattern, Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
-  return [["part", entry.part === null ? null : Part[entry.part]]];
+  return [["paradigm", entry.paradigm === null ? null : Paradigm[entry.paradigm]]];
 }
 
 export function EntryContent({ entry }: { entry: FullEntry }) {
   let table;
-  if (entry.part === Part.Noun) {
+  if (entry.paradigm === Paradigm.Noun) {
     table = <NounInfo entry={entry} />;
-  } else if (entry.part === Part.Verb) {
+  } else if (entry.paradigm === Paradigm.Verb) {
     table = <VerbInfo entry={entry} />;
-  } else if (entry.part === Part.Pronoun) {
+  } else if (entry.paradigm === Paradigm.Pronoun) {
     table = <PronounInfo entry={entry} />;
   } else {
     return null;
@@ -31,62 +31,59 @@ export function EntryContent({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function draftClass(sol: string, extra: string): string | null {
-  return determinePattern(sol, partOfExtra(extra));
+export function draftClass(lemma: string, part: string): string | null {
+  return determinePattern(lemma, paradigmOf(part));
 }
 
-export function useNewWordExtra(sol: string, extra: string): NewWordExtra {
+export function useNewWordExtra(lemma: string, part: string): NewWordExtra {
   const [showEx, setShowEx] = useState(false);
-  const [edited, setEdited] = useState<{ part: Part; forms: string[] } | null>(null);
-  const part = partOfExtra(extra);
+  const [edited, setEdited] = useState<{ paradigm: Paradigm; forms: string[] } | null>(null);
+  const paradigm = paradigmOf(part);
   const exForms =
-    !showEx || part === null
+    !showEx || paradigm === null
       ? []
-      : edited?.part === part
+      : edited?.paradigm === paradigm
         ? edited.forms
-        : Array<string>(FORM_NAMES[part].length * 2).fill("");
+        : Array<string>(FORM_NAMES[paradigm].length * 2).fill("");
   const setForm = (index: number, value: string) => {
-    if (part === null) return;
-    setEdited({ part, forms: exForms.map((f, fi) => (fi === index ? value : f)) });
+    if (paradigm === null) return;
+    setEdited({ paradigm, forms: exForms.map((f, fi) => (fi === index ? value : f)) });
   };
-  const pattern = determinePattern(sol, part);
-  const names = patternNames(part, pattern);
+  const pattern = determinePattern(lemma, paradigm);
+  const names = patternNames(paradigm, pattern);
 
-  const entry: InflectableEntry = {
-    part,
-    extra,
-    sol,
-    ex: exForms.length === 0 ? undefined : exForms.join(","),
-  };
-  const valid = (part === null ? false : separateRoot(sol, part) !== null) || exForms.length > 0;
+  const half = exForms.length / 2;
+  const irregular = exForms.length === 0 ? undefined : { current: exForms.slice(0, half), old: exForms.slice(half) };
+  const entry: InflectableEntry = { paradigm, part, lemma, irregular };
+  const valid = (paradigm === null ? false : separateRoot(lemma, paradigm) !== null) || exForms.length > 0;
 
   const content = <>
-    {names !== null && part !== null && <p>
-      Pattern {names[0]} {Part[part].toLowerCase()}
+    {names !== null && paradigm !== null && <p>
+      Pattern {names[0]} {Paradigm[paradigm].toLowerCase()}
       <br />
-      Old class {names[1]} {Part[part].toLowerCase()}
+      Old class {names[1]} {Paradigm[paradigm].toLowerCase()}
       <br />
       {names[2]}
     </p>}
-    {showEx && part === null && <p className={Classes.TEXT_MUTED}>
-      <i>This "Extra" value can't be exceptional.</i>
+    {showEx && paradigm === null && <p className={Classes.TEXT_MUTED}>
+      <i>This part can't be exceptional.</i>
     </p>}
-    {showEx && part !== null && <div className="exceptional-forms">
+    {showEx && paradigm !== null && <div className="exceptional-forms">
       <div>
-        {FORM_NAMES[part].map((i, j) => <FormGroup key={i} label={i} inline className="exceptional-form">
+        {FORM_NAMES[paradigm].map((i, j) => <FormGroup key={i} label={i} inline className="exceptional-form">
           <InputGroup placeholder={i} onValueChange={(v) => setForm(j, v)} />
         </FormGroup>)}
       </div>
       <div>
-        {FORM_NAMES[part].map((i, j) => <FormGroup key={i} label={`old ${i}`} inline className="exceptional-form">
-          <InputGroup placeholder={`old ${i}`} onValueChange={(v) => setForm(j + FORM_NAMES[part].length, v)} />
+        {FORM_NAMES[paradigm].map((i, j) => <FormGroup key={i} label={`old ${i}`} inline className="exceptional-form">
+          <InputGroup placeholder={`old ${i}`} onValueChange={(v) => setForm(j + FORM_NAMES[paradigm].length, v)} />
         </FormGroup>)}
       </div>
     </div>}
-    {valid && part === Part.Noun && <NounInfo entry={entry} />}
-    {valid && part === Part.Verb && <VerbInfo entry={entry} />}
-    {valid && part === Part.Pronoun && <PronounInfo entry={entry} />}
-    {!valid && part !== null && <Tag size="large" intent="danger">
+    {valid && paradigm === Paradigm.Noun && <NounInfo entry={entry} />}
+    {valid && paradigm === Paradigm.Verb && <VerbInfo entry={entry} />}
+    {valid && paradigm === Paradigm.Pronoun && <PronounInfo entry={entry} />}
+    {!valid && paradigm !== null && <Tag size="large" intent="danger">
       Invalid form
     </Tag>}
   </>;
@@ -100,6 +97,6 @@ export function useNewWordExtra(sol: string, extra: string): NewWordExtra {
       label="Exceptional"
     />,
     content,
-    data: { ex: entry.ex },
+    data: { irregular },
   };
 }

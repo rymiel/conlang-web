@@ -12,13 +12,15 @@ import {
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { Modern, MODERN } from "./modern";
+import { Modern, MODERN, readModern, showModern } from "./modern";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
   return [["mod", Modern[entry.mod]]];
 }
 
-export const EXTRA_EDIT_FIELDS: readonly EditField[] = [["ex", "Fengrim ID"]];
+export const EXTRA_EDIT_FIELDS: readonly EditField[] = [
+  { key: "modern", placeholder: "Fengrim ID", show: showModern, read: readModern },
+];
 
 export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
   switch (entry.mod) {
@@ -29,7 +31,7 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
           intent: "success",
           title: "linked to modern word",
           label: "Go to modern entry",
-          href: MODERN + uri`/id/${entry.ex}`,
+          href: MODERN + uri`/id/${entry.modern}`,
         },
       ];
     case Modern.NO:
@@ -41,7 +43,7 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
   }
 }
 
-export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
+export function useNewWordExtra(lemma: string, _part: string): NewWordExtra {
   const { config: lang } = useData();
   const [query, _] = useSearchParams();
   const [fid, setFid] = useState(query.get("fid") ?? "");
@@ -50,9 +52,9 @@ export function useNewWordExtra(sol: string, _extra: string): NewWordExtra {
     fields: <>
       <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
       <span>
-        <Phonemic>{lang.phonemic(sol)}</Phonemic>
+        <Phonemic>{lang.phonemic(lemma)}</Phonemic>
       </span>
     </>,
-    data: { ex: fid === "" ? undefined : fid },
+    data: { modern: readModern(fid) },
   };
 }

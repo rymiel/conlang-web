@@ -8,11 +8,12 @@ export interface ApiBase {
   updated_at: string;
 }
 
-export interface ApiWord extends ApiBase {
-  sol: string;
-  extra: string;
-  tag?: string;
-  ex?: string;
+export interface LangWordFields {}
+
+export interface ApiWord extends ApiBase, LangWordFields {
+  lemma: string;
+  part: string;
+  obsolete?: boolean;
   gloss?: string;
   meanings: string[];
   sections: string[];
@@ -20,7 +21,19 @@ export interface ApiWord extends ApiBase {
 
 export interface ApiMeaning extends ApiBase {
   eng: string;
+  prefix?: string;
   sections: string[];
+}
+
+export type ServerField = keyof ApiBase | "meanings" | "sections";
+
+const SERVER_FIELDS: readonly string[] = ["hash", "created_at", "updated_at", "meanings", "sections"];
+
+export function clientFields<T extends ApiBase>(record: T): Omit<T, ServerField> {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !SERVER_FIELDS.includes(key))) as Omit<
+    T,
+    ServerField
+  >;
 }
 
 export interface ApiSection extends ApiBase {

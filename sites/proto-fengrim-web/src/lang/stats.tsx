@@ -50,7 +50,7 @@ function ToneSplitContent() {
   };
 
   for (const entry of entries) {
-    for (const syll of syllables(entry.sol)) {
+    for (const syll of syllables(entry.lemma)) {
       let contour: "R" | "F" | "N";
       if (syll.suffix === "ʔ") contour = "R";
       else if (syll.suffix === "s") contour = "F";

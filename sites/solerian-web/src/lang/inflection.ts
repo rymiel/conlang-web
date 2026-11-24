@@ -1,10 +1,10 @@
 import { gsub, sub, SubMap, WordTransform } from "@rymiel/conlang-web-components";
 
-import { markStress, Part, Patterns, SeparatedRoot, separateRoot } from "lang/extra";
+import { markStress, Paradigm, Patterns, SeparatedRoot, separateRoot } from "lang/paradigm";
 
 export const FORM_NAMES = {
-  [Part.Noun]: ["nom_sg", "acc_sg", "gen_sg", "nom_pl", "acc_pl", "gen_pl"] as const,
-  [Part.Verb]: [
+  [Paradigm.Noun]: ["nom_sg", "acc_sg", "gen_sg", "nom_pl", "acc_pl", "gen_pl"] as const,
+  [Paradigm.Verb]: [
     "inf",
     "ger",
     "1sg_prs",
@@ -21,15 +21,15 @@ export const FORM_NAMES = {
     "3pl_pst",
     "imp",
   ] as const,
-  [Part.Pronoun]: ["nom", "acc", "gen"] as const,
+  [Paradigm.Pronoun]: ["nom", "acc", "gen"] as const,
 };
-export type FormNames<P extends Part> = (typeof FORM_NAMES)[P][number];
+export type FormNames<P extends Paradigm> = (typeof FORM_NAMES)[P][number];
 
 type SlotStrings<Tuple extends readonly [...unknown[]]> = {
   [Index in keyof Tuple]: string;
 };
 export type Forms = {
-  readonly [P in Part]: {
+  readonly [P in Paradigm]: {
     readonly [T in Patterns[P]]: {
       readonly cur: SlotStrings<(typeof FORM_NAMES)[P]>;
       readonly old: SlotStrings<(typeof FORM_NAMES)[P]>;
@@ -40,7 +40,7 @@ export type GenericForms = { cur: string[]; old: string[] };
 
 // prettier-ignore
 const FORM_SUFFIXES: Forms = {
-  [Part.Noun]: {
+  [Paradigm.Noun]: {
     "1": {cur: ["àt", "en", "i", "àtún", "ent", "is"],
           old: ["àt", "en", "is", "àtún", "etin", "iis"]},
     "2": {cur: ["àd", "ein", "i", "ánd", "end", "is"],
@@ -60,7 +60,7 @@ const FORM_SUFFIXES: Forms = {
     "9": {cur: ["r", "ren", "ir", "àr", "rins", "rir"],
           old: ["r", "rin", "ràr", "àr", "rinse", "riser"]},
   },
-  [Part.Verb]: {
+  [Paradigm.Verb]: {
     "1": {cur: ["élus", "érà", "<à", "eké", "éts", "án", "áig", "áste", "é", "élg", "ésa", "àmó", "ánà", "ánà", "í"],
           old: ["élus", "érà", "<à", "eké", "ités", "amét", "anég", "anés", "ét", "ég", "ésa", "ámo", "ánà", "ánà", "í"]},
     "2": {cur: ["las", "lar", "lý", "laké", "láts", "lánt", "lànég", "láns", "ld", "leg", "lsa", "làmo", "lànà", "lànà", "li"],
@@ -84,7 +84,7 @@ const FORM_SUFFIXES: Forms = {
     "5": {cur: ["lus", "là", "r", "lék", "léts", "lán", "láig", "lást", "re", "reg", "ras", "làmo", "lànà", "lànà", "lí"],
           old: ["lus", "là", "r", "lék", "léts", "lát", "lág", "lás", "ret", "reg", "ras", "làmo", "lànà", "lona", "lí"]},
   },
-  [Part.Pronoun]: {},
+  [Paradigm.Pronoun]: {},
 };
 
 export const POSS_SUFFIXES = {
@@ -122,21 +122,21 @@ const applyLaxStress = (word: string): string => sub(applyDestress(word), APPLY_
 const applyMarkStress = (word: string): string => sub(applyDestress(word), STRESS_MARKERS);
 
 type UnknownForms = {
-  readonly [T in Patterns[Part]]?: GenericForms;
+  readonly [T in Patterns[Paradigm]]?: GenericForms;
 };
 function applyFrom(
   baseRoot: string,
   ending: string,
   special: string,
-  part: Part,
-  pattern: Patterns[Part],
+  paradigm: Paradigm,
+  pattern: Patterns[Paradigm],
   markStress: boolean,
   normalize: WordTransform,
 ): GenericForms {
   const stressSuffix = isStressed(ending) || fullVowelCount(baseRoot) == 0;
-  const suffixes = (FORM_SUFFIXES[part] as UnknownForms)[pattern];
+  const suffixes = (FORM_SUFFIXES[paradigm] as UnknownForms)[pattern];
   if (suffixes === undefined) {
-    throw new Error(`Pattern ${pattern} does not belong to part ${part}`);
+    throw new Error(`Pattern ${pattern} does not belong to paradigm ${paradigm}`);
   }
   const mapSuffix = (suffix: string): string => {
     const stressFirst = suffix.startsWith("<");
@@ -176,7 +176,7 @@ function applyFrom(
 }
 
 export function applyFromSeparatedRoot(
-  { match, part, type }: SeparatedRoot,
+  { match, paradigm, type }: SeparatedRoot,
   markStress: boolean,
   normalize: WordTransform,
 ): GenericForms {
@@ -185,43 +185,49 @@ export function applyFromSeparatedRoot(
   const root = word.slice(0, -cutoff);
   const suffix = word.slice(-cutoff);
   const special = match[2] ?? "";
-  return applyFrom(root, suffix, special, part, type, markStress, normalize);
+  return applyFrom(root, suffix, special, paradigm, type, markStress, normalize);
+}
+
+export interface Irregular {
+  current: string[];
+  old: string[];
 }
 
 export interface InflectableEntry {
-  part: Part | null;
-  extra: string;
-  ex?: string;
-  sol: string;
+  paradigm: Paradigm | null;
+  part: string;
+  irregular?: Irregular;
+  lemma: string;
 }
 export function formsFromEntry(
   entry: InflectableEntry,
-  part: Part,
+  paradigm: Paradigm,
   normalize: WordTransform,
 ): [forms: GenericForms, stress: boolean] {
-  if (entry.part !== part) {
-    throw new Error(`Passed entry is not a ${Part[part]}`);
+  if (entry.paradigm !== paradigm) {
+    throw new Error(`Passed entry is not a ${Paradigm[paradigm]}`);
   }
   // TODO: this is complicated for N+NOUN entries.
   const stress = markStress(entry);
   let forms;
-  if (entry.ex === undefined) {
-    forms = formsFromDirect(entry.sol, stress, part, normalize);
+  if (entry.irregular === undefined) {
+    forms = formsFromDirect(entry.lemma, stress, paradigm, normalize);
   } else {
-    const ex = entry.ex.split(",");
-    forms = {
-      cur: ex.slice(0, ex.length / 2),
-      old: ex.slice(ex.length / 2),
-    };
+    forms = { cur: entry.irregular.current, old: entry.irregular.old };
   }
 
   return [forms, stress];
 }
 
-export function formsFromDirect(word: string, stress: boolean, part: Part, normalize: WordTransform): GenericForms {
-  const s = separateRoot(word, part);
+export function formsFromDirect(
+  word: string,
+  stress: boolean,
+  paradigm: Paradigm,
+  normalize: WordTransform,
+): GenericForms {
+  const s = separateRoot(word, paradigm);
   if (s === null) {
-    throw new Error(`${Part[part]} failed to separate root`);
+    throw new Error(`${Paradigm[paradigm]} failed to separate root`);
   }
 
   return applyFromSeparatedRoot(s, stress, normalize);

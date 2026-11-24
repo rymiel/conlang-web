@@ -33,7 +33,7 @@ function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"
       <Phonetic>{phonetic(current, { nostress: true })}</Phonetic>
     </p>
     <p>
-      <Validity sol={current} />
+      <Validity lemma={current} />
     </p>
     <Divider />
     <ul>

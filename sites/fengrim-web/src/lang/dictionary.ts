@@ -1,23 +1,23 @@
 import { ApiWord, DerivedFields } from "@rymiel/conlang-web-components";
 
-import { Part, partOfExtra } from "./extra";
+import { WordClass, wordClassOf } from "./wordClass";
 
 declare module "@rymiel/conlang-web-components" {
   interface LangEntryFields {
-    part: Part | null;
+    wordClass: WordClass | null;
   }
 }
 
-function displayWord({ extra, sol }: { extra: string; sol: string }): string {
-  if (extra === "root") {
-    return `√${sol}`;
+function displayWord({ part, lemma }: { part: string; lemma: string }): string {
+  if (part === "root") {
+    return `√${lemma}`;
   } else {
-    return sol;
+    return lemma;
   }
 }
 
 export function deriveFields(word: ApiWord): DerivedFields {
-  const part = partOfExtra(word.extra);
+  const wordClass = wordClassOf(word.part);
   const disp = displayWord(word);
-  return { part, disp };
+  return { wordClass, disp };
 }

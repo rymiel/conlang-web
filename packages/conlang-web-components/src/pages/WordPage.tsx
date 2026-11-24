@@ -120,7 +120,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
     }
   }, [highlighted]);
 
-  const partHeader = partName(lang.parts, entry.extra, entry.class);
+  const partHeader = partName(lang.parts, entry.part, entry.class);
 
   return <>
     <H3 className="word-meaning" ref={ref}>
@@ -133,8 +133,8 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
     </H3>
 
     <StatusTags entry={entry} />
-    {entry.tag && <Tag size="large" intent="danger">
-      {entry.tag}
+    {entry.obsolete && <Tag size="large" intent="danger">
+      obsolete
     </Tag>}
     <ol>
       {entry.meanings.map((m) => <li key={m.hash}>
@@ -158,13 +158,13 @@ export default function WordPage() {
   const { entries, config: lang } = useData();
   const { word, num } = useParams() as { word: string; num?: string };
 
-  const matching = entries.filter((e) => e.sol === word);
+  const matching = entries.filter((e) => e.lemma === word);
 
   if (matching.length === 0) {
     return <NonIdealState icon="error" title="Unknown word" description={word} />; // TODO
   }
 
-  const parts = matching.map((i) => shortPartName(lang.parts, i.extra));
+  const parts = matching.map((i) => shortPartName(lang.parts, i.part));
   return <div className="page-content word-page">
     <nav className="word-page-toc">
       <ol>

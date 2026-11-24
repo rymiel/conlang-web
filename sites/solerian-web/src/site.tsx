@@ -3,7 +3,7 @@ import { createApiClient, defineSite, RouteHandle, UserOnly } from "@rymiel/conl
 import { languageConfig } from "lang/config";
 import { deriveFields } from "lang/dictionary";
 import { draftClass, EntryContent, generatedFields, useNewWordExtra } from "lang/entry";
-import { transcriptionFlags } from "lang/extra";
+import { transcriptionFlags } from "lang/paradigm";
 import { useReverseLookup } from "lang/reverse";
 import { STATS_SECTIONS } from "lang/stats";
 import { useValidationCandidates, validateLocal } from "lang/validation";

@@ -4,13 +4,13 @@ import { useState } from "react";
 
 import { NounTable } from "components/nounComponents";
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
-import { Part } from "lang/extra";
 import { FORM_NAMES, formsFromDirect, formsFromEntry, InflectableEntry } from "lang/inflection";
+import { Paradigm } from "lang/paradigm";
 
 function VerbTableEntry({ word }: { word: DisplayWord }) {
   return <td>
     <span className="dual-script">
-      <i>{word.sol}</i>
+      <i>{word.form}</i>
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
@@ -24,13 +24,13 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
   const { config } = useData();
   let forms;
   try {
-    forms = formsFromDirect(word.sol, true, Part.Noun, config.normalize);
+    forms = formsFromDirect(word.form, true, Paradigm.Noun, config.normalize);
   } catch (err) {
     showError(err);
 
     return <td>
       <Tag size="large" intent="danger">
-        Gerund entry for <Code>{word.sol}</Code> failed to render
+        Gerund entry for <Code>{word.form}</Code> failed to render
       </Tag>
     </td>;
   }
@@ -38,7 +38,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
   return <td>
     <span className="dual-script">
       <a onClick={() => setOpen(true)}>
-        <i>{word.sol}</i>
+        <i>{word.form}</i>
       </a>
       <span lang="x-sol">{word.script}</span>
     </span>
@@ -50,7 +50,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
       onClose={() => setOpen(false)}
       title={
         <>
-          Noun forms of gerund <i>{word.sol}</i>
+          Noun forms of gerund <i>{word.form}</i>
         </>
       }
     >
@@ -64,7 +64,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
 export function VerbTable({ forms, old }: { forms: readonly string[]; old: boolean }) {
   const populate = usePopulateDualInfo();
   const infos = forms.map((i) => populate(i));
-  const map = zip(FORM_NAMES[Part.Verb], infos);
+  const map = zip(FORM_NAMES[Paradigm.Verb], infos);
 
   return <>
     <HTMLTable compact bordered className="inflection">
@@ -152,7 +152,7 @@ export function VerbTable({ forms, old }: { forms: readonly string[]; old: boole
 
 export function VerbInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms] = formsFromEntry(entry, Part.Verb, config.normalize);
+  const [forms] = formsFromEntry(entry, Paradigm.Verb, config.normalize);
 
   return <>
     <VerbTable forms={forms.cur} old={false} />

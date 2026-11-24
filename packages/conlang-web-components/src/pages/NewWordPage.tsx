@@ -6,6 +6,7 @@ import { ApiMeaning, ApiWord } from "../apiTypes";
 import PendingFieldset from "../components/PendingFieldset";
 import { Phonetic } from "../components/transcription";
 import { Validity } from "../components/validity";
+import { prefixSplit } from "../providers/dictionary";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName } from "../site/display";
@@ -17,19 +18,20 @@ function Editor({ lang }: { lang: LangConfigData }) {
   const { api, language, draftClass, transcriptionFlags, useNewWordExtra } = useSite();
   const [query, _] = useSearchParams();
   const navigate = useNavigate();
-  const [sol, setSol] = useState(query.get("sol") ?? "");
-  const [extra, setExtra] = useState(query.get("extra") ?? "");
+  const [lemma, setLemma] = useState(query.get("lemma") ?? "");
+  const [part, setPart] = useState(query.get("part") ?? "");
   const [eng, setEng] = useState(query.get("eng") ?? "");
   const [gloss, setGloss] = useState(query.get("gloss") ?? "");
-  const { fields, content, data: extraData } = useNewWordExtra(sol, extra);
+  const { fields, content, data: extraData } = useNewWordExtra(lemma, part);
   const [submitting, runSubmit] = useAction();
 
   const submit = () =>
     runSubmit(async () => {
-      const data = { sol, extra, gloss: gloss === "" ? undefined : gloss, ...extraData };
+      const data = { lemma, part, gloss: gloss === "" ? undefined : gloss, ...extraData };
       const w = await api.lang<ApiWord>("/word", "POST", {}, data);
       for (const meaning of eng.split(";")) {
-        await api.lang<ApiMeaning>("/meaning", "POST", { to: w.hash }, { eng: meaning.trim() });
+        const [prefix, text] = prefixSplit(meaning.trim());
+        await api.lang<ApiMeaning>("/meaning", "POST", { to: w.hash }, { eng: text, prefix });
       }
       await refresh();
       navigate(uri`/edit/${w.hash}`);
@@ -39,27 +41,27 @@ function Editor({ lang }: { lang: LangConfigData }) {
     <PendingFieldset pending={submitting}>
       <p>Creating new entry.</p>
       <ControlGroup vertical className="fit-width">
-        <InputGroup onValueChange={setSol} placeholder={language} defaultValue={sol} />
+        <InputGroup onValueChange={setLemma} placeholder={language} defaultValue={lemma} />
         <HTMLSelect
           onChange={(e) => {
-            setExtra(e.currentTarget.value);
+            setPart(e.currentTarget.value);
           }}
-          defaultValue={extra}
+          defaultValue={part}
           fill
         >
-          <option value="">Extra</option>
+          <option value="">Part</option>
           {Object.keys(lang.parts).map((k) => <option key={k} value={k}>
-            {partName(lang.parts, k, draftClass(sol, k))}
+            {partName(lang.parts, k, draftClass(lemma, k))}
           </option>)}
         </HTMLSelect>
         <InputGroup onValueChange={setEng} placeholder="Translation" defaultValue={eng} />
         <InputGroup onValueChange={setGloss} placeholder="Gloss" defaultValue={gloss} />
         {fields}
         <span>
-          <Phonetic>{lang.phonetic(sol, transcriptionFlags({ sol, extra }))}</Phonetic>
+          <Phonetic>{lang.phonetic(lemma, transcriptionFlags({ lemma, part }))}</Phonetic>
         </span>
-        {sol !== "" && <span>
-          <Validity sol={sol} extra={extra} />
+        {lemma !== "" && <span>
+          <Validity lemma={lemma} part={part} />
         </span>}
         <Button fill intent="success" text="Submit" onClick={submit} loading={submitting} />
       </ControlGroup>

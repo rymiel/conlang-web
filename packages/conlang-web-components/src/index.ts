@@ -19,7 +19,7 @@ export {
   type DictionaryRowValues,
   type RowRenderer,
   Meanings,
-  ExtraCell,
+  PartCell,
 } from "./components/dictionary";
 export { default as UserOnly } from "./components/UserOnly";
 export { default as GlossSelect } from "./components/GlossSelect";
