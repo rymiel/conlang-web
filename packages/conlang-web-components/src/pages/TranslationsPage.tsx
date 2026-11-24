@@ -25,7 +25,7 @@ function Translation({
     }
   }, [highlighted]);
 
-  return <dd id={section.hash} className={`translation-entry ${highlighted ? "translation-focused" : ""}`} ref={ref}>
+  return <dd id={section.hash} className={highlighted ? "translation-focused" : undefined} ref={ref}>
     <InterlinearGloss
       data={parseInterlinear(section.content)}
       link

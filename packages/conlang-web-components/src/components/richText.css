@@ -13,3 +13,41 @@ a[rel~="external"] .bp6-icon {
 .missing-link:active {
   color: #f8a397;
 }
+
+.rich-table {
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+
+.rich-table table {
+  border-collapse: collapse;
+  font-size: inherit;
+}
+
+.rich-table th,
+.rich-table td {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+  padding: 0.3em 0.7em;
+  vertical-align: middle;
+}
+
+.rich-table th {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.rich-table thead th:first-child:empty {
+  background: none;
+  border-top: none;
+  border-left: none;
+}
+
+.footnotes {
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: smaller;
+}
+
+/* Hide built-in footnotes header */
+.footnotes .sr-only {
+  display: none;
+}

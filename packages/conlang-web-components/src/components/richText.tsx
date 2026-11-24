@@ -1,10 +1,11 @@
-import { Icon } from "@blueprintjs/core";
+import { HTMLTable, Icon } from "@blueprintjs/core";
 import { Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
 import { findAndReplace } from "mdast-util-find-and-replace";
 import { Handlers } from "mdast-util-to-hast";
-import { Suspense, use } from "react";
+import { Suspense, use, useId } from "react";
 import Markdown, { Components } from "react-markdown";
 import { Link } from "react-router-dom";
+import remarkGfm from "remark-gfm";
 import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
@@ -55,6 +56,18 @@ function restoreEscapes(node: RemarkRoot | RootContent) {
   if ("children" in node) node.children.forEach(restoreEscapes);
 }
 
+function markRowHeaders(node: RemarkRoot | RootContent) {
+  if (node.type === "table") {
+    const [head, ...body] = node.children;
+    if (head?.children[0]?.children.length === 0) {
+      for (const cell of body.map((row) => row.children[0])) {
+        if (cell) cell.data = { ...cell.data, hName: "th", hProperties: { scope: "row" } };
+      }
+    }
+  }
+  if ("children" in node) node.children.forEach(markRowHeaders);
+}
+
 interface RemarkPluginOptions {
   on?: string;
   base: LanguageId;
@@ -84,6 +97,7 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
       },
     ]);
     restoreEscapes(tree);
+    markRowHeaders(tree);
   };
 };
 
@@ -106,6 +120,12 @@ const toHastHandlers: Handlers = {
 };
 
 const components: Components = {
+  table: function tableComponentHandler(props) {
+    const { node, ...rest } = props;
+    return <div className="rich-table">
+      <HTMLTable {...rest} />
+    </div>;
+  },
   a: function aComponentHandler(props) {
     const { node, href, children, ...rest } = props;
     if (href) {
@@ -140,6 +160,7 @@ interface RichTextProps {
 function RichTextContent({ text, on, language }: RichTextProps) {
   const { id } = useSite();
   const { entries } = useData();
+  const prefix = useId();
   const base = language ?? id;
   const escaped = text.replaceAll("\\[", ESCAPED_BRACKET);
   const dictionaries = new Map<LanguageId, readonly LinkTarget[]>([[id, entries]]);
@@ -147,8 +168,11 @@ function RichTextContent({ text, on, language }: RichTextProps) {
     if (linked !== id) dictionaries.set(linked, use(loadRelated(linked))?.entries ?? []);
   }
   return <Markdown
-    remarkPlugins={[[remarkPlugin, { on, base, dictionaries }]]}
-    remarkRehypeOptions={{ handlers: toHastHandlers }}
+    remarkPlugins={[
+      [remarkGfm, { singleTilde: false }],
+      [remarkPlugin, { on, base, dictionaries }],
+    ]}
+    remarkRehypeOptions={{ handlers: toHastHandlers, clobberPrefix: `${prefix}-` }}
     components={components}
   >
     {escaped}

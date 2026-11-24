@@ -48,6 +48,7 @@
 :root {
   --bp-typography-family-default: "Lemma", blueprint-icons-16, sans-serif;
   font-feature-settings: "cv10", "cv39", "ss13";
+  scroll-padding-top: 4rem;
 }
 
 button,
