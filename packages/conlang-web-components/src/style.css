@@ -1,4 +1,5 @@
 @import "@blueprintjs/core/lib/css/blueprint.css" layer(blueprint);
+@import "@blueprintjs/select/lib/css/blueprint-select.css" layer(blueprint);
 @import "./components/interlinear.css";
 @import "./pages/ConfigPage.css";
 @import "./components/richText.css";
