@@ -16,35 +16,36 @@
 @import "./pages/TranslationsPage.css";
 
 @font-face {
-  font-family: "Andika";
-  src: url("./site/AndikaNewBasic-Custom-R.ttf") format("truetype");
+  font-family: "Lemma";
+  src: url("./site/Lemma-Regular.woff2") format("woff2");
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Andika";
-  src: url("./site/AndikaNewBasic-Custom-B.ttf") format("truetype");
+  font-family: "Lemma";
+  src: url("./site/Lemma-Bold.woff2") format("woff2");
   font-weight: bold;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Andika";
-  src: url("./site/AndikaNewBasic-Custom-I.ttf") format("truetype");
+  font-family: "Lemma";
+  src: url("./site/Lemma-Italic.woff2") format("woff2");
   font-style: italic;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Andika";
-  src: url("./site/AndikaNewBasic-Custom-BI.ttf") format("truetype");
+  font-family: "Lemma";
+  src: url("./site/Lemma-BoldItalic.woff2") format("woff2");
   font-weight: bold;
   font-style: italic;
   font-display: swap;
 }
 
 :root {
-  --bp-typography-family-default: "Andika", blueprint-icons-16, sans-serif;
+  --bp-typography-family-default: "Lemma", blueprint-icons-16, sans-serif;
+  font-feature-settings: "cv10", "cv39", "ss13";
 }
 
 button,
@@ -52,6 +53,7 @@ input,
 select,
 textarea {
   font-family: inherit;
+  font-feature-settings: inherit;
 }
 
 #root {
