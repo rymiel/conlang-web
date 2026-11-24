@@ -2,12 +2,12 @@ import { Icon } from "@blueprintjs/core";
 import { Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
 import { findAndReplace } from "mdast-util-find-and-replace";
 import { Handlers } from "mdast-util-to-hast";
-import { use } from "react";
+import { Suspense, use } from "react";
 import Markdown, { Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import { type Plugin } from "unified";
 
-import { useData } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { loadRelated } from "../site/related";
 import { FullEntry } from "../site/types";
@@ -25,11 +25,24 @@ declare module "mdast" {
   }
 }
 
-const WORD_LINK = /\[([A-Za-z0-9_-]+)(?:\(([^)]+)\))?\]/g;
+const WORD_LINK = /\[(?:([a-z-]+):)?([A-Za-z0-9_-]+)(?:\(([^)]+)\))?\]/g;
 const ESCAPED_BRACKET = "\uE000";
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 
 type LinkTarget = Pick<FullEntry, "hash" | "link" | "disp">;
+type Dictionaries = ReadonlyMap<LanguageId, readonly LinkTarget[]>;
+
+function isLanguageId(id: string): id is LanguageId {
+  return Object.hasOwn(LANGUAGES, id);
+}
+
+function linkedLanguages(text: string): Set<LanguageId> {
+  const found = new Set<LanguageId>();
+  for (const [, prefix] of text.matchAll(WORD_LINK)) {
+    if (prefix !== undefined && isLanguageId(prefix)) found.add(prefix);
+  }
+  return found;
+}
 
 function restoreEscapes(node: RemarkRoot | RootContent) {
   if ("value" in node) {
@@ -44,16 +57,18 @@ function restoreEscapes(node: RemarkRoot | RootContent) {
 
 interface RemarkPluginOptions {
   on?: string;
-  entries: readonly LinkTarget[];
+  base: LanguageId;
+  dictionaries: Dictionaries;
 }
 
-const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, entries }) {
+const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, base, dictionaries }) {
   return function (tree) {
     findAndReplace(tree, [
       WORD_LINK,
-      (m: string, id: string, label: string | undefined) => {
-        const entry = entries.find((i) => i.hash === id);
-        if (entry === undefined) {
+      (m: string, prefix: string | undefined, id: string, label: string | undefined) => {
+        const language = prefix === undefined ? base : isLanguageId(prefix) ? prefix : undefined;
+        const entry = language && dictionaries.get(language)?.find((i) => i.hash === id);
+        if (!entry) {
           return { type: "missing", value: m };
         }
 
@@ -61,7 +76,7 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
           { type: "emphasis", children: [{ type: "text", value: label ?? entry.disp }] },
         ];
 
-        if (id === on) {
+        if (language === base && id === on) {
           return { type: "strong", children: linkText };
         }
 
@@ -116,14 +131,32 @@ const components: Components = {
   },
 };
 
-export function RichText({ text, on, language }: { text: string; on?: string; language?: LanguageId }) {
-  const { entries: own } = useData();
-  const entries = language === undefined ? own : (use(loadRelated(language))?.entries ?? []);
+interface RichTextProps {
+  text: string;
+  on?: string;
+  language?: LanguageId;
+}
+
+function RichTextContent({ text, on, language }: RichTextProps) {
+  const { id } = useSite();
+  const { entries } = useData();
+  const base = language ?? id;
+  const escaped = text.replaceAll("\\[", ESCAPED_BRACKET);
+  const dictionaries = new Map<LanguageId, readonly LinkTarget[]>([[id, entries]]);
+  for (const linked of new Set([base, ...linkedLanguages(escaped)])) {
+    if (linked !== id) dictionaries.set(linked, use(loadRelated(linked))?.entries ?? []);
+  }
   return <Markdown
-    remarkPlugins={[[remarkPlugin, { on, entries }]]}
+    remarkPlugins={[[remarkPlugin, { on, base, dictionaries }]]}
     remarkRehypeOptions={{ handlers: toHastHandlers }}
     components={components}
   >
-    {text.replaceAll("\\[", ESCAPED_BRACKET)}
+    {escaped}
   </Markdown>;
+}
+
+export function RichText(props: RichTextProps) {
+  return <Suspense fallback={null}>
+    <RichTextContent {...props} />
+  </Suspense>;
 }
