@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
+import { TranslationLinks } from "../components/gloss";
 import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
 import { RichText } from "../components/richText";
@@ -37,12 +38,12 @@ function SectionContent({
 }) {
   const simple = SIMPLE_SECTIONS.find(([title]) => section.title === title);
   if (section.title === SectionTitle.TRANSLATION) {
-    const extra = <UserOnly>
-      <span className="edit-link">
-        [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]
-      </span>
-    </UserOnly>;
-    return <InterlinearGloss data={parseInterlinear(section.content)} link indent extra={extra} />;
+    return <InterlinearGloss
+      data={parseInterlinear(section.content)}
+      link
+      indent
+      extra={<TranslationLinks entry={entry} section={section} />}
+    />;
   } else if (simple !== undefined) {
     return <>
       <SectionHeading title={simple} />

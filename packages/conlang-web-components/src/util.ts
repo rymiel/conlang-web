@@ -26,3 +26,12 @@ export function zip<K extends string, V>(ks: readonly K[], vs: readonly V[]): Re
 
 export const uri = (strings: readonly string[], ...values: readonly unknown[]) =>
   String.raw({ raw: strings }, ...values.map((i) => encodeURIComponent(String(i))));
+
+export function cached<K extends object, V>(cache: WeakMap<K, V>, key: K, build: () => V): V {
+  let value = cache.get(key);
+  if (value === undefined) {
+    value = build();
+    cache.set(key, value);
+  }
+  return value;
+}

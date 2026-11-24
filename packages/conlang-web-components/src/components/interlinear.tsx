@@ -85,22 +85,30 @@ export function InterlinearGloss({
   link = false,
   indent = false,
   script = false,
+  highlight = true,
   extra,
 }: {
   data: InterlinearLines;
   link?: boolean;
   indent?: boolean;
   script?: boolean;
+  highlight?: boolean;
   extra?: ReactNode;
 }) {
   const { config } = useData();
   const { tag } = useSite();
 
-  const { srcParts, srcWords, srcText, engParts, engWords } = coalesceInterlinearData(data);
+  const convertedData = coalesceInterlinearData(data);
+  const { srcParts, srcText, engParts } = convertedData;
+  let { srcWords, engWords } = convertedData;
 
   const numParts = Math.max(srcParts.length, engParts.length);
   const parts = [];
 
+  if (!highlight) {
+    srcWords = srcWords.map(i => ({...i, bold: false}));
+    engWords = engWords.map(i => ({...i, bold: false}));
+  }
   const src = srcWords.map(link ? links : elem);
   const eng = engWords.map(elem);
 

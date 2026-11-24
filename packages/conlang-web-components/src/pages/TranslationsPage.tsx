@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { TranslationLinks } from "../components/gloss";
 import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
-import UserOnly from "../components/UserOnly";
 import { useData } from "../site/context";
 import { useExamples } from "../site/translations";
 import { FullEntry, FullSection } from "../site/types";
-import { uri } from "../util";
 
 function Translation({
   entry,
@@ -31,13 +30,7 @@ function Translation({
       link
       indent
       script
-      extra={
-        <UserOnly>
-          <span className="edit-link">
-            [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]
-          </span>
-        </UserOnly>
-      }
+      extra={<TranslationLinks entry={entry} section={section} />}
     />
   </dd>;
 }

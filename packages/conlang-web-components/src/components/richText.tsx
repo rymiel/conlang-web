@@ -1,8 +1,9 @@
 import { HTMLTable, Icon } from "@blueprintjs/core";
-import { Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
+import { type Element } from "hast";
+import { Code, Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
 import { findAndReplace } from "mdast-util-find-and-replace";
-import { Handlers } from "mdast-util-to-hast";
-import { Suspense, use, useId } from "react";
+import { defaultHandlers, Handlers } from "mdast-util-to-hast";
+import { ComponentType, Suspense, use, useId } from "react";
 import Markdown, { Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
@@ -13,6 +14,7 @@ import { LanguageId, LANGUAGES } from "../site/languages";
 import { WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { FullEntry } from "../site/types";
+import { GlossEmbed } from "./gloss";
 
 interface Missing extends Literal {
   type: "missing";
@@ -25,6 +27,15 @@ declare module "mdast" {
   interface PhrasingContentMap {
     missing: Missing;
   }
+}
+
+const GLOSS_FENCE = "gloss";
+
+function glossHashes(value: string): string[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
 }
 
 const ESCAPED_BRACKET = "\uE000";
@@ -101,7 +112,16 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
   };
 };
 
-const toHastHandlers: Handlers = {
+const toHastHandlers = (language: LanguageId): Handlers => ({
+  code(state, node: Code) {
+    if (node.lang !== GLOSS_FENCE) return defaultHandlers.code(state, node);
+    return glossHashes(node.value).map((hash): Element => ({
+      type: "element",
+      tagName: "gloss",
+      properties: { dataHash: hash, dataLanguage: language },
+      children: [],
+    }));
+  },
   missing(_state, node: Missing) {
     return {
       type: "element",
@@ -117,9 +137,17 @@ const toHastHandlers: Handlers = {
       ],
     };
   },
-};
+});
 
-const components: Components = {
+interface GlossProps {
+  "data-hash": string;
+  "data-language": LanguageId;
+}
+
+const components: Components & { gloss: ComponentType<GlossProps> } = {
+  gloss: function glossComponentHandler(props) {
+    return <GlossEmbed hash={props["data-hash"]} language={props["data-language"]} />;
+  },
   table: function tableComponentHandler(props) {
     const { node, ...rest } = props;
     return <div className="rich-table">
@@ -172,7 +200,7 @@ function RichTextContent({ text, on, language }: RichTextProps) {
       [remarkGfm, { singleTilde: false }],
       [remarkPlugin, { on, base, dictionaries }],
     ]}
-    remarkRehypeOptions={{ handlers: toHastHandlers, clobberPrefix: `${prefix}-` }}
+    remarkRehypeOptions={{ handlers: toHastHandlers(base), clobberPrefix: `${prefix}-` }}
     components={components}
   >
     {escaped}

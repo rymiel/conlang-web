@@ -236,7 +236,12 @@ function interlinearToReddit(data: InterlinearLines): string {
   ].join("\n");
 }
 
+function interlinearToDocs(hash: string): string {
+  return "```gloss\n" + hash + "\n```\n";
+}
+
 async function copyToClipboard(content: string): Promise<void> {
+  console.log("trying to copy:", content);
   await navigator.clipboard.writeText(content);
   showSuccess("Copied to clipboard");
 }
@@ -263,9 +268,11 @@ export function TranslationSectionEditor({ to, as, existing }: { to?: string; as
   </>;
   const copyObsidian = () => copyToClipboard(interlinearToObsidian(lines));
   const copyReddit = () => copyToClipboard(interlinearToReddit(lines));
+  const copyDocs = () => copyToClipboard(interlinearToDocs(as ?? ""));
   const preview = <>
     <Button fill icon="export" text="Export as Obsidian" onClick={copyObsidian} />
     <Button fill icon="export" text="Export as Reddit" onClick={copyReddit} />
+    {as && <Button fill icon="export" text="Export as Docs" onClick={copyDocs} />}
     <InterlinearGloss data={lines} />
   </>;
 

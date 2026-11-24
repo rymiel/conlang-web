@@ -1,3 +1,4 @@
+import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseWordLinks } from "./links";
 import { type RelatedEntry, type RelatedLanguage } from "./related";
@@ -211,15 +212,6 @@ export function indexExamples(
 const linkCache = new WeakMap<readonly FullEntry[], LinkIndex>();
 const relatedLinkCache = new WeakMap<readonly RelatedEntry[], LinkIndex<RelatedEntry>>();
 const exampleCache = new WeakMap<readonly FullEntry[], ExampleIndex>();
-
-function cached<K extends object, V>(cache: WeakMap<K, V>, key: K, build: () => V): V {
-  let value = cache.get(key);
-  if (value === undefined) {
-    value = build();
-    cache.set(key, value);
-  }
-  return value;
-}
 
 export function relatedLinkIndex(related: RelatedLanguage): LinkIndex<RelatedEntry> {
   return cached(relatedLinkCache, related.entries, () => indexLinks(related.entries, related.config.docs, related.id));
