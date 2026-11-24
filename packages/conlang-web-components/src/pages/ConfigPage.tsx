@@ -241,6 +241,7 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
   const [loading, run] = useAction();
   const [errored, setErrored] = useState(false);
   const [inspect, setInspect] = useState(false);
+  const [raw, setRaw] = useState(false);
   const { api } = useSite();
 
   const submit = () =>
@@ -275,6 +276,7 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
           <option value="docs">docs</option>
         </HTMLSelect>
         <Switch label="Inspect mode" onChange={(e) => setInspect(e.currentTarget.checked)} />
+        <Switch label="Raw edit mode" onChange={(e) => setRaw(e.currentTarget.checked)} />
         {key !== "" && inspect === false && <Button
           intent={errored ? "danger" : "primary"}
           loading={loading}
@@ -284,7 +286,8 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
         />}
       </ControlGroup>
       <Divider />
-      {key !== "" && inspect === false && <Editor editorKey={key} data={data} setData={setData} />}
+      {key !== "" && inspect === false && raw === false && <Editor editorKey={key} data={data} setData={setData} />}
+      {key !== "" && inspect === false && raw === true && <DefaultEditor data={data} setData={setData} />}
       {key !== "" && inspect === true && <Pre>{JSON.stringify(data, null, 2)}</Pre>}
     </PendingFieldset>
   </div>;
