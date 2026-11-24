@@ -84,7 +84,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
     }
     to={<Phonetic>{e.phonetic}</Phonetic>}
     roman={roman}
-    target={add ? <Link to={MODERN + uri`/new?lemma=${roman}`}>[ + ]</Link> : undefined}
+    target={add ? <Link to={MODERN + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}
     mfrom={meaning(e.meanings)}
   />;
