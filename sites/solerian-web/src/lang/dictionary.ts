@@ -23,6 +23,5 @@ export function deriveFields(word: ApiWord): DerivedFields {
     cls = word.irregular !== undefined ? "X" : (determinePattern(word.lemma, paradigm) ?? "?");
   }
   const script = scriptMultiUnicode(word.lemma);
-  const disp = word.lemma;
-  return { paradigm, class: cls, script, disp };
+  return { paradigm, class: cls, script };
 }

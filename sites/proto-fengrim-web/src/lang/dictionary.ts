@@ -14,6 +14,5 @@ declare module "@rymiel/conlang-web-components" {
 
 export function deriveFields(word: ApiWord): DerivedFields {
   const mod = word.modern === null ? Modern.NO : word.modern !== undefined ? Modern.YES : Modern.UNKNOWN;
-  const disp = `*${word.lemma}`;
-  return { mod, disp };
+  return { mod };
 }

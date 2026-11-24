@@ -1,4 +1,4 @@
-import { createApiClient, defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
+import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
 
 import { deriveFields } from "lang/dictionary";
 import { entryStatus, EXTRA_EDIT_FIELDS, generatedFields, useNewWordExtra } from "lang/entry";
@@ -6,9 +6,7 @@ import { STATS_SECTIONS } from "lang/stats";
 import CorrespondencePage from "page/CorrespondencePage";
 
 export const SITE = defineSite({
-  language: "Proto-Fengrim",
-  tag: "x-pelf",
-  api: createApiClient({ language: "proto-elf" }),
+  id: "proto-fengrim",
   deriveFields,
   menuLinks: [
     ["/", "Home"],

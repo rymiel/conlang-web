@@ -56,6 +56,7 @@ export type {
 } from "./site/types";
 export { useData, useSite } from "./site/context";
 export { defineSite } from "./site/define";
+export { displayLemma, LANGUAGES, type LanguageId, type LanguageInfo } from "./site/languages";
 export { transformEntries } from "./site/transform";
 export { showError, showSuccess } from "./site/toast";
 export { renderSite } from "./site/render";

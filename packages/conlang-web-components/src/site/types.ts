@@ -7,6 +7,7 @@ import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields } f
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
 import { KeyValue } from "../providers/config";
+import { LanguageId } from "./languages";
 
 export interface OptionalEntryFields {
   script?: string;
@@ -60,7 +61,7 @@ export interface LangConfigData extends LangConfigFields {
 
 export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
-export type DerivedFields = Pick<FullEntry, "disp"> & LangEntryFields;
+export type DerivedFields = Partial<Pick<FullEntry, "disp">> & LangEntryFields;
 
 export type BasicWord = Pick<ApiWord, "lemma" | "part">;
 
@@ -125,9 +126,7 @@ export interface RouteHandle {
 export type LanguageConfigFunction = (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
 
 export interface BaseSiteDefinition {
-  readonly language: string;
-  readonly tag: string;
-  readonly api: ApiClient;
+  readonly id: LanguageId;
   readonly deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
   readonly privateMenuLinks: readonly MenuLink[];
@@ -151,6 +150,9 @@ export type SiteDefinition = BaseSiteDefinition &
     : { readonly languageConfig: LanguageConfigFunction });
 
 export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields">> {
+  readonly language: string;
+  readonly tag: string;
+  readonly api: ApiClient;
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
   readonly transformDictionary: (lang: LangConfigData, data: ApiData) => FullEntry[];
 }

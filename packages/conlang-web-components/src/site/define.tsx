@@ -2,8 +2,10 @@ import { Tag } from "@blueprintjs/core";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
+import { createApiClient } from "../api";
 import { uri } from "../util";
 import { useData } from "./context";
+import { LANGUAGES } from "./languages";
 import { createTransformConfig, createTransformDictionary } from "./transform";
 import {
   FullEntry,
@@ -69,6 +71,7 @@ export function defineSite({
   transcriptionFlags = () => ({}),
   ...site
 }: SiteDefinition): Site {
+  const language = LANGUAGES[site.id];
   return {
     routes: [],
     generatedFields: () => [],
@@ -81,8 +84,11 @@ export function defineSite({
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
     ...site,
+    language: language.name,
+    tag: language.tag,
+    api: createApiClient({ language: language.api }),
     transcriptionFlags,
     transformConfig: createTransformConfig(languageConfig),
-    transformDictionary: createTransformDictionary(deriveFields, transcriptionFlags),
+    transformDictionary: createTransformDictionary(deriveFields, transcriptionFlags, language),
   };
 }

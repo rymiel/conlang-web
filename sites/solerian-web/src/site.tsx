@@ -1,4 +1,4 @@
-import { createApiClient, defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
+import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
 
 import { languageConfig } from "lang/config";
 import { deriveFields } from "lang/dictionary";
@@ -10,9 +10,7 @@ import { useValidationCandidates, validateLocal } from "lang/validation";
 import NumbersPage from "page/NumbersPage";
 
 export const SITE = defineSite({
-  language: "Solerian",
-  tag: "x-sol",
-  api: createApiClient({ language: "solerian" }),
+  id: "solerian",
   languageConfig,
   deriveFields,
   transcriptionFlags,
