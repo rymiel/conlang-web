@@ -1,5 +1,5 @@
 import { Blockquote, H2, H4, Icon, IconSize, NonIdealState } from "@blueprintjs/core";
-import { Fragment } from "react";
+import { Fragment, Suspense, use } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../components/interlinear";
@@ -7,9 +7,19 @@ import { RichText } from "../components/richText";
 import UserOnly from "../components/UserOnly";
 import { useData, useSite } from "../site/context";
 import { shortPartName } from "../site/display";
+import { LanguageId, LANGUAGES } from "../site/languages";
+import { loadRelated } from "../site/related";
 import { SIMPLE_SECTIONS } from "../site/sections";
 import { FullEntry } from "../site/types";
-import { ExampleUsage, linkKey, markSource, mentionsOf, useExampleIndex, useLinkIndex } from "../site/usages";
+import {
+  ExampleUsage,
+  linkKey,
+  markSource,
+  mentionsOf,
+  relatedLinkIndex,
+  useExampleIndex,
+  useLinkIndex,
+} from "../site/usages";
 import { uri } from "../util";
 
 function markedExample({ section, segments }: ExampleUsage): InterlinearLines {
@@ -42,8 +52,43 @@ function Example({ usage }: { usage: ExampleUsage }) {
   </li>;
 }
 
-function Usages({ entry }: { entry: FullEntry }) {
+function LanguageMentions({ language, entry }: { language: LanguageId; entry: FullEntry }) {
   const { id } = useSite();
+  const related = use(loadRelated(language));
+  if (related === null) return null;
+  const index = relatedLinkIndex(related);
+  const mentions = mentionsOf(index, id, entry);
+  const docs = index.docs.has(linkKey(id, entry.hash));
+  if (mentions.length === 0 && !docs) return null;
+  return <>
+    <H4>
+      {related.language.name} <Icon icon="translate" size={IconSize.LARGE} />
+    </H4>
+    <ul>
+      {mentions.map((m) => <li key={m.section.hash}>
+        <a href={m.entry.link}>{m.entry.disp}</a>
+        {m.meaning !== undefined && ` (${m.meaning})`}
+        <Blockquote>
+          <RichText text={m.section.content} language={related.id} />
+        </Blockquote>
+      </li>)}
+      {docs && <li>
+        Mentioned in the <a href={`${related.language.url}/docs`}>{related.language.name} grammar docs</a>.
+      </li>}
+    </ul>
+  </>;
+}
+
+function OtherLanguages({ entry }: { entry: FullEntry }) {
+  const { id } = useSite();
+  const others = (Object.keys(LANGUAGES) as LanguageId[]).filter((l) => l !== id);
+  return others.map((l) => <Suspense key={l} fallback={null}>
+    <LanguageMentions language={l} entry={entry} />
+  </Suspense>);
+}
+
+function Usages({ entry }: { entry: FullEntry }) {
+  const { id, language } = useSite();
   const { config } = useData();
   const links = useLinkIndex();
   const examples = useExampleIndex().get(entry.hash) ?? [];
@@ -57,7 +102,10 @@ function Usages({ entry }: { entry: FullEntry }) {
     <H2>
       Usages of <Link to={entry.link}>{entry.disp}</Link> ({shortPartName(config.parts, entry.part)})
     </H2>
-    {examples.length === 0 && groups.length === 0 && !docs && <NonIdealState icon="search" title="No usages found" />}
+    {examples.length === 0 && groups.length === 0 && !docs && <NonIdealState
+      icon="search"
+      title={`No usages in ${language}`}
+    />}
     {examples.length > 0 && <>
       <H4>
         Examples <Icon icon="label" size={IconSize.LARGE} />
@@ -86,6 +134,7 @@ function Usages({ entry }: { entry: FullEntry }) {
         Mentioned in the <Link to="/docs">grammar docs</Link>.
       </p>
     </>}
+    <OtherLanguages entry={entry} />
   </>;
 }
 

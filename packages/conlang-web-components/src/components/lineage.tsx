@@ -1,22 +1,23 @@
 import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
-import { ReactNode, Suspense, use } from "react";
+import { Fragment, ReactNode, Suspense, use } from "react";
+import { Link } from "react-router-dom";
 
-import { useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { Descent, LanguageId } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
 import { loadRelated, RelatedEntry, RelatedLanguage } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { FullEntry } from "../site/types";
+import { relatedLinkIndex, sharedRoots } from "../site/usages";
 import { RichText } from "./richText";
 
 type Relative = readonly [related: RelatedLanguage, entry: RelatedEntry];
 
-function RelatedWord({ entry }: { entry: RelatedEntry }) {
+export function RelatedWord({ entry }: { entry: Pick<RelatedEntry, "link" | "disp" | "meanings"> }) {
   const gloss = entry.meanings.map((m) => m.eng).join("; ");
+  const text = <i>{entry.disp}</i>;
   return <>
-    <a href={entry.link}>
-      <i>{entry.disp}</i>
-    </a>
+    {entry.link.startsWith("/") ? <Link to={entry.link}>{text}</Link> : <a href={entry.link}>{text}</a>}
     {gloss && ` (“${gloss}”)`}
   </>;
 }
@@ -84,6 +85,69 @@ function DescendantList({ entry }: { entry: FullEntry }) {
 export function Descendants({ entry }: { entry: FullEntry }) {
   return <Suspense fallback={null}>
     <DescendantList entry={entry} />
+  </Suspense>;
+}
+
+function InlineDescendantList({ entry }: { entry: FullEntry }) {
+  const descendants = useRelatives(entry, descendancyOf, "descendant");
+  return descendants.map(([related, d]) => <Fragment key={`${related.id}/${d.hash}`}>
+    {" → "}
+    {related.language.name} <RelatedWord entry={d} />
+  </Fragment>);
+}
+
+export function InlineDescendants({ entry }: { entry: FullEntry }) {
+  return <Suspense fallback={null}>
+    <InlineDescendantList entry={entry} />
+  </Suspense>;
+}
+
+type RelatedGroup = readonly [related: RelatedLanguage, root: RelatedEntry, members: readonly FullEntry[]];
+
+function useRelatedGroups(entry: FullEntry): RelatedGroup[] {
+  const { id } = useSite();
+  const { entries } = useData();
+  const groups: RelatedGroup[] = [];
+  for (const descent of ancestryOf(id)) {
+    const related = use(loadRelated(descent.ancestor));
+    if (related === null) continue;
+    const index = relatedLinkIndex(related);
+    for (const ancestor of findAncestors(entry, related.entries, descent.field)) {
+      for (const { root, members } of sharedRoots(index, related.id, ancestor, related.entries)) {
+        const words = new Map(
+          members.flatMap((m) => findDescendants(m, entries, descent.field)).map((w) => [w.hash, w] as const),
+        );
+        words.delete(entry.hash);
+        if (words.size > 0) groups.push([related, root, [...words.values()]]);
+      }
+    }
+  }
+  return groups;
+}
+
+function RelatedTermList({ entry }: { entry: FullEntry }) {
+  const groups = useRelatedGroups(entry);
+  if (groups.length === 0) return null;
+  return <>
+    <H4>
+      Related terms <Icon icon="many-to-many" size={IconSize.LARGE} />
+    </H4>
+    <ul>
+      {groups.map(([related, root, words]) => <li key={`${related.id}/${root.hash}`}>
+        From {related.language.name} <RelatedWord entry={root} />
+        <ul>
+          {words.map((w) => <li key={w.hash}>
+            <RelatedWord entry={w} />
+          </li>)}
+        </ul>
+      </li>)}
+    </ul>
+  </>;
+}
+
+export function RelatedTerms({ entry }: { entry: FullEntry }) {
+  return <Suspense fallback={null}>
+    <RelatedTermList entry={entry} />
   </Suspense>;
 }
 

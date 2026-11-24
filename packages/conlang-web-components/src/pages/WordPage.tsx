@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
 import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
-import { Ancestry, Descendants } from "../components/lineage";
+import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
 import { RichText } from "../components/richText";
 import { Phonemic, Phonetic } from "../components/transcription";
 import { DerivedTerms } from "../components/usages";
@@ -126,6 +126,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
       ancestry={s === etymology}
     />)}
     <DerivedTerms entry={entry} />
+    <RelatedTerms entry={entry} />
     <Descendants entry={entry} />
     <EntryContent entry={entry} />
     <AnchorButton to={uri`/usages/${entry.hash}`} intent="primary" icon="search">

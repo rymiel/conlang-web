@@ -9,7 +9,7 @@ import { BaseEntry, FullEntry, LangConfigData } from "./types";
 
 export type RelatedEntry = BaseEntry & Pick<FullEntry, "disp" | "phonemic" | "phonetic">;
 
-export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "pipelines" | "phonemic" | "phonetic">;
+export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "docs" | "pipelines" | "phonemic" | "phonetic">;
 
 export interface RelatedLanguage {
   readonly id: LanguageId;

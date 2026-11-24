@@ -6,21 +6,13 @@ import { useSite } from "../site/context";
 import { FullEntry } from "../site/types";
 import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
 import { uri } from "../util";
-
-function Term({ entry }: { entry: FullEntry }) {
-  const gloss = entry.meanings.map((m) => m.eng).join("; ");
-  return <>
-    <Link to={entry.link}>
-      <i>{entry.disp}</i>
-    </Link>
-    {gloss && ` (“${gloss}”)`}
-  </>;
-}
+import { InlineDescendants, RelatedWord } from "./lineage";
 
 function DerivationList({ tree }: { tree: readonly Derivation[] }) {
   return <ul>
     {tree.map((d) => <li key={d.entry.hash}>
-      <Term entry={d.entry} />
+      <RelatedWord entry={d.entry} />
+      <InlineDescendants entry={d.entry} />
       {d.children.length > 0 && <DerivationList tree={d.children} />}
     </li>)}
   </ul>;

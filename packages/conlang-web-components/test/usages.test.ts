@@ -6,11 +6,14 @@ import { FullEntry, FullSection } from "../src/site/types";
 import {
   Derivation,
   derivedTerms,
+  etymologyLinks,
   exampleTokens,
+  flattenDerivations,
   indexExamples,
   indexLinks,
   markSource,
   mentionsOf,
+  sharedRoots,
 } from "../src/site/usages";
 
 function section(hash: string, title: string, content: string): FullSection {
@@ -75,24 +78,20 @@ describe("derivedTerms", () => {
   const etymology = (hash: string, content: string) => [section(`e-${hash}`, "etymology", content)];
   const shape = (tree: readonly Derivation[]): unknown[] =>
     tree.map((d) => (d.children.length > 0 ? [d.entry.hash, shape(d.children)] : d.entry.hash));
-  const index = indexLinks(
-    [
-      entry("root"),
-      entry("a", etymology("a", "From [root] + [root]")),
-      entry("b", etymology("b", "From [a] + [root]")),
-      entry("c", [...etymology("c", "From [b]"), section("u", "usage", "Compare [root]")]),
-      entry("x", etymology("x", "From [y]")),
-      entry("y", etymology("y", "From [x]")),
-    ],
-    "",
-    "solerian",
-  );
+  const words = [
+    entry("root"),
+    entry("a", etymology("a", "From [root] + [root]")),
+    entry("b", etymology("b", "From [a] + [root]")),
+    entry("c", [...etymology("c", "From [b]"), section("u", "usage", "Compare [root]")]),
+    entry("x", etymology("x", "From [y]")),
+    entry("y", etymology("y", "From [x]")),
+    entry("d", etymology("d", "From [root] + [fengrim:z] + [d] + [missing]")),
+  ];
+  const index = indexLinks(words, "", "solerian");
+  const hashes = (found: readonly FullEntry[]) => found.map((e) => e.hash);
 
   it("follows etymologies through every level", () => {
-    expect(shape(derivedTerms(index, "solerian", entry("root")))).toEqual([
-      ["a", [["b", ["c"]]]],
-      ["b", ["c"]],
-    ]);
+    expect(shape(derivedTerms(index, "solerian", entry("root")))).toEqual([["a", [["b", ["c"]]]], ["b", ["c"]], "d"]);
   });
 
   it("ignores other sections", () => {
@@ -101,6 +100,24 @@ describe("derivedTerms", () => {
 
   it("stops at cycles", () => {
     expect(shape(derivedTerms(index, "solerian", entry("x")))).toEqual(["y"]);
+  });
+
+  it("flattens a tree without repeats", () => {
+    expect(hashes(flattenDerivations(derivedTerms(index, "solerian", entry("root"))))).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("finds the roots an etymology links to in its own language", () => {
+    expect(etymologyLinks(words[6], "solerian")).toEqual(["root", "missing"]);
+    expect(etymologyLinks(words[3], "solerian")).toEqual(["b"]);
+  });
+
+  it("groups the other words from each root", () => {
+    const groups = sharedRoots(index, "solerian", words[2], words);
+    expect(groups.map((g) => [g.root.hash, hashes(g.members)])).toEqual([
+      ["b", ["c"]],
+      ["a", ["a", "c"]],
+      ["root", ["root", "a", "c", "d"]],
+    ]);
   });
 });
 
