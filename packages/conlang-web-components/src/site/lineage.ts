@@ -14,7 +14,7 @@ export function descendancyOf(id: LanguageId, descent: readonly Descent[] = DESC
   return descent.filter((d) => d.ancestor === id);
 }
 
-function linkOf(word: ApiWord, field: string): unknown {
+export function linkOf(word: ApiWord, field: string): unknown {
   return (word as unknown as Record<string, unknown>)[field];
 }
 

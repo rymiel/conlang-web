@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiMeaning, ApiWord } from "../apiTypes";
+import { PendingLink, PendingLinks } from "../components/lineage";
 import PendingFieldset from "../components/PendingFieldset";
 import { Phonetic } from "../components/transcription";
 import { Validity } from "../components/validity";
@@ -10,12 +11,15 @@ import { prefixSplit } from "../providers/dictionary";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName } from "../site/display";
+import { ancestryOf } from "../site/lineage";
+import { linkAncestor } from "../site/related";
+import { showError } from "../site/toast";
 import { LangConfigData } from "../site/types";
 import { uri } from "../util";
 
 function Editor({ lang }: { lang: LangConfigData }) {
   const { refresh } = useData();
-  const { api, language, draftClass, transcriptionFlags, useNewWordExtra } = useSite();
+  const { id, api, language, draftClass, transcriptionFlags, useNewWordExtra } = useSite();
   const [query, _] = useSearchParams();
   const navigate = useNavigate();
   const [lemma, setLemma] = useState(query.get("lemma") ?? "");
@@ -24,6 +28,10 @@ function Editor({ lang }: { lang: LangConfigData }) {
   const [gloss, setGloss] = useState(query.get("gloss") ?? "");
   const { fields, content, data: extraData } = useNewWordExtra(lemma, part);
   const [submitting, runSubmit] = useAction();
+  const links: PendingLink[] = ancestryOf(id).flatMap((descent) => {
+    const hash = query.get(descent.ancestor);
+    return hash ? [{ descent, hash }] : [];
+  });
 
   const submit = () =>
     runSubmit(async () => {
@@ -32,6 +40,9 @@ function Editor({ lang }: { lang: LangConfigData }) {
       for (const meaning of eng.split(";")) {
         const [prefix, text] = prefixSplit(meaning.trim());
         await api.lang<ApiMeaning>("/meaning", "POST", { to: w.hash }, { eng: text, prefix });
+      }
+      for (const { descent, hash } of links) {
+        await linkAncestor(descent, hash, w.hash).catch(showError);
       }
       await refresh();
       navigate(uri`/edit/${w.hash}`);
@@ -57,6 +68,7 @@ function Editor({ lang }: { lang: LangConfigData }) {
         <InputGroup onValueChange={setEng} placeholder="Translation" defaultValue={eng} />
         <InputGroup onValueChange={setGloss} placeholder="Gloss" defaultValue={gloss} />
         {fields}
+        <PendingLinks links={links} />
         <span>
           <Phonetic>{lang.phonetic(lemma, transcriptionFlags({ lemma, part }))}</Phonetic>
         </span>

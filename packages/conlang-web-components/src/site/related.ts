@@ -1,7 +1,8 @@
 import { createApiClient } from "../api";
-import { ApiData } from "../apiTypes";
+import { ApiData, ApiWord, clientFields } from "../apiTypes";
 import { noLanguageConfig } from "./define";
-import { displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
+import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
+import { linkOf } from "./lineage";
 import { showError } from "./toast";
 import { createTransformConfig, transformEntries } from "./transform";
 import { BaseEntry, FullEntry, LangConfigData } from "./types";
@@ -43,4 +44,21 @@ export function loadRelated(id: LanguageId): Promise<RelatedLanguage | null> {
     cache.set(id, promise);
   }
   return promise;
+}
+
+export async function linkAncestor(descent: Descent, ancestor: string, descendant: string): Promise<void> {
+  const language = LANGUAGES[descent.ancestor];
+  const api = createApiClient({ language: language.api });
+  const data = await api.lang<ApiData>("/data");
+  const word = data.words.find((w) => w.hash === ancestor);
+  if (word === undefined) {
+    throw new Error(`Couldn't link the new word: ${language.name} has no word ${ancestor}`);
+  }
+  if (linkOf(word, descent.field) !== undefined) {
+    throw new Error(
+      `Couldn't link the new word: ${language.name} ${displayLemma(language, word.lemma)} is already linked`,
+    );
+  }
+  await api.lang<ApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), [descent.field]: descendant });
+  cache.delete(descent.ancestor);
 }

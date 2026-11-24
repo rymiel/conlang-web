@@ -1,9 +1,9 @@
-import { Blockquote, H4, Icon, IconSize } from "@blueprintjs/core";
+import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { ReactNode, Suspense, use } from "react";
 
 import { useSite } from "../site/context";
 import { Descent, LanguageId } from "../site/languages";
-import { ancestryOf, descendancyOf, findAncestors, findDescendants } from "../site/lineage";
+import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
 import { loadRelated, RelatedEntry, RelatedLanguage } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { FullEntry } from "../site/types";
@@ -85,4 +85,34 @@ export function Descendants({ entry }: { entry: FullEntry }) {
   return <Suspense fallback={null}>
     <DescendantList entry={entry} />
   </Suspense>;
+}
+
+export interface PendingLink {
+  readonly descent: Descent;
+  readonly hash: string;
+}
+
+function PendingLinkLine({ link }: { link: PendingLink }) {
+  const related = use(loadRelated(link.descent.ancestor));
+  if (related === null) return null;
+  const entry = related.entries.find((e) => e.hash === link.hash);
+  if (entry === undefined) {
+    return <Callout intent="danger" compact>
+      {related.language.name} has no word {link.hash}, so the new word won't be linked.
+    </Callout>;
+  }
+  if (linkOf(entry.stored, link.descent.field) !== undefined) {
+    return <Callout intent="warning" compact>
+      {related.language.name} <RelatedWord entry={entry} /> is already linked, so the new word won't be linked.
+    </Callout>;
+  }
+  return <span>
+    Links from {related.language.name} <RelatedWord entry={entry} />
+  </span>;
+}
+
+export function PendingLinks({ links }: { links: readonly PendingLink[] }) {
+  return links.map((link) => <Suspense key={`${link.descent.ancestor}/${link.hash}`} fallback={null}>
+    <PendingLinkLine link={link} />
+  </Suspense>);
 }
