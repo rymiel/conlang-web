@@ -2,11 +2,14 @@ import { Icon } from "@blueprintjs/core";
 import { Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
 import { findAndReplace } from "mdast-util-find-and-replace";
 import { Handlers } from "mdast-util-to-hast";
+import { use } from "react";
 import Markdown, { Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import { type Plugin } from "unified";
 
 import { useData } from "../site/context";
+import { LanguageId, LANGUAGES } from "../site/languages";
+import { loadRelated } from "../site/related";
 import { FullEntry } from "../site/types";
 
 interface Missing extends Literal {
@@ -24,6 +27,9 @@ declare module "mdast" {
 
 const WORD_LINK = /\[([A-Za-z0-9_-]+)(?:\(([^)]+)\))?\]/g;
 const ESCAPED_BRACKET = "\uE000";
+const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
+
+type LinkTarget = Pick<FullEntry, "hash" | "link" | "disp">;
 
 function restoreEscapes(node: RemarkRoot | RootContent) {
   if ("value" in node) {
@@ -38,7 +44,7 @@ function restoreEscapes(node: RemarkRoot | RootContent) {
 
 interface RemarkPluginOptions {
   on?: string;
-  entries: readonly FullEntry[];
+  entries: readonly LinkTarget[];
 }
 
 const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, entries }) {
@@ -89,10 +95,15 @@ const components: Components = {
     const { node, href, children, ...rest } = props;
     if (href) {
       const url = new URL(href, document.location.href);
-      if (url.host !== document.location.host) {
+      if (url.host !== document.location.host && !SITE_ORIGINS.has(url.origin)) {
         return <a {...rest} href={href} rel="external nofollow noreferrer" target="_blank">
           {children}
           <Icon icon="share" size={18} />
+        </a>;
+      }
+      if (url.host !== document.location.host) {
+        return <a {...rest} href={href}>
+          {children}
         </a>;
       }
       return <Link {...rest} to={href}>
@@ -105,8 +116,9 @@ const components: Components = {
   },
 };
 
-export function RichText({ text, on }: { text: string; on?: string }) {
-  const { entries } = useData();
+export function RichText({ text, on, language }: { text: string; on?: string; language?: LanguageId }) {
+  const { entries: own } = useData();
+  const entries = language === undefined ? own : (use(loadRelated(language))?.entries ?? []);
   return <Markdown
     remarkPlugins={[[remarkPlugin, { on, entries }]]}
     remarkRehypeOptions={{ handlers: toHastHandlers }}

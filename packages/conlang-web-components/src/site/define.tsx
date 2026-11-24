@@ -61,7 +61,7 @@ function useNoNewWordExtra(_sol: string, _extra: string): NewWordExtra {
   return { data: {} };
 }
 
-function noLanguageConfig(): LanguageConfig {
+export function noLanguageConfig(): LanguageConfig {
   return {} as LanguageConfig;
 }
 

@@ -58,6 +58,7 @@ export { useData, useSite } from "./site/context";
 export { defineSite } from "./site/define";
 export { displayLemma, LANGUAGES, type LanguageId, type LanguageInfo } from "./site/languages";
 export { transformEntries } from "./site/transform";
+export { loadRelated, type RelatedConfig, type RelatedEntry, type RelatedLanguage } from "./site/related";
 export { showError, showSuccess } from "./site/toast";
 export { renderSite } from "./site/render";
 export { columns, increment, PartsContent, pipelineSyllables, SyllableContent } from "./site/stats";

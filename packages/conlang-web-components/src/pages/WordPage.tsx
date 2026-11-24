@@ -3,6 +3,7 @@ import { Fragment, ReactElement, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { coalesceInterlinearData, InterlinearGloss, parseInterlinear } from "../components/interlinear";
+import { Ancestry, Descendants } from "../components/lineage";
 import { RichText } from "../components/richText";
 import { Phonemic, Phonetic } from "../components/transcription";
 import UserOnly from "../components/UserOnly";
@@ -13,7 +14,26 @@ import { useExamples } from "../site/translations";
 import { FullEntry, FullSection } from "../site/types";
 import { uri } from "../util";
 
-function SectionContent({ entry, section, on }: { entry: FullEntry; section: FullSection; on: string }) {
+function SectionHeading({ title }: { title: (typeof SIMPLE_SECTIONS)[number] }) {
+  const [, name, iconProps] = title;
+  return <H4>
+    {name} <Icon {...iconProps} size={IconSize.LARGE} />
+  </H4>;
+}
+
+const ETYMOLOGY_SECTION = SIMPLE_SECTIONS.find(([title]) => title === SectionTitle.ETYMOLOGY)!;
+
+function SectionContent({
+  entry,
+  section,
+  on,
+  ancestry = false,
+}: {
+  entry: FullEntry;
+  section: FullSection;
+  on: string;
+  ancestry?: boolean;
+}) {
   const simple = SIMPLE_SECTIONS.find(([title]) => section.title === title);
   if (section.title === SectionTitle.TRANSLATION) {
     const extra = <UserOnly>
@@ -23,11 +43,9 @@ function SectionContent({ entry, section, on }: { entry: FullEntry; section: Ful
     </UserOnly>;
     return <InterlinearGloss data={parseInterlinear(section.content)} link indent extra={extra} />;
   } else if (simple !== undefined) {
-    const [, name, iconProps] = simple;
     return <>
-      <H4>
-        {name} <Icon {...iconProps} size={IconSize.LARGE} />
-      </H4>
+      <SectionHeading title={simple} />
+      {ancestry && <Ancestry entry={entry} />}
       <RichText text={section.content} on={on} />
     </>;
   } else {
@@ -121,6 +139,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
   }, [highlighted]);
 
   const partHeader = partName(lang.parts, entry.part, entry.class);
+  const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
     <H3 className="word-meaning" ref={ref}>
@@ -146,7 +165,15 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
         </dl>}
       </li>)}
     </ol>
-    {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} on={entry.hash} />)}
+    {etymology === undefined && <Ancestry entry={entry} heading={<SectionHeading title={ETYMOLOGY_SECTION} />} />}
+    {entry.sections.map((s) => <SectionContent
+      key={s.hash}
+      entry={entry}
+      section={s}
+      on={entry.hash}
+      ancestry={s === etymology}
+    />)}
+    <Descendants entry={entry} />
     <EntryContent entry={entry} />
     <UserOnly>
       <LookupButton entry={entry} />
