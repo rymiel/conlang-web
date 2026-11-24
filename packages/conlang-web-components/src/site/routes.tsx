@@ -1,7 +1,7 @@
+import { lazy } from "react";
 import { RouteObject } from "react-router-dom";
 
 import UserOnly from "../components/UserOnly";
-import ConfigPage from "../pages/ConfigPage";
 import DictionaryPage from "../pages/DictionaryPage";
 import DocsPage from "../pages/DocsPage";
 import EditWordPage from "../pages/EditWordPage";
@@ -15,6 +15,8 @@ import TranslationsPage from "../pages/TranslationsPage";
 import ValidationPage from "../pages/ValidationPage";
 import WordPage from "../pages/WordPage";
 import { RouteHandle } from "./types";
+
+const ConfigPage = lazy(() => import("../pages/ConfigPage"));
 
 export const SHARED_ROUTES: readonly RouteObject[] = [
   {
