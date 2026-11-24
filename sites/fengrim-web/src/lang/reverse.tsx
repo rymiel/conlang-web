@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 
 import { WordClass } from "./wordClass";
 
-export interface Affix {
+interface Affix {
   readonly entry: FullEntry;
   readonly isSuffix: boolean;
   readonly isPrefix: boolean;
@@ -19,7 +19,7 @@ const AFFIX_PARTS = {
   adjective: WordClass.Adjective,
 } as const;
 
-export function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
+function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
   return useMemo(
     () =>
       entries
@@ -38,18 +38,18 @@ export function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
   );
 }
 
-export interface TerminalNode {
+interface TerminalNode {
   readonly entry: FullEntry;
 }
 
-export interface AffixNode {
+interface AffixNode {
   readonly original: string;
   readonly cut: string;
   readonly affix: Affix;
   readonly children: readonly TerminalNode[];
 }
 
-export interface Lookup {
+interface Lookup {
   readonly terminal: readonly TerminalNode[];
   readonly affix: readonly AffixNode[];
 }
