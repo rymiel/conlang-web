@@ -1,5 +1,5 @@
 import { Code, Dialog, DialogBody, HTMLTable, Tag } from "@blueprintjs/core";
-import { Abbr, Phonetic, showError, useData, zip } from "@rymiel/conlang-web-components";
+import { Abbr, Phonetic, useData, zip } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 
 import { NounTable } from "components/nounComponents";
@@ -26,7 +26,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
   try {
     forms = formsFromDirect(word.form, true, Paradigm.Noun, config.normalize);
   } catch (err) {
-    showError(err);
+    console.error(err);
 
     return <td>
       <Tag size="large" intent="danger">
