@@ -4,7 +4,7 @@ import { ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { FORM_NAMES, POSS_FORMS, POSS_SUFFIXES } from "./inflection";
-import { InflEntry, useInflEntries } from "./inflEntries";
+import { InflEntry, InflForms, useInflForms } from "./inflEntries";
 import { Paradigm, patternNames } from "./paradigm";
 
 function terminal(entry: FullEntry) {
@@ -56,7 +56,7 @@ function poss(original: string, cut: string, form: string, old: boolean, childre
 }
 
 function solerianLookup(
-  infl: readonly InflEntry[],
+  infl: InflForms,
   raw: readonly FullEntry[],
   includeOld: boolean,
   normalize: WordTransform,
@@ -65,9 +65,8 @@ function solerianLookup(
   const found: FullEntry[] = [];
   const particles = raw.filter((i) => i.part === "particle");
   const lookup = (q: string, { only, old }: { only?: Paradigm; old?: boolean } = {}): ReactNode[] => {
-    const inflMatches = infl.filter(
+    const inflMatches = (infl.byWord.get(q) ?? []).filter(
       (i) =>
-        i.word === q &&
         (!i.old || includeOld) &&
         i.form !== 0 &&
         (only === undefined || i.original.paradigm === only) &&
@@ -153,7 +152,7 @@ function calculateFormsCount(infl: readonly InflEntry[]): string {
 
 export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
   const [includeOld, setIncludeOld] = useState(false);
-  const infl = useInflEntries();
+  const infl = useInflForms();
   const { config } = useData();
   const lookup = useMemo(
     () => (query: string) => solerianLookup(infl, entries, includeOld, config.normalize, query),
@@ -167,5 +166,5 @@ export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
     title="Old forms"
   />;
 
-  return { formsCount: calculateFormsCount(infl), controls, lookup };
+  return { formsCount: calculateFormsCount(infl.all), controls, lookup };
 }
