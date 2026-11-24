@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import { parseWordLinks } from "../src/site/links";
 import { Example } from "../src/site/translations";
 import { FullEntry, FullSection } from "../src/site/types";
-import { exampleTokens, indexExamples, indexLinks, markSource, mentionsOf } from "../src/site/usages";
+import {
+  Derivation,
+  derivedTerms,
+  exampleTokens,
+  indexExamples,
+  indexLinks,
+  markSource,
+  mentionsOf,
+} from "../src/site/usages";
 
 function section(hash: string, title: string, content: string): FullSection {
   return { hash, title, content } as FullSection;
@@ -60,6 +68,39 @@ describe("indexLinks", () => {
 
   it("indexes the docs", () => {
     expect([...index.docs]).toEqual(["solerian:root"]);
+  });
+});
+
+describe("derivedTerms", () => {
+  const etymology = (hash: string, content: string) => [section(`e-${hash}`, "etymology", content)];
+  const shape = (tree: readonly Derivation[]): unknown[] =>
+    tree.map((d) => (d.children.length > 0 ? [d.entry.hash, shape(d.children)] : d.entry.hash));
+  const index = indexLinks(
+    [
+      entry("root"),
+      entry("a", etymology("a", "From [root] + [root]")),
+      entry("b", etymology("b", "From [a] + [root]")),
+      entry("c", [...etymology("c", "From [b]"), section("u", "usage", "Compare [root]")]),
+      entry("x", etymology("x", "From [y]")),
+      entry("y", etymology("y", "From [x]")),
+    ],
+    "",
+    "solerian",
+  );
+
+  it("follows etymologies through every level", () => {
+    expect(shape(derivedTerms(index, "solerian", entry("root")))).toEqual([
+      ["a", [["b", ["c"]]]],
+      ["b", ["c"]],
+    ]);
+  });
+
+  it("ignores other sections", () => {
+    expect(derivedTerms(index, "solerian", entry("c"))).toEqual([]);
+  });
+
+  it("stops at cycles", () => {
+    expect(shape(derivedTerms(index, "solerian", entry("x")))).toEqual(["y"]);
   });
 });
 

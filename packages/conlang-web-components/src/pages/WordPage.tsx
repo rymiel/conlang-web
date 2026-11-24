@@ -7,6 +7,7 @@ import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { Ancestry, Descendants } from "../components/lineage";
 import { RichText } from "../components/richText";
 import { Phonemic, Phonetic } from "../components/transcription";
+import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
 import { useData, useSite } from "../site/context";
 import { partName, shortPartName, StatusTags } from "../site/display";
@@ -124,6 +125,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
       on={entry.hash}
       ancestry={s === etymology}
     />)}
+    <DerivedTerms entry={entry} />
     <Descendants entry={entry} />
     <EntryContent entry={entry} />
     <AnchorButton to={uri`/usages/${entry.hash}`} intent="primary" icon="search">

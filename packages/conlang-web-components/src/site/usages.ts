@@ -67,6 +67,25 @@ export function mentionsOf(index: LinkIndex, language: string, entry: Pick<FullE
   return (index.sections.get(linkKey(language, entry.hash)) ?? []).filter((m) => m.entry.hash !== entry.hash);
 }
 
+export interface Derivation {
+  readonly entry: FullEntry;
+  readonly children: readonly Derivation[];
+}
+
+export function derivedTerms(index: LinkIndex, language: string, entry: Pick<FullEntry, "hash">): Derivation[] {
+  const visit = (from: Pick<FullEntry, "hash">, path: ReadonlySet<string>): Derivation[] => {
+    const seen = new Set<string>();
+    const derived: Derivation[] = [];
+    for (const { entry, section } of mentionsOf(index, language, from)) {
+      if (section.title !== SectionTitle.ETYMOLOGY || path.has(entry.hash) || seen.has(entry.hash)) continue;
+      seen.add(entry.hash);
+      derived.push({ entry, children: visit(entry, new Set([...path, entry.hash])) });
+    }
+    return derived;
+  };
+  return visit(entry, new Set([entry.hash]));
+}
+
 export function exampleTokens(source: string): ExampleToken[] {
   return source.split(SEGMENT_SEP).flatMap((segment, i) => {
     if (i % 2 === 1) return [];

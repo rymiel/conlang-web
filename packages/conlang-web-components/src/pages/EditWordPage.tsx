@@ -27,6 +27,7 @@ import {
 import PendingFieldset from "../components/PendingFieldset";
 import { RichText } from "../components/richText";
 import { Phonemic, Phonetic } from "../components/transcription";
+import { LinkWarning } from "../components/usages";
 import { WordSelect } from "../components/wordSelect";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -92,6 +93,7 @@ function EntryData({ v }: { v: FullEntry }) {
       />
     </InfoSection>
     <SectionableData v={v} />
+    <LinkWarning entry={v} />
     <Button intent="danger" icon="trash" text="Delete entry" onClick={doDelete} loading={deleting} />
   </PendingFieldset>;
 }
