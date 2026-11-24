@@ -8,7 +8,7 @@ import { FullEntry } from "../site/types";
 import { AnchorButton } from "./button";
 import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
-import { entryHasMatch } from "./wordSelect";
+import { entryHasMatch, transformFilterableEntry } from "./wordSelect";
 
 type DictionaryRowKey = "index" | "eng" | "trans" | "part" | "phonetic";
 export type DictionaryRowValues = {
@@ -101,7 +101,11 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
 
   const rows = useMemo(() => {
     return entries.map(
-      (e) => [e, <DictionaryRow key={e.hash} entry={e} {...{ ...defaultRowValues(e), ...row(e) }} />] as const,
+      (e) =>
+        [
+          transformFilterableEntry(e),
+          <DictionaryRow key={e.hash} entry={e} {...{ ...defaultRowValues(e), ...row(e) }} />,
+        ] as const,
     );
   }, [entries, row]);
 

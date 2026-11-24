@@ -13,12 +13,14 @@ interface FilterableEntry {
 
 const filterDiacritics = (str: string) => str.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
-function entryMatchString(entry: FullEntry): string {
+export function transformFilterableEntry(entry: FullEntry): FilterableEntry {
   const normalizedEng = entry.meanings.map((i) => `(${i.prefix?.toLowerCase() ?? ""}) ${i.eng.toLowerCase()}`);
   const normalizedGloss = entry.gloss?.toLowerCase();
 
-  console.log("doing mapping");
-  return `${filterDiacritics(entry.lemma)} ${normalizedGloss} ${normalizedEng.join("; ")}`;
+  return {
+    entry,
+    match: `${filterDiacritics(entry.lemma)} ${normalizedGloss} ${normalizedEng.join("; ")}`,
+  };
 }
 
 export function entryHasMatch(query: string, entry: FilterableEntry): boolean {
@@ -63,7 +65,7 @@ const renderEntry: ItemRenderer<FilterableEntry> = ({ entry }, { handleClick, ha
 
 export function WordSelect({ onSelect }: { onSelect: (entry: FullEntry) => void }) {
   const { entries } = useData();
-  const filterableEntries = useMemo(() => entries.map((e) => ({ entry: e, match: entryMatchString(e) })), [entries]);
+  const filterableEntries = useMemo(() => entries.map(transformFilterableEntry), [entries]);
   return <Select<FilterableEntry>
     // https://github.com/palantir/blueprint/pull/6999
     items={filterableEntries as FilterableEntry[]}
