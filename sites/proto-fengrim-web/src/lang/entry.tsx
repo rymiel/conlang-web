@@ -6,13 +6,12 @@ import {
   GeneratedField,
   NewWordExtra,
   Phonemic,
-  uri,
   useData,
 } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { Modern, MODERN, readModern, showModern } from "./modern";
+import { Modern, readModern, showModern } from "./modern";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
   return [["mod", Modern[entry.mod]]];
@@ -25,15 +24,7 @@ export const EXTRA_EDIT_FIELDS: readonly EditField[] = [
 export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
   switch (entry.mod) {
     case Modern.YES:
-      return [
-        {
-          icon: "link",
-          intent: "success",
-          title: "linked to modern word",
-          label: "Go to modern entry",
-          href: MODERN + uri`/id/${entry.modern}`,
-        },
-      ];
+      return [{ icon: "link", intent: "success", title: "linked to modern word", label: "Linked to modern word" }];
     case Modern.NO:
       return [{ icon: "unlink", intent: "warning", title: "no modern equivalent", label: "No modern equivalent" }];
     case Modern.UNKNOWN:

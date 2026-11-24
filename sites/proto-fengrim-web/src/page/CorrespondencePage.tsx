@@ -1,9 +1,18 @@
 import { Icon } from "@blueprintjs/core";
-import { BaseEntry, FullEntry, FullMeaning, Phonetic, showError, uri, useData } from "@rymiel/conlang-web-components";
+import {
+  BaseEntry,
+  FullEntry,
+  FullMeaning,
+  loadRelated,
+  Phonetic,
+  RelatedEntry,
+  uri,
+  useData,
+} from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { loadModernEntries, Modern, MODERN } from "lang/modern";
+import { Modern, MODERN } from "lang/modern";
 import { romanizer } from "lang/romanize";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
@@ -120,17 +129,10 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 
 export default function CorrespondencePage() {
   const { entries } = useData();
-  const [modern, setModern] = useState<BaseEntry[]>([]);
+  const [modern, setModern] = useState<readonly RelatedEntry[]>([]);
 
   useEffect(() => {
-    loadModernEntries().then(
-      (entries) => {
-        setModern(entries);
-      },
-      (error: unknown) => {
-        showError(error);
-      },
-    );
+    void loadRelated("fengrim").then((related) => related && setModern(related.entries));
   }, []);
 
   return <div className="page-content">
