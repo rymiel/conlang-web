@@ -9,6 +9,7 @@ import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
+import { WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { FullEntry } from "../site/types";
 
@@ -25,7 +26,6 @@ declare module "mdast" {
   }
 }
 
-const WORD_LINK = /\[(?:([a-z-]+):)?([A-Za-z0-9_-]+)(?:\(([^)]+)\))?\]/g;
 const ESCAPED_BRACKET = "\uE000";
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 

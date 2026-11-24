@@ -12,6 +12,7 @@ import PipelinesPage from "../pages/PipelinesPage";
 import ReversePage from "../pages/ReversePage";
 import StatsPage from "../pages/StatsPage";
 import TranslationsPage from "../pages/TranslationsPage";
+import UsagesPage from "../pages/UsagesPage";
 import ValidationPage from "../pages/ValidationPage";
 import WordPage from "../pages/WordPage";
 import { RouteHandle } from "./types";
@@ -78,6 +79,11 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     path: "/translations/:query",
     handle: { title: "Translations" } satisfies RouteHandle,
     element: <TranslationsPage />,
+  },
+  {
+    path: "/usages/:hash",
+    handle: { title: "Usages" } satisfies RouteHandle,
+    element: <UsagesPage />,
   },
   {
     path: "/docs",

@@ -1,8 +1,9 @@
-import { Button, H2, H3, H4, Icon, IconSize, NonIdealState, Tag } from "@blueprintjs/core";
-import { Fragment, ReactElement, useEffect, useRef, useState } from "react";
+import { H2, H3, H4, Icon, IconSize, NonIdealState, Tag } from "@blueprintjs/core";
+import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { coalesceInterlinearData, InterlinearGloss, parseInterlinear } from "../components/interlinear";
+import { AnchorButton } from "../components/button";
+import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { Ancestry, Descendants } from "../components/lineage";
 import { RichText } from "../components/richText";
 import { Phonemic, Phonetic } from "../components/transcription";
@@ -10,7 +11,6 @@ import UserOnly from "../components/UserOnly";
 import { useData, useSite } from "../site/context";
 import { partName, shortPartName, StatusTags } from "../site/display";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
-import { useExamples } from "../site/translations";
 import { FullEntry, FullSection } from "../site/types";
 import { uri } from "../util";
 
@@ -78,55 +78,6 @@ function Meaning({ prefix, eng }: { prefix?: string; eng: string }) {
   </p>;
 }
 
-// TODO: move to its own page?
-function useTranslationUsages(entry: FullEntry, entries: readonly FullEntry[]): ReactElement[] {
-  const { useReverseLookup } = useSite();
-  const { lookup } = useReverseLookup(entries);
-  const examples = useExamples(entries);
-  const translations = examples.flatMap((e) => e.sections.map((s, i) => [e, s, i + 1] as const));
-  const relevant = translations.filter(([_, s]) => {
-    const { srcParts } = coalesceInterlinearData(parseInterlinear(s.content));
-    // TODO: use srcWords instead for multi-word matches?
-    return srcParts.some((w) => lookup(w).entries.includes(entry));
-  });
-  return relevant.map(([e, s, i]) => <Link to={uri`/translations/${s.hash}`} key={s.hash}>
-    {e.entry.disp} {e.nth}. {i}.
-  </Link>);
-}
-
-function useEtymologyUsages(entry: FullEntry, entries: readonly FullEntry[]): ReactElement[] {
-  const etymologies = entries.flatMap((e) =>
-    e.sections.filter((s) => s.title === SectionTitle.ETYMOLOGY).map((s) => [e, s] as const),
-  );
-  const relevant = etymologies.filter(([_, s]) => s.content.includes(entry.hash));
-  return relevant.map(([e, s]) => <Link to={e.link} key={s.hash}>
-    {e.disp} etym.
-  </Link>);
-}
-
-function LookupInfo({ entry, entries }: { entry: FullEntry; entries: readonly FullEntry[] }) {
-  const translationUsages = useTranslationUsages(entry, entries);
-  const etymologyUsages = useEtymologyUsages(entry, entries);
-  const total = translationUsages.length + etymologyUsages.length;
-  return <>
-    <span>
-      {total} usage{total === 1 ? "" : "s"} found:
-    </span>
-    {translationUsages.map((i, j) => <Fragment key={j}> {i};</Fragment>)}
-    {etymologyUsages.map((i, j) => <Fragment key={j}> {i};</Fragment>)}
-  </>;
-}
-
-function LookupButton({ entry }: { entry: FullEntry }) {
-  const { entries } = useData();
-  const [run, setRun] = useState(false);
-  return run === false ? (
-    <Button text="Find usages" intent="primary" onClick={() => setRun(true)} />
-  ) : (
-    <LookupInfo entry={entry} entries={entries} />
-  );
-}
-
 function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; highlighted?: boolean }) {
   const { config: lang } = useData();
   const { EntryContent } = useSite();
@@ -175,9 +126,9 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
     />)}
     <Descendants entry={entry} />
     <EntryContent entry={entry} />
-    <UserOnly>
-      <LookupButton entry={entry} />
-    </UserOnly>
+    <AnchorButton to={uri`/usages/${entry.hash}`} intent="primary" icon="search">
+      Find usages
+    </AnchorButton>
   </>;
 }
 

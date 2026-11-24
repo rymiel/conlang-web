@@ -15,6 +15,7 @@
 @import "./pages/DictionaryPage.css";
 @import "./pages/EditWordPage.css";
 @import "./pages/TranslationsPage.css";
+@import "./pages/UsagesPage.css";
 
 @font-face {
   font-family: "Lemma";
