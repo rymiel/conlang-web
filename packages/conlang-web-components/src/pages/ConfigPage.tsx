@@ -22,6 +22,7 @@ import { Link } from "react-router-dom";
 import { ApiConfig } from "../apiTypes";
 import { DocsView } from "../components/docs";
 import PendingFieldset from "../components/PendingFieldset";
+import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../config";
 import { DEFAULT_DOCS, DocsConfig } from "../lang/docs";
 import {
   arrayIsEqualWeight,
@@ -31,7 +32,6 @@ import {
   WeightedChoices,
   WeightedGroups,
 } from "../lang/generation";
-import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";

@@ -1,10 +1,10 @@
 import { ApiConfig, ApiData, ApiWord } from "../apiTypes";
+import { configOrEmpty, DEFAULT_KEY_VALUE } from "../config";
+import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
 import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
-import { configOrEmpty, DEFAULT_KEY_VALUE } from "../providers/config";
-import { entrySort } from "../providers/dictionary";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
 import { BaseEntry, BasicWord, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction } from "./types";

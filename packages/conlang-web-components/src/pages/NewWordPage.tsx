@@ -7,7 +7,7 @@ import { PendingLink, PendingLinks } from "../components/lineage";
 import PendingFieldset from "../components/PendingFieldset";
 import { Phonetic } from "../components/transcription";
 import { Validity } from "../components/validity";
-import { prefixSplit } from "../providers/dictionary";
+import { prefixSplit } from "../dictionary";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName } from "../site/display";

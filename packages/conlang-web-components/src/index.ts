@@ -23,9 +23,7 @@ export {
 } from "./components/dictionary";
 export { default as UserOnly } from "./components/UserOnly";
 export { default as GlossSelect } from "./components/GlossSelect";
-export { type KeyValue, DEFAULT_KEY_VALUE } from "./providers/config";
 export { User, Login, Logout } from "./providers/user";
-export { entrySort, prefixSplit } from "./providers/dictionary";
 export type {
   OptionalEntryFields,
   LangEntryFields,

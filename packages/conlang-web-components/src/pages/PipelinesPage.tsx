@@ -25,6 +25,7 @@ import { Link, useBlocker } from "react-router-dom";
 import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
+import { configOrEmpty } from "../config";
 import {
   CHECK_KINDS,
   CheckKind,
@@ -46,7 +47,6 @@ import {
   Trace,
   TraceStep,
 } from "../lang/pipeline";
-import { configOrEmpty } from "../providers/config";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";

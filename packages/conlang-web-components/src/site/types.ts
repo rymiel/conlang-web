@@ -4,9 +4,9 @@ import { Params, RouteObject } from "react-router-dom";
 
 import { ApiClient } from "../api";
 import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields } from "../apiTypes";
+import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
-import { KeyValue } from "../providers/config";
 import { LanguageId } from "./languages";
 
 export interface OptionalEntryFields {

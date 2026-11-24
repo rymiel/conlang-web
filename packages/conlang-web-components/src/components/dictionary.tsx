@@ -2,7 +2,7 @@ import { HTMLTable, InputGroup } from "@blueprintjs/core";
 import { ReactNode, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Meaning } from "../providers/dictionary";
+import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
 import { FullEntry } from "../site/types";
 import { AnchorButton } from "./button";

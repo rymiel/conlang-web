@@ -1,6 +1,6 @@
 import { AnchorButton, Icon, Tag } from "@blueprintjs/core";
 
-import { KeyValue } from "../providers/config";
+import { KeyValue } from "../config";
 import { useSite } from "./context";
 import { FullEntry } from "./types";
 
