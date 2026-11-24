@@ -80,8 +80,6 @@ export function coalesceInterlinearData(lines: InterlinearLines): Readonly<{
   return { srcParts, engParts, srcWords, engWords, srcText, engText } as const;
 }
 
-// TODO: css
-
 export function InterlinearGloss({
   data,
   link = false,
