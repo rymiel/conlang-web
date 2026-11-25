@@ -46,35 +46,37 @@ interface AffixNode {
   readonly original: string;
   readonly cut: string;
   readonly affix: Affix;
-  readonly children: readonly TerminalNode[];
+  readonly children: readonly LookupNode[];
 }
 
-interface Lookup {
-  readonly terminal: readonly TerminalNode[];
-  readonly affix: readonly AffixNode[];
-}
+type LookupNode = TerminalNode | AffixNode
 
-function makeLookup(entries: readonly FullEntry[], affixes: readonly Affix[]): (query: string) => Lookup {
-  const lookup = (q: string, { only }: { only?: WordClass } = {}): TerminalNode[] =>
+function makeLookup(entries: readonly FullEntry[], affixes: readonly Affix[]): (query: string) => readonly LookupNode[] {
+  const terminalLookup = (q: string, { only }: { only?: WordClass } = {}): TerminalNode[] =>
     entries.filter((i) => i.lemma === q && (only === undefined || i.wordClass === only)).map((e) => ({ entry: e }));
 
-  return (query: string) => {
-    const terminalNodes = lookup(query);
-    const affixNodes = [];
+  const affixLookup = (q: string, { only }: { only?: WordClass } = {}): AffixNode[] => {
+    const nodes: AffixNode[] = [];
 
     for (const affix of affixes) {
-      if (affix.isSuffix && query.endsWith(affix.raw)) {
-        const cut = query.slice(0, -affix.raw.length);
+      if (affix.isSuffix && q.endsWith(affix.raw) && (only === undefined || affix.applies === only)) {
+        const cut = q.slice(0, -affix.raw.length);
         const children = lookup(cut, { only: affix.applies });
         if (children.length > 0) {
-          affixNodes.push({ original: query, cut, affix, children });
+          nodes.push({ original: q, cut, affix, children });
         }
       }
       // TODO: prefixes
     }
 
-    return { terminal: terminalNodes, affix: affixNodes };
+    return nodes;
   };
+
+  const lookup = (q: string, flags: { only?: WordClass } = {}): LookupNode[] => {
+    return [...terminalLookup(q, flags), ...affixLookup(q, flags)];
+  };
+
+  return (query: string) => lookup(query);
 }
 
 function TerminalTreeNode({ node: { entry } }: { node: TerminalNode }) {
@@ -94,8 +96,20 @@ function AffixTreeNode({ node: { original, cut, affix, children } }: { node: Aff
 
   return <>
     <i>{original}</i>: <Link to={affix.entry.link}>{meaning}</Link> {affixed} form of <i>{cut}</i>
-    <ul>{children.map((i, j) => <TerminalTreeNode key={j} node={i} />)}</ul>
+    <ul>{children.map((i, j) => <TreeNode key={j} node={i} />)}</ul>
   </>;
+}
+
+function TreeNode({ node }: { node: LookupNode }) {
+  return "children" in node ? <AffixTreeNode node={node} /> : <TerminalTreeNode node={node} />;
+}
+
+function usedTreeEntries(node: LookupNode): FullEntry[] {
+  if ("children" in node) {
+    return [node.affix.entry, ...node.children.flatMap(usedTreeEntries)];
+  } else {
+    return [node.entry];
+  }
 }
 
 function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Affix[]) {
@@ -125,9 +139,9 @@ function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Af
     }
   }
 
-  // TODO: stacking affixes?
+  // Not estimating stacked affixes (too much work), so it's definitely an underestimate
   const estimate = entries.length + nouns * nounAffixes + verbs * verbAffixes + adjs * adjAffixes;
-  return `${entries.length} lemmas, ${estimate} forms estimated`;
+  return `${entries.length} lemmas, ${estimate}+ forms estimated`;
 }
 
 export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
@@ -135,16 +149,9 @@ export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
   const lookup = useMemo(() => {
     const tree = makeLookup(entries, affixes);
     return (query: string): ReverseResult => {
-      const { terminal, affix } = tree(query);
-      const items = [
-        ...terminal.map((node, i) => <TerminalTreeNode key={`t${i}`} node={node} />),
-        ...affix.map((node, i) => <AffixTreeNode key={`a${i}`} node={node} />),
-      ];
-      const found = [
-        ...terminal.map((t) => t.entry),
-        ...affix.map((a) => a.affix.entry),
-        ...affix.flatMap((a) => a.children.map((t) => t.entry)),
-      ];
+      const result = tree(query);
+      const items = result.map((node, i) => <TreeNode key={`t${i}`} node={node} />);
+      const found = result.flatMap(usedTreeEntries);
       return { items, entries: found };
     };
   }, [entries, affixes]);
