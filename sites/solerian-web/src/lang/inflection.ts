@@ -206,7 +206,6 @@ export function formsFromEntry(
   if (entry.paradigm !== paradigm) {
     throw new Error(`Passed entry is not a ${Paradigm[paradigm]}`);
   }
-  // TODO: this is complicated for N+NOUN entries.
   const stress = markStress(entry);
   let forms;
   if (entry.irregular === undefined) {
