@@ -1,0 +1,13 @@
+.search-help {
+  max-width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+}
+
+.search-help table + table {
+  margin-top: 0.5rem;
+}
+
+.search-help td:first-child {
+  white-space: nowrap;
+}

@@ -83,6 +83,7 @@ export function defineSite({
     useReverseLookup: useDirectReverseLookup,
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
+    searchKeywords: [],
     ...site,
     language: language.name,
     tag: language.tag,

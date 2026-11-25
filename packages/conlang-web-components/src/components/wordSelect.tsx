@@ -39,7 +39,7 @@ const renderEntry: ItemRenderer<FullEntry> = (entry, { handleClick, handleFocus,
 export function WordSelect({ onSelect }: { onSelect: (entry: FullEntry) => void }) {
   const { entries } = useData();
   const search = useSearch(entries);
-  const filter: ItemListPredicate<FullEntry> = useCallback((query, items) => search(query) ?? items, [search]);
+  const filter: ItemListPredicate<FullEntry> = useCallback((query, items) => search(query).entries ?? items, [search]);
   return <Select<FullEntry>
     // https://github.com/palantir/blueprint/pull/6999
     items={entries as FullEntry[]}

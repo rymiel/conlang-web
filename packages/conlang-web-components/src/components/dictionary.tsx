@@ -1,4 +1,4 @@
-import { Button, Classes, HTMLTable, InputGroup } from "@blueprintjs/core";
+import { Button, Classes, Code, HTMLTable, Icon, InputGroup } from "@blueprintjs/core";
 import {
   MouseEvent,
   ReactNode,
@@ -13,9 +13,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
-import { useSearch } from "../site/search";
+import { useSearch, useSearchKeywords } from "../site/search";
 import { FullEntry } from "../site/types";
 import { AnchorButton } from "./button";
+import { SearchHelp } from "./searchHelp";
 import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
 
@@ -145,6 +146,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
   const query = params.get("q") ?? "";
   const deferredQuery = useDeferredValue(query);
   const search = useSearch(entries);
+  const keywords = useSearchKeywords(entries);
 
   const rows = useMemo(
     () =>
@@ -161,7 +163,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
     </HTMLTable>,
     [entries, rows, onRowClick],
   );
-  const results = useMemo(() => search(deferredQuery), [search, deferredQuery]);
+  const { entries: results, warnings } = useMemo(() => search(deferredQuery), [search, deferredQuery]);
 
   // Keyed on the results array, which is new for every query, even one typed again.
   const [limit, setLimit] = useState({ results, rows: RESULT_ROWS });
@@ -211,19 +213,26 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
         onValueChange={setQuery}
         value={query}
         size="large"
+        intent={warnings.length > 0 ? "warning" : undefined}
         rightElement={
-          query === "" ? undefined : (
-            <Button
+          <>
+            <SearchHelp keywords={keywords.help} />
+            {query !== "" && <Button
               className="dictionary-clear"
               variant="minimal"
               icon="cross"
               intent="danger"
               aria-label="Clear"
               onClick={() => setQuery("")}
-            />
-          )
+            />}
+          </>
         }
       />
+      {warnings.length > 0 && <ul className="dictionary-warnings">
+        {warnings.map((w, i) => <li key={i}>
+          <Icon icon="warning-sign" intent="warning" /> <Code>{w.term}</Code> is ignored: {w.message}
+        </li>)}
+      </ul>}
     </div>
 
     {/* Hidden rather than unmounted, so clearing the query shows it again without rendering or laying it out. */}

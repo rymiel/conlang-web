@@ -8,6 +8,7 @@ import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
 import { LanguageId } from "./languages";
+import { type SearchKeyword } from "./search";
 
 export interface OptionalEntryFields {
   script?: string;
@@ -142,6 +143,8 @@ export interface BaseSiteDefinition {
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
+  /** Keywords the site adds to the search syntax, after the built-in ones. */
+  readonly searchKeywords?: readonly SearchKeyword[];
 }
 
 export type SiteDefinition = BaseSiteDefinition &

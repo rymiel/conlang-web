@@ -49,6 +49,7 @@
 }
 
 .dictionary-search,
+.dictionary-help,
 .dictionary-clear {
   border-radius: 30px;
 }
@@ -63,4 +64,10 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.dictionary-warnings {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
 }

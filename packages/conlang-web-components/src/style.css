@@ -5,6 +5,7 @@
 @import "./components/richText.css";
 @import "./pages/PipelinesPage.css";
 @import "./components/dictionary.css";
+@import "./components/searchHelp.css";
 @import "./components/editor.css";
 @import "./components/PendingFieldset.css";
 @import "./site/render.css";

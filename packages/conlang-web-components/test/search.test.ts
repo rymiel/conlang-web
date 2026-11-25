@@ -4,27 +4,52 @@ import { PipelineSet } from "../src/lang/pipeline";
 import {
   FoldTable,
   foldTable,
+  KeywordEntry,
   normalize,
   patternSource,
   prepareSearch,
   search,
   SearchableEntry,
+  SearchKeyword,
+  searchKeywords,
   senses,
+  standardKeywords,
 } from "../src/site/search";
 
-function word(lemma: string, ...meanings: (string | [prefix: string, eng: string])[]): SearchableEntry {
+type TestEntry = SearchableEntry & KeywordEntry & { readonly tags?: readonly string[] };
+
+function word(lemma: string, ...meanings: (string | [prefix: string, eng: string])[]): TestEntry {
   return {
     lemma,
-    meanings: meanings.map((m) => (typeof m === "string" ? { eng: m } : { prefix: m[0], eng: m[1] })),
+    part: "N",
+    sections: [],
+    meanings: meanings.map((m) =>
+      typeof m === "string" ? { eng: m, sections: [] } : { prefix: m[0], eng: m[1], sections: [] },
+    ),
   };
 }
 
-function lemmas(entries: readonly SearchableEntry[], query: string, folds: FoldTable = []): string[] | null {
-  return search(prepareSearch(entries), query, folds)?.map((e) => e.lemma) ?? null;
+function run(
+  entries: readonly TestEntry[],
+  query: string,
+  folds: FoldTable = [],
+  extra: SearchKeyword<TestEntry>[] = [],
+) {
+  const keywords = searchKeywords([...standardKeywords(entries, { N: "noun", V: "verb", "adv.": "adverb" }), ...extra]);
+  return search(prepareSearch(entries, keywords), query, { folds, keywords });
 }
 
-function matches(value: string, text: string, { exact = false, folds = [] as FoldTable } = {}): boolean {
-  return new RegExp(patternSource(normalize(value), exact, folds), "u").test(normalize(text));
+function lemmas(
+  entries: readonly TestEntry[],
+  query: string,
+  folds: FoldTable = [],
+  extra: SearchKeyword<TestEntry>[] = [],
+): string[] | null {
+  return run(entries, query, folds, extra).entries?.map((e) => e.lemma) ?? null;
+}
+
+function matches(value: string, text: string, { exact = false, folds = [] as FoldTable, skip = false } = {}): boolean {
+  return new RegExp(patternSource(normalize(value), exact, folds, skip), "u").test(normalize(text));
 }
 
 const NG: FoldTable = [["ng", "ŋ"]];
@@ -217,6 +242,113 @@ describe("search", () => {
     it("outranks the tiers", () => {
       const entries = [word("big", "dog"), word("x", "a big old dog")];
       expect(lemmas(entries, "big dog")).toEqual(["x", "big"]);
+    });
+  });
+
+  describe("keywords", () => {
+    const entries = [
+      { ...word("ŋa", ["transitive", "to eat"]), part: "V", gloss: "EAT" },
+      { ...word("tak", "fish"), obsolete: true, class: "1" },
+      { ...word("lem", "eat"), part: "adv.", sections: [{ title: "etymology" }], class: "2" },
+      {
+        ...word("mi", "sea"),
+        meanings: [{ eng: "sea", sections: [{ title: "translation" }] }],
+        tags: ["salty"],
+      },
+    ];
+
+    it("searches one field", () => {
+      expect(lemmas(entries, "lemma:a")).toEqual(["ŋa", "tak"]);
+      expect(lemmas(entries, "e:eat")).toEqual(["ŋa", "lem"]);
+      expect(lemmas(entries, "prefix:trans")).toEqual(["ŋa"]);
+      expect(lemmas(entries, "g:eat")).toEqual(["ŋa"]);
+      expect(lemmas(entries, "eng:transitive")).toEqual([]);
+    });
+
+    it("filters by part, ignoring case and a trailing dot, in dictionary order", () => {
+      expect(lemmas(entries, "p:v")).toEqual(["ŋa"]);
+      expect(lemmas(entries, "part:ADV")).toEqual(["lem"]);
+      expect(lemmas(entries, "part:adv.")).toEqual(["lem"]);
+      expect(lemmas(entries, "p:n")).toEqual(["tak", "mi"]);
+    });
+
+    it("filters by class, section and flag", () => {
+      expect(lemmas(entries, "class:2")).toEqual(["lem"]);
+      expect(lemmas(entries, "has:etymology")).toEqual(["lem"]);
+      expect(lemmas(entries, "has:translation")).toEqual(["mi"]);
+      expect(lemmas(entries, "is:obsolete")).toEqual(["tak"]);
+    });
+
+    it("registers class: only when an entry has a class", () => {
+      const keywords = searchKeywords(standardKeywords([word("a")], {}));
+      expect(keywords.byName.has("class")).toBe(false);
+      expect(lemmas([word("class:1")], "class:1")).toEqual(["class:1"]);
+    });
+
+    it("negates value and text terms", () => {
+      expect(lemmas(entries, "-is:obsolete -p:v")).toEqual(["lem", "mi"]);
+      expect(lemmas(entries, 'eat -"to eat"')).toEqual(["lem"]);
+      expect(lemmas(entries, "-e:eat")).toEqual(["tak", "mi"]);
+    });
+
+    it("warns about an unknown value and ignores the term", () => {
+      const result = run(entries, "has:ety fish");
+      expect(result.warnings).toEqual([
+        { term: "has:ety", message: "has: takes etymology, usage, translation, coordinate or instead." },
+      ]);
+      expect(result.entries?.map((e) => e.lemma)).toEqual(["tak"]);
+      expect(run(entries, "part:x").entries).toBeNull();
+    });
+
+    it("adds a site's keywords", () => {
+      const tag: SearchKeyword<TestEntry> = {
+        names: ["tag"],
+        kind: "text",
+        description: "",
+        text: (e) => e.tags ?? [],
+      };
+      expect(lemmas(entries, "tag:sal", [], [tag])).toEqual(["mi"]);
+    });
+  });
+
+  describe("exact terms", () => {
+    it("matches without folding, and ranks without the folding penalty", () => {
+      const entries = [word("àna"), word("ana"), word("ána")];
+      expect(lemmas(entries, "!ana")).toEqual(["ana"]);
+      expect(lemmas(entries, "!á")).toEqual(["ána"]);
+    });
+
+    it("matches a phrase", () => {
+      expect(lemmas([word("a", "to be big"), word("b", "to big be")], '"to be"')).toEqual(["a"]);
+    });
+  });
+
+  describe("transcriptions", () => {
+    const entries = [
+      { ...word("séstel"), phonemic: "ˈses.tel", phonetic: "ˈse.ɕel" },
+      { ...word("wìde"), phonemic: "wi˥˩.te˥", phonetic: "y˥˩.tɤ˥" },
+    ];
+
+    it("skips stress, syllable breaks and tone letters unless they're typed", () => {
+      expect(lemmas(entries, "/sestel/")).toEqual(["séstel"]);
+      expect(lemmas(entries, "/wite/")).toEqual(["wìde"]);
+      expect(lemmas(entries, "/s.t/")).toEqual(["séstel"]);
+      expect(lemmas(entries, "/ses.tel/")).toEqual(["séstel"]);
+      expect(lemmas(entries, "/se.s/")).toEqual([]);
+    });
+
+    it("doesn't skip in an exact value", () => {
+      expect(lemmas(entries, "!/sestel/")).toEqual([]);
+      expect(lemmas(entries, "!/ses.tel/")).toEqual(["séstel"]);
+    });
+
+    it("searches the phonetic transcription with brackets", () => {
+      expect(lemmas(entries, "[ɕ]")).toEqual(["séstel"]);
+      expect(lemmas(entries, "/ɕ/")).toEqual([]);
+    });
+
+    it("applies the fold table", () => {
+      expect(matches("ng", "ˈŋa", { folds: NG, skip: true })).toBe(true);
     });
   });
 });

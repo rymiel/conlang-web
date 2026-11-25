@@ -1,8 +1,11 @@
 import { useCallback } from "react";
 
+import { type KeyValue } from "../config";
 import { type PipelineSet } from "../lang/pipeline";
 import { cached } from "../util";
-import { useData } from "./context";
+import { useData, useSite } from "./context";
+import { parseQuery, type QueryTerm } from "./searchQuery";
+import { SectionTitle } from "./sections";
 import { FullEntry } from "./types";
 
 /** `typed` in a query also matches `matches`. */
@@ -13,7 +16,75 @@ export const FOLD_TABLE = "search";
 export interface SearchableEntry {
   readonly lemma: string;
   readonly gloss?: string;
+  readonly phonemic?: string;
+  readonly phonetic?: string;
   readonly meanings: readonly { readonly eng: string; readonly prefix?: string }[];
+}
+
+/** A keyword in the search syntax, such as a site's own. */
+export type SearchKeyword<E = FullEntry> =
+  | {
+      readonly names: readonly string[];
+      readonly kind: "text";
+      readonly description: string;
+      /** The texts the value is searched in. */
+      readonly text: (entry: E) => readonly string[];
+      /** Whether the fold table applies, as it should for conlang text. */
+      readonly folds?: boolean;
+    }
+  | {
+      readonly names: readonly string[];
+      readonly kind: "value";
+      readonly description: string;
+      /** Each value the keyword takes; typed values ignore case and a trailing `.`. */
+      readonly values: Readonly<Record<string, (entry: E) => boolean>>;
+    };
+
+/** What the help lists about a keyword. */
+export interface KeywordHelp {
+  readonly names: readonly string[];
+  readonly description: string;
+  /** The values of a value keyword. */
+  readonly values?: readonly string[];
+}
+
+export interface SearchWarning {
+  /** The term as typed. */
+  readonly term: string;
+  readonly message: string;
+}
+
+export interface SearchResult<E> {
+  /** The matching entries in rank order, or `null` when nothing in the query searches for anything. */
+  readonly entries: E[] | null;
+  readonly warnings: readonly SearchWarning[];
+}
+
+type Field = "lemma" | "eng" | "prefix" | "gloss";
+
+const BARE_FIELDS: ReadonlySet<Field> = new Set(["lemma", "eng", "prefix", "gloss"]);
+
+const FIELD_KEYWORDS: readonly { names: readonly string[]; field: Field; description: string }[] = [
+  { names: ["lemma", "l"], field: "lemma", description: "The headword." },
+  { names: ["eng", "e"], field: "eng", description: "The English meanings." },
+  { names: ["prefix"], field: "prefix", description: "The meanings' prefixes, such as transitive." },
+  { names: ["gloss", "g"], field: "gloss", description: "The interlinear gloss label." },
+];
+
+type ResolvedKeyword<E> =
+  | { readonly kind: "fields"; readonly fields: ReadonlySet<Field> }
+  | { readonly kind: "text"; readonly index: number; readonly folds: boolean }
+  | {
+      readonly kind: "value";
+      readonly name: string;
+      readonly values: ReadonlyMap<string, (entry: E) => boolean>;
+      readonly listed: readonly string[];
+    };
+
+export interface SearchKeywords<E> {
+  readonly byName: ReadonlyMap<string, ResolvedKeyword<E>>;
+  readonly texts: readonly ((entry: E) => readonly string[])[];
+  readonly help: readonly KeywordHelp[];
 }
 
 interface PreparedMeaning {
@@ -33,6 +104,10 @@ interface PreparedEntry<E> {
   readonly alternates: readonly string[];
   readonly gloss: string | null;
   readonly meanings: readonly PreparedMeaning[];
+  readonly phonemic: readonly string[];
+  readonly phonetic: readonly string[];
+  /** The texts of each text keyword, in the order of `SearchKeywords.texts`. */
+  readonly texts: readonly (readonly string[])[];
 }
 
 export interface PreparedSearch<E> {
@@ -52,11 +127,34 @@ interface Variants {
   readonly exact: Pattern;
 }
 
-interface CompiledTerm {
-  /** `null` when nothing is left of the term for the lemma, such as a lone `*`. */
-  readonly lemma: Variants | null;
-  readonly plain: Variants;
+type Target<E> =
+  | {
+      readonly kind: "fields";
+      readonly fields: ReadonlySet<Field>;
+      /** `null` when nothing is left of the value for the lemma, such as a lone `*`. */
+      readonly lemma: Variants | null;
+      readonly plain: Variants;
+    }
+  | {
+      readonly kind: "strings";
+      readonly strings: (entry: PreparedEntry<E>) => readonly string[];
+      readonly pattern: Variants;
+    };
+
+interface TextTerm<E> {
+  readonly kind: "text";
+  readonly negated: boolean;
+  readonly exact: boolean;
+  readonly target: Target<E>;
 }
+
+interface ValueTerm<E> {
+  readonly kind: "value";
+  readonly negated: boolean;
+  readonly test: (entry: E) => boolean;
+}
+
+type CompiledTerm<E> = TextTerm<E> | ValueTerm<E>;
 
 interface Unit {
   readonly text: string;
@@ -67,6 +165,8 @@ interface Unit {
 const UNIT = /\P{M}\p{M}*|\p{M}+/gu;
 const MARK = /\p{M}/u;
 const WORD_CHAR = String.raw`[\p{L}\p{M}\p{N}]`;
+/** Skipped in a transcription value unless they're typed. */
+const SUPRASEGMENTAL = "[ˈˌ.‿˥-˩]*";
 const LEMMA_DECORATION = /^[*√]+/;
 const AFFIX_HYPHENS = /^-+|-+$/g;
 const LEADING_TO = /^to (?:be )?/;
@@ -102,8 +202,11 @@ function markRequirements(marks: readonly string[]): string {
   return marks.map((mark) => `(?=\\p{M}*${escape(mark)})`).join("") + "\\p{M}*";
 }
 
-/** The regex source for a normalized value. */
-export function patternSource(value: string, exact: boolean, folds: FoldTable): string {
+/**
+ * The regex source for a normalized value. With `skip`, for transcriptions, a value that isn't exact also skips
+ * suprasegmentals.
+ */
+export function patternSource(value: string, exact: boolean, folds: FoldTable, skip = false): string {
   const parts = units(value);
   if (exact) return parts.map((unit) => `${escape(unit.text)}(?!\\p{M})`).join("");
 
@@ -128,7 +231,7 @@ export function patternSource(value: string, exact: boolean, folds: FoldTable): 
     return base + markRequirements(unit.marks);
   };
 
-  let out = "";
+  const pieces: string[] = [];
   for (let i = 0; i < parts.length;) {
     const matching = runs.filter(([typed]) => typed.every((unit, j) => parts[i + j]?.text === unit.text));
     if (matching.length > 0) {
@@ -136,17 +239,19 @@ export function patternSource(value: string, exact: boolean, folds: FoldTable): 
       const alternatives = matching
         .filter(([typed]) => typed.length === length)
         .map(([, to]) => escape(to) + "\\p{M}*");
-      out += `(?:${parts
-        .slice(i, i + length)
-        .map(lax)
-        .join("")}|${alternatives.join("|")})`;
+      pieces.push(
+        `(?:${parts
+          .slice(i, i + length)
+          .map(lax)
+          .join(skip ? SUPRASEGMENTAL : "")}|${alternatives.join("|")})`,
+      );
       i += length;
     } else {
-      out += lax(parts[i]);
+      pieces.push(lax(parts[i]));
       i += 1;
     }
   }
-  return out;
+  return skip ? SUPRASEGMENTAL + pieces.join(SUPRASEGMENTAL) + SUPRASEGMENTAL : pieces.join("");
 }
 
 function pattern(source: string): Pattern {
@@ -160,13 +265,21 @@ function pattern(source: string): Pattern {
   };
 }
 
-function variants(value: string, folds: FoldTable): Variants {
-  return { lax: pattern(patternSource(value, false, folds)), exact: pattern(patternSource(value, true, folds)) };
+function variants(value: string, folds: FoldTable, skip = false): Variants {
+  return {
+    lax: pattern(patternSource(value, false, folds, skip)),
+    exact: pattern(patternSource(value, true, folds)),
+  };
 }
 
-function compileTerm(value: string, folds: FoldTable): CompiledTerm {
+function fieldsTarget<E>(value: string, fields: ReadonlySet<Field>, folds: FoldTable): Target<E> {
   const lemmaValue = value.replace(LEMMA_DECORATION, "");
-  return { lemma: lemmaValue === "" ? null : variants(lemmaValue, folds), plain: variants(value, []) };
+  return {
+    kind: "fields",
+    fields,
+    lemma: lemmaValue === "" ? null : variants(lemmaValue, folds),
+    plain: variants(value, []),
+  };
 }
 
 /** A meaning's senses: split at commas outside parentheses, without parenthesized parts, with and without a leading "to". */
@@ -198,7 +311,102 @@ export function senses(eng: string): string[] {
   return [...out];
 }
 
-export function prepareSearch<E extends SearchableEntry>(entries: readonly E[]): PreparedSearch<E> {
+function valueKey(value: string): string {
+  return normalize(value).replace(/\.$/, "");
+}
+
+export function searchKeywords<E>(keywords: readonly SearchKeyword<E>[] = []): SearchKeywords<E> {
+  const byName = new Map<string, ResolvedKeyword<E>>();
+  const texts: ((entry: E) => readonly string[])[] = [];
+  const help: KeywordHelp[] = [];
+  for (const { names, field, description } of FIELD_KEYWORDS) {
+    for (const name of names) byName.set(name, { kind: "fields", fields: new Set([field]) });
+    help.push({ names, description });
+  }
+  for (const keyword of keywords) {
+    let resolved: ResolvedKeyword<E>;
+    if (keyword.kind === "text") {
+      resolved = { kind: "text", index: texts.length, folds: keyword.folds ?? false };
+      texts.push(keyword.text);
+      help.push({ names: keyword.names, description: keyword.description });
+    } else {
+      const listed = Object.keys(keyword.values);
+      const values = new Map(Object.entries(keyword.values).map(([value, test]) => [valueKey(value), test]));
+      resolved = { kind: "value", name: keyword.names[0], values, listed };
+      help.push({ names: keyword.names, description: keyword.description, values: listed });
+    }
+    for (const name of keyword.names) byName.set(name.toLowerCase(), resolved);
+  }
+  return { byName, texts, help };
+}
+
+export interface KeywordEntry {
+  readonly part: string;
+  readonly class?: string | null;
+  readonly obsolete?: boolean;
+  readonly sections: readonly { readonly title: string }[];
+  readonly meanings: readonly { readonly sections: readonly { readonly title: string }[] }[];
+}
+
+const SECTION_VALUES = [
+  SectionTitle.ETYMOLOGY,
+  SectionTitle.USAGE,
+  SectionTitle.TRANSLATION,
+  SectionTitle.COORDINATE,
+  SectionTitle.INSTEAD,
+];
+
+export function standardKeywords<E extends KeywordEntry>(entries: readonly E[], parts: KeyValue): SearchKeyword<E>[] {
+  const partKeys = [...new Set([...Object.keys(parts), ...entries.map((e) => e.part)])];
+  const classes = [...new Set(entries.flatMap((e) => (e.class == null ? [] : [e.class])))].sort();
+  const keywords: SearchKeyword<E>[] = [
+    {
+      names: ["part", "p"],
+      kind: "value",
+      description: "The part of speech.",
+      values: Object.fromEntries(partKeys.map((part) => [part, (e: E) => e.part === part])),
+    },
+  ];
+  if (classes.length > 0) {
+    keywords.push({
+      names: ["class"],
+      kind: "value",
+      description: "The class.",
+      values: Object.fromEntries(classes.map((c) => [c, (e: E) => e.class === c])),
+    });
+  }
+  keywords.push(
+    {
+      names: ["has"],
+      kind: "value",
+      description: "A section on the word or one of its meanings.",
+      values: Object.fromEntries(
+        SECTION_VALUES.map((title) => [
+          title,
+          (e: E) =>
+            e.sections.some((s) => s.title === title) ||
+            e.meanings.some((m) => m.sections.some((s) => s.title === title)),
+        ]),
+      ),
+    },
+    {
+      names: ["is"],
+      kind: "value",
+      description: "A flag.",
+      values: { obsolete: (e: E) => e.obsolete === true },
+    },
+  );
+  return keywords;
+}
+
+function transcriptions(text: string | undefined): string[] {
+  return text === undefined || text === "" ? [] : [normalize(text)];
+}
+
+export function prepareSearch<E extends SearchableEntry>(
+  entries: readonly E[],
+  keywords: SearchKeywords<E> = searchKeywords(),
+): PreparedSearch<E> {
   return {
     entries: entries.map((entry, order) => {
       const lemma = normalize(entry.lemma);
@@ -225,28 +433,36 @@ export function prepareSearch<E extends SearchableEntry>(entries: readonly E[]):
             whole: prefix === null ? eng : `${prefix} ${eng}`,
           };
         }),
+        phonemic: transcriptions(entry.phonemic),
+        phonetic: transcriptions(entry.phonetic),
+        texts: keywords.texts.map((text) => text(entry).map(normalize)),
       };
     }),
   };
 }
 
-/** The best tier the term reaches in the entry, or `Infinity`. Used for relevance ordering. */
-function tier(entry: PreparedEntry<unknown>, lemma: Pattern | null, plain: Pattern): number {
+/** The best tier the value reaches in the fields, or `Infinity`. Used for relevance ordering. */
+function fieldsTier(
+  entry: PreparedEntry<unknown>,
+  fields: ReadonlySet<Field>,
+  lemma: Pattern | null,
+  plain: Pattern,
+): number {
   let best = Infinity;
-  if (lemma !== null && lemma.any.test(entry.lemma)) {
+  if (fields.has("lemma") && lemma !== null && lemma.any.test(entry.lemma)) {
     if (entry.alternates.some((a) => lemma.whole.test(a))) return 1;
     best = entry.alternates.some((a) => lemma.start.test(a)) ? 3 : lemma.wordStart.test(entry.lemma) ? 5 : 6;
   }
-  if (entry.gloss !== null && plain.any.test(entry.gloss)) {
+  if (fields.has("gloss") && entry.gloss !== null && plain.any.test(entry.gloss)) {
     best = Math.min(best, plain.whole.test(entry.gloss) ? 2 : 6);
   }
   for (const meaning of entry.meanings) {
     if (best <= 2) break;
-    if (plain.any.test(meaning.eng)) {
+    if (fields.has("eng") && plain.any.test(meaning.eng)) {
       if (meaning.senses.some((s) => plain.whole.test(s))) best = 2;
       else best = Math.min(best, plain.wholeWord.test(meaning.eng) ? 4 : plain.wordStart.test(meaning.eng) ? 5 : 6);
     }
-    if (meaning.prefix !== null && best > 4 && plain.any.test(meaning.prefix)) {
+    if (fields.has("prefix") && meaning.prefix !== null && best > 4 && plain.any.test(meaning.prefix)) {
       if (meaning.labels.some((l) => plain.whole.test(l))) best = 4;
       else best = Math.min(best, plain.wordStart.test(meaning.prefix) ? 5 : 7);
     }
@@ -254,49 +470,144 @@ function tier(entry: PreparedEntry<unknown>, lemma: Pattern | null, plain: Patte
   return best;
 }
 
-function rank(entry: PreparedEntry<unknown>, term: CompiledTerm): number {
-  const lax = tier(entry, term.lemma?.lax ?? null, term.plain.lax);
+/** Tiers for other texts, such as transcriptions: the whole text, its start, the start of a word, anywhere. */
+function stringsTier(strings: readonly string[], pattern: Pattern): number {
+  let best = Infinity;
+  for (const text of strings) {
+    if (!pattern.any.test(text)) continue;
+    if (pattern.whole.test(text)) return 1;
+    best = Math.min(best, pattern.start.test(text) ? 3 : pattern.wordStart.test(text) ? 5 : 6);
+  }
+  return best;
+}
+
+function tier<E>(entry: PreparedEntry<E>, target: Target<E>, exact: boolean): number {
+  const variant = exact ? "exact" : "lax";
+  if (target.kind === "strings") return stringsTier(target.strings(entry), target.pattern[variant]);
+  return fieldsTier(entry, target.fields, target.lemma?.[variant] ?? null, target.plain[variant]);
+}
+
+function rank<E>(entry: PreparedEntry<E>, term: TextTerm<E>): number {
+  if (term.exact) return tier(entry, term.target, true);
+  const lax = tier(entry, term.target, false);
   if (lax === Infinity) return lax;
-  return tier(entry, term.lemma?.exact ?? null, term.plain.exact) === lax ? lax : lax + 0.5;
+  return tier(entry, term.target, true) === lax ? lax : lax + 0.5;
 }
 
 /** 0: the words as a phrase in one field; 1: all of them in one field; 2: neither. */
-function proximity(entry: PreparedEntry<unknown>, terms: readonly CompiledTerm[], phrase: CompiledTerm): number {
-  const lemmaHas = (term: CompiledTerm) => term.lemma !== null && term.lemma.lax.any.test(entry.lemma);
+function proximity<E>(entry: PreparedEntry<E>, words: readonly Target<E>[], phrase: Target<E>): number {
+  const lemmaHas = (target: Target<E>) =>
+    target.kind === "fields" && target.lemma !== null && target.lemma.lax.any.test(entry.lemma);
+  const fieldHas = (field: string) => (target: Target<E>) =>
+    target.kind === "fields" && target.plain.lax.any.test(field);
   const fields = [...entry.meanings.map((m) => m.whole), ...(entry.gloss === null ? [] : [entry.gloss])];
-  if (lemmaHas(phrase) || fields.some((f) => phrase.plain.lax.any.test(f))) return 0;
-  if (terms.every(lemmaHas) || fields.some((f) => terms.every((t) => t.plain.lax.any.test(f)))) return 1;
+  if (lemmaHas(phrase) || fields.some((f) => fieldHas(f)(phrase))) return 0;
+  if (words.every(lemmaHas) || fields.some((f) => words.every(fieldHas(f)))) return 1;
   return 2;
 }
 
-/** The matching entries in rank order, or `null` for an empty query. */
-export function search<E>(prepared: PreparedSearch<E>, query: string, folds: FoldTable): E[] | null {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return null;
-  const terms = words.map((word) => compileTerm(word, folds));
-  const phrase = words.length > 1 ? compileTerm(words.join(" "), folds) : null;
+function compileTerm<E>(
+  term: QueryTerm,
+  keywords: SearchKeywords<E>,
+  folds: FoldTable,
+  warnings: SearchWarning[],
+): CompiledTerm<E> | null {
+  const value = normalize(term.value);
+  const text = (target: Target<E>): TextTerm<E> => ({ kind: "text", negated: term.negated, exact: term.exact, target });
 
-  const hits: { entry: PreparedEntry<E>; proximity: number; score: number }[] = [];
-  for (const entry of prepared.entries) {
-    let score = 0;
-    for (const term of terms) {
-      score += rank(entry, term);
-      if (score === Infinity) break;
-    }
-    if (score === Infinity) continue;
-    hits.push({ entry, proximity: phrase === null ? 0 : proximity(entry, terms, phrase), score });
+  if (term.form === "phonemic" || term.form === "phonetic") {
+    const form = term.form;
+    return text({ kind: "strings", strings: (e) => e[form], pattern: variants(value, folds, true) });
   }
-  hits.sort((a, b) => a.proximity - b.proximity || a.score - b.score || a.entry.order - b.entry.order);
-  return hits.map((hit) => hit.entry.entry);
+  const keyword = term.keyword === null ? null : keywords.byName.get(term.keyword);
+  if (keyword === undefined || keyword === null) return text(fieldsTarget(value, BARE_FIELDS, folds));
+
+  switch (keyword.kind) {
+    case "fields":
+      return text(fieldsTarget(value, keyword.fields, folds));
+    case "text": {
+      const { index } = keyword;
+      return text({
+        kind: "strings",
+        strings: (e) => e.texts[index],
+        pattern: variants(value, keyword.folds ? folds : []),
+      });
+    }
+    case "value": {
+      const test = keyword.values.get(valueKey(term.value));
+      if (test === undefined) {
+        warnings.push({ term: term.text, message: `${keyword.name}: takes ${list(keyword.listed)}.` });
+        return null;
+      }
+      return { kind: "value", negated: term.negated, test };
+    }
+  }
 }
 
+function list(values: readonly string[]): string {
+  return values.length <= 1 ? values.join("") : `${values.slice(0, -1).join(", ")} or ${values[values.length - 1]}`;
+}
+
+export interface SearchOptions<E> {
+  readonly folds: FoldTable;
+  readonly keywords: SearchKeywords<E>;
+}
+
+export function search<E>(prepared: PreparedSearch<E>, query: string, options: SearchOptions<E>): SearchResult<E> {
+  const { folds, keywords } = options;
+  const warnings: SearchWarning[] = [];
+  const parsed = parseQuery(query, (name) => keywords.byName.has(name));
+  const terms: CompiledTerm<E>[] = [];
+  const words: Target<E>[] = [];
+  const wordValues: string[] = [];
+  for (const term of parsed) {
+    const compiled = compileTerm(term, keywords, folds, warnings);
+    if (compiled === null) continue;
+    terms.push(compiled);
+    if (term.keyword === null && term.form === "word" && !term.negated && compiled.kind === "text") {
+      words.push(compiled.target);
+      wordValues.push(normalize(term.value));
+    }
+  }
+  if (terms.length === 0) return { entries: null, warnings };
+  const phrase = words.length > 1 ? fieldsTarget<E>(wordValues.join(" "), BARE_FIELDS, folds) : null;
+
+  const hits: { entry: PreparedEntry<E>; proximity: number; score: number }[] = [];
+  entries: for (const entry of prepared.entries) {
+    let score = 0;
+    for (const term of terms) {
+      if (term.kind === "value") {
+        if (term.test(entry.entry) === term.negated) continue entries;
+      } else if (term.negated) {
+        if (tier(entry, term.target, term.exact) !== Infinity) continue entries;
+      } else {
+        score += rank(entry, term);
+        if (score === Infinity) continue entries;
+      }
+    }
+    hits.push({ entry, proximity: phrase === null ? 0 : proximity(entry, words, phrase), score });
+  }
+  hits.sort((a, b) => a.proximity - b.proximity || a.score - b.score || a.entry.order - b.entry.order);
+  return { entries: hits.map((hit) => hit.entry.entry), warnings };
+}
+
+const keywordCache = new WeakMap<readonly FullEntry[], SearchKeywords<FullEntry>>();
 const preparedCache = new WeakMap<readonly FullEntry[], PreparedSearch<FullEntry>>();
 const foldCache = new WeakMap<PipelineSet, FoldTable>();
 
-/** Searches the entries with the site's fold table. */
-export function useSearch(entries: readonly FullEntry[]): (query: string) => FullEntry[] | null {
+export function useSearchKeywords(entries: readonly FullEntry[]): SearchKeywords<FullEntry> {
   const { config } = useData();
-  const prepared = cached(preparedCache, entries, () => prepareSearch(entries));
+  const site = useSite();
+  return cached(keywordCache, entries, () =>
+    searchKeywords([...standardKeywords(entries, config.parts), ...site.searchKeywords]),
+  );
+}
+
+/** Searches the entries with the site's keywords and fold table. */
+export function useSearch(entries: readonly FullEntry[]): (query: string) => SearchResult<FullEntry> {
+  const { config } = useData();
+  const keywords = useSearchKeywords(entries);
+  const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords));
   const folds = cached(foldCache, config.pipelines, () => foldTable(config.pipelines));
-  return useCallback((query: string) => search(prepared, query, folds), [prepared, folds]);
+  return useCallback((query: string) => search(prepared, query, { folds, keywords }), [prepared, folds, keywords]);
 }
