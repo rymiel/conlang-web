@@ -1,6 +1,8 @@
 import {
   BasicWord,
+  KeyValue,
   LangConfigData,
+  shortPartName,
   uri,
   useData,
   ValidationCandidate,
@@ -9,7 +11,6 @@ import {
 } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
-import { applyDestress } from "lang/inflection";
 import { useInflEntries } from "lang/inflEntries";
 
 function isAffix(lemma: string): boolean {
@@ -37,26 +38,16 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
           label: `"${i.word}" (${i.form} of ${i.original.lemma})`,
           word: i.word,
           link: uri`/reverse/${i.word}`,
+          entry: { lemma: i.word, part: i.original.part },
         })),
     ],
     [entries, infl],
   );
 }
 
-function normalizationFailure(entry: BasicWord, normalize: WordTransform): string | null {
-  if (entry.part.includes("NAME")) {
-    return null; // Skip onomatonyms for now
-  }
-  const norm = normalize(entry.lemma);
-  if (entry.part === "conj." || entry.part === "postpos.") {
-    // TODO(rymiel): special normalization for these words which are allowed to lack stress?
-    if (norm.replaceAll("à", "a") === entry.lemma) {
-      return null; // Allow conjunctions and postpositions to have no full vowels
-    }
-    if (applyDestress(norm) === entry.lemma) {
-      return null; // Allow conjunctions and postpositions to not mark stress on the first syllable
-    }
-  }
+function normalizationFailure(entry: BasicWord, normalize: WordTransform, parts: KeyValue): string | null {
+  const flags = { [shortPartName(parts, entry.part)]: true };
+  const norm = normalize(entry.lemma, flags);
   if (norm === entry.lemma) {
     return null;
   }
@@ -67,7 +58,7 @@ function normalizationFailure(entry: BasicWord, normalize: WordTransform): strin
 export function validateLocal(candidates: readonly ValidationCandidate[], lang: LangConfigData): ValidationFailure[] {
   const fail: ValidationFailure[] = [];
   for (const c of candidates) {
-    const reason = c.entry && normalizationFailure(c.entry, lang.normalize);
+    const reason = c.entry && normalizationFailure(c.entry, lang.normalize, lang.parts);
     if (reason) {
       fail.push([c, reason]);
     }
