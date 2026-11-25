@@ -138,8 +138,8 @@ describe("exampleTokens", () => {
     expect(exampleTokens("wá_tjī_hōok")[0].words).toEqual(["wá tjī hōok", "wá", "tjī", "hōok"]);
   });
 
-  it("looks up an infix on its own", () => {
-    expect(exampleTokens("lem<sāp>_mǐt")[0].words).toEqual(["lem mǐt", "lem", "mǐt", "sāp"]);
+  it("looks up an infix on its own and in place", () => {
+    expect(exampleTokens("lem<sāp>_mǐt")[0].words).toEqual(["lem mǐt", "lem", "mǐt", "sāp", "lemsāp mǐt", "lemsāp"]);
   });
 
   it("drops punctuation", () => {

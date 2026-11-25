@@ -147,14 +147,23 @@ export function sharedRoots<E extends IndexedEntry>(
   });
 }
 
+function wholeAndParts(token: string): string[] {
+  const word = token.replaceAll("_", " ");
+  return word.includes(" ") ? [word, ...word.split(" ")] : [word];
+}
+
 export function exampleTokens(source: string): ExampleToken[] {
   return source.split(SEGMENT_SEP).flatMap((segment, i) => {
     if (i % 2 === 1) return [];
     const clean = segment.replaceAll("*", "").replaceAll("-", "").replace(PUNCTUATION, "");
     const infixes = [...clean.matchAll(INFIX)].map((m) => m[1]);
-    const word = clean.replace(INFIX, "").replaceAll("_", " ");
-    const parts = word.includes(" ") ? word.split(" ") : [];
-    const words = [...new Set([word, ...parts, ...infixes])].filter((w) => w !== "");
+    const words = [
+      ...new Set([
+        ...wholeAndParts(clean.replace(INFIX, "")),
+        ...infixes,
+        ...wholeAndParts(clean.replace(INFIX, "$1")),
+      ]),
+    ].filter((w) => w !== "");
     return words.length > 0 ? [{ segment: i, words }] : [];
   });
 }
