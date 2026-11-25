@@ -1,6 +1,15 @@
-import { HTMLTable, InputGroup } from "@blueprintjs/core";
-import { ReactNode, useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Button, Classes, HTMLTable, InputGroup } from "@blueprintjs/core";
+import {
+  MouseEvent,
+  ReactNode,
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
@@ -61,34 +70,70 @@ function defaultRowValues(e: FullEntry): DictionaryRowValues {
   };
 }
 
+// Plain anchors with one click handler on the table, because a <Link> reads the location, and every row would render
+// again whenever the query in the URL changes.
+function useRowClick() {
+  const navigate = useNavigate();
+  return useCallback(
+    (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
+      const link = (e.target as Element).closest("a.dictionary-row-link");
+      const href = link?.getAttribute("href");
+      if (href == null) return;
+      e.preventDefault();
+      navigate(href);
+    },
+    [navigate],
+  );
+}
+
 function DictionaryRow({ entry, index, eng, trans, part, phonetic }: DictionaryRowProps) {
   return <tr>
     <td>
-      <Link to={entry.link} className="dictionary-row-link">
+      <a href={entry.link} className="dictionary-row-link">
         {index}
-      </Link>
+      </a>
     </td>
     <td>
-      <Link to={entry.link} className="dictionary-row-link">
+      <a href={entry.link} className="dictionary-row-link">
         {eng}
-      </Link>
+      </a>
     </td>
     <td>
-      <Link to={entry.link} className="dictionary-row-link">
+      <a href={entry.link} className="dictionary-row-link">
         {trans}
-      </Link>
+      </a>
     </td>
     <td>
-      <Link to={entry.link} className="dictionary-row-link">
+      <a href={entry.link} className="dictionary-row-link">
         {part}
-      </Link>
+      </a>
     </td>
     <td className="dictionary-pronunciation">
-      <Link to={entry.link} className="dictionary-row-link">
+      <a href={entry.link} className="dictionary-row-link">
         {phonetic}
-      </Link>
+      </a>
     </td>
   </tr>;
+}
+
+const RESULT_ROWS = 50;
+
+function DictionaryHead() {
+  const { language } = useSite();
+  return <thead>
+    <tr>
+      <th>#</th>
+      <th>English</th>
+      <th>{language}</th>
+      <th>Part</th>
+      <th className="dictionary-pronunciation">Pronunciation</th>
+    </tr>
+  </thead>;
+}
+
+function plural(n: number): string {
+  return n === 1 ? "1 entry" : `${n} entries`;
 }
 
 interface DictionaryListProps {
@@ -96,8 +141,9 @@ interface DictionaryListProps {
   row: RowRenderer;
 }
 export function DictionaryList({ entries, row }: DictionaryListProps) {
-  const [query, setQuery] = useState("");
-  const { language } = useSite();
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const deferredQuery = useDeferredValue(query);
   const search = useSearch(entries);
 
   const rows = useMemo(
@@ -107,7 +153,44 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
       ),
     [entries, row],
   );
-  const results = useMemo(() => search(query), [search, query]);
+  const onRowClick = useRowClick();
+  const browse = useMemo(
+    () => <HTMLTable className="dictionary-table" compact striped interactive onClick={onRowClick}>
+      <DictionaryHead />
+      <tbody>{entries.map((e) => rows.get(e.hash))}</tbody>
+    </HTMLTable>,
+    [entries, rows, onRowClick],
+  );
+  const results = useMemo(() => search(deferredQuery), [search, deferredQuery]);
+
+  // Keyed on the results array, which is new for every query, even one typed again.
+  const [limit, setLimit] = useState({ results, rows: RESULT_ROWS });
+  const shown = limit.results === results ? limit.rows : RESULT_ROWS;
+
+  // The browse table has no height while hidden, so a scroll position from it would land in the middle of the results.
+  const scroll = useRef({ results, browse: 0 });
+  useLayoutEffect(() => {
+    const previous = scroll.current;
+    if (previous.results === results) return;
+    if (previous.results === null) previous.browse = window.scrollY;
+    previous.results = results;
+    window.scrollTo(0, results === null ? previous.browse : 0);
+  }, [results]);
+
+  const setQuery = useCallback(
+    (value: string) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === "") next.delete("q");
+          else next.set("q", value);
+          return next;
+        },
+        // flushSync keeps the input out of the router's transition, which would make it lag behind typing.
+        { replace: true, flushSync: true, preventScrollReset: true },
+      ),
+    [setParams],
+  );
 
   const handleSearchContainer = useCallback((ref: HTMLDivElement | null) => {
     if (ref === null) return;
@@ -121,21 +204,49 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
 
   return <>
     <div className="dictionary-sticky" ref={handleSearchContainer}>
-      <InputGroup type="search" placeholder="Search" onValueChange={setQuery} value={query} size="large" />
+      <InputGroup
+        className="dictionary-search"
+        type="search"
+        placeholder="Search"
+        onValueChange={setQuery}
+        value={query}
+        size="large"
+        rightElement={
+          query === "" ? undefined : (
+            <Button
+              className="dictionary-clear"
+              variant="minimal"
+              icon="cross"
+              intent="danger"
+              aria-label="Clear"
+              onClick={() => setQuery("")}
+            />
+          )
+        }
+      />
     </div>
 
-    <HTMLTable className="dictionary-table" compact striped interactive>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>English</th>
-          <th>{language}</th>
-          <th>Part</th>
-          <th className="dictionary-pronunciation">Pronunciation</th>
-        </tr>
-      </thead>
-      <tbody>{(results ?? entries).map((e) => rows.get(e.hash))}</tbody>
-    </HTMLTable>
+    {/* Hidden rather than unmounted, so clearing the query shows it again without rendering or laying it out. */}
+    <div className={results === null ? undefined : "dictionary-hidden"}>{browse}</div>
+
+    {results !== null && <>
+      <HTMLTable className="dictionary-table" compact striped interactive onClick={onRowClick}>
+        <DictionaryHead />
+        <tbody>{results.slice(0, shown).map((e) => rows.get(e.hash))}</tbody>
+      </HTMLTable>
+      {results.length === 0 && <p className={`${Classes.TEXT_MUTED} dictionary-results-more`}>No entries match.</p>}
+      {results.length > shown && <div className="dictionary-results-more">
+        <span className={Classes.TEXT_MUTED}>
+          Showing {shown} of {plural(results.length)}.
+        </span>
+        <Button
+          text={`Show ${Math.min(RESULT_ROWS, results.length - shown)} more`}
+          variant="minimal"
+          intent="primary"
+          onClick={() => setLimit({ results, rows: shown + RESULT_ROWS })}
+        />
+      </div>}
+    </>}
 
     <UserOnly>
       <div className="dictionary-sticky" ref={handleAddButton}>

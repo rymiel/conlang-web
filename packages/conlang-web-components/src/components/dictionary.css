@@ -47,3 +47,20 @@
   position: sticky;
   background-color: #252a31;
 }
+
+.dictionary-search,
+.dictionary-clear {
+  border-radius: 30px;
+}
+
+.dictionary-hidden {
+  content-visibility: hidden;
+}
+
+.dictionary-results-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
