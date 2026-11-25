@@ -4,11 +4,11 @@ import { Link } from "react-router-dom";
 
 import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
+import { useSearch } from "../site/search";
 import { FullEntry } from "../site/types";
 import { AnchorButton } from "./button";
 import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
-import { entryHasMatch, transformFilterableEntry } from "./wordSelect";
 
 type DictionaryRowKey = "index" | "eng" | "trans" | "part" | "phonetic";
 export type DictionaryRowValues = {
@@ -96,18 +96,18 @@ interface DictionaryListProps {
   row: RowRenderer;
 }
 export function DictionaryList({ entries, row }: DictionaryListProps) {
-  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const { language } = useSite();
+  const search = useSearch(entries);
 
-  const rows = useMemo(() => {
-    return entries.map(
-      (e) =>
-        [
-          transformFilterableEntry(e),
-          <DictionaryRow key={e.hash} entry={e} {...{ ...defaultRowValues(e), ...row(e) }} />,
-        ] as const,
-    );
-  }, [entries, row]);
+  const rows = useMemo(
+    () =>
+      new Map(
+        entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} {...defaultRowValues(e)} {...row(e)} />]),
+      ),
+    [entries, row],
+  );
+  const results = useMemo(() => search(query), [search, query]);
 
   const handleSearchContainer = useCallback((ref: HTMLDivElement | null) => {
     if (ref === null) return;
@@ -121,7 +121,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
 
   return <>
     <div className="dictionary-sticky" ref={handleSearchContainer}>
-      <InputGroup type="search" placeholder="Search" onValueChange={setSearch} value={search} size="large" />
+      <InputGroup type="search" placeholder="Search" onValueChange={setQuery} value={query} size="large" />
     </div>
 
     <HTMLTable className="dictionary-table" compact striped interactive>
@@ -134,7 +134,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
           <th className="dictionary-pronunciation">Pronunciation</th>
         </tr>
       </thead>
-      <tbody>{rows.map(([e, r]) => (entryHasMatch(search, e) ? r : undefined))}</tbody>
+      <tbody>{(results ?? entries).map((e) => rows.get(e.hash))}</tbody>
     </HTMLTable>
 
     <UserOnly>

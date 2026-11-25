@@ -1,40 +1,13 @@
 import { Button, MenuItem } from "@blueprintjs/core";
-import { ItemPredicate, ItemRenderer, Select } from "@blueprintjs/select";
-import { useMemo } from "react";
+import { ItemListPredicate, ItemRenderer, Select } from "@blueprintjs/select";
+import { useCallback } from "react";
 
 import { useData } from "../site/context";
+import { useSearch } from "../site/search";
 import { FullEntry } from "../site/types";
 import { Abbr } from "./interlinear";
 
-interface FilterableEntry {
-  match: string;
-  entry: FullEntry;
-}
-
-const filterDiacritics = (str: string) => str.normalize("NFD").replace(/\p{Diacritic}/gu, "");
-
-export function transformFilterableEntry(entry: FullEntry): FilterableEntry {
-  const normalizedEng = entry.meanings.map((i) => `(${i.prefix?.toLowerCase() ?? ""}) ${i.eng.toLowerCase()}`);
-  const normalizedGloss = entry.gloss?.toLowerCase();
-
-  return {
-    entry,
-    match: `${filterDiacritics(entry.lemma)} ${normalizedGloss} ${normalizedEng.join("; ")}`,
-  };
-}
-
-export function entryHasMatch(query: string, entry: FilterableEntry): boolean {
-  if (query === "") return true;
-  const normalizedQuery = filterDiacritics(query.toLowerCase());
-
-  return entry.match.indexOf(normalizedQuery) >= 0;
-}
-
-const filterEntry: ItemPredicate<FilterableEntry> = (query: string, entry: FilterableEntry, _index, _exactMatch) => {
-  return entryHasMatch(query, entry);
-};
-
-const renderEntry: ItemRenderer<FilterableEntry> = ({ entry }, { handleClick, handleFocus, modifiers }) => {
+const renderEntry: ItemRenderer<FullEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
   if (!modifiers.matchesPredicate) {
     return null;
   }
@@ -65,14 +38,15 @@ const renderEntry: ItemRenderer<FilterableEntry> = ({ entry }, { handleClick, ha
 
 export function WordSelect({ onSelect }: { onSelect: (entry: FullEntry) => void }) {
   const { entries } = useData();
-  const filterableEntries = useMemo(() => entries.map(transformFilterableEntry), [entries]);
-  return <Select<FilterableEntry>
+  const search = useSearch(entries);
+  const filter: ItemListPredicate<FullEntry> = useCallback((query, items) => search(query) ?? items, [search]);
+  return <Select<FullEntry>
     // https://github.com/palantir/blueprint/pull/6999
-    items={filterableEntries as FilterableEntry[]}
-    itemPredicate={filterEntry}
+    items={entries as FullEntry[]}
+    itemListPredicate={filter}
     itemRenderer={renderEntry}
     noResults={<MenuItem disabled={true} text="No results." roleStructure="listoption" />}
-    onItemSelect={({ entry }) => onSelect(entry)}
+    onItemSelect={onSelect}
   >
     <Button icon="add" intent="primary" fill className="fill-height" />
   </Select>;

@@ -168,7 +168,7 @@ function badEscape(text: string): string {
   return `In "${text}", "\\u" must be followed by four hex digits.`;
 }
 
-type LoadedTable = ReadonlyMap<string, readonly string[]>;
+export type LoadedTable = ReadonlyMap<string, readonly string[]>;
 
 type ColumnLookup = { readonly items: readonly string[] } | { readonly error: ExpansionError };
 
@@ -943,11 +943,13 @@ export class PipelineSet {
   readonly #pipelines = new Map<string, ParsedPipeline>();
   readonly #checks = new Map<string, LoadedCheck>();
   readonly #groups: GroupExpander;
+  readonly #tables: ReadonlyMap<string, LoadedTable | null>;
   readonly errors: readonly PipelineError[];
 
   constructor(config: PipelinesConfig) {
     const errors: PipelineError[] = [];
     const tables = loadTables(config.tables, errors);
+    this.#tables = tables;
     const groups = loadGroups(config.groups, tables, errors);
     this.#groups = groups;
     const sources = typeof config.pipelines === "object" && config.pipelines !== null ? config.pipelines : {};
@@ -988,6 +990,11 @@ export class PipelineSet {
     } catch {
       return null;
     }
+  }
+
+  /** A table, or `null` if there's none by that name or it has errors. */
+  public table(name: string): LoadedTable | null {
+    return this.#tables.get(name) ?? null;
   }
 
   public get checks(): ReadonlyMap<string, LoadedCheck> {
