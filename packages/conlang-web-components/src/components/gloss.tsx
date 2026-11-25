@@ -44,8 +44,6 @@ export function GlossEmbed({ hash, language }: { hash: string; language: Languag
     indent
     script
     highlight={false}
-    extra={
-      <TranslationLinks entry={entry} section={section} />
-    }
+    extra={<TranslationLinks entry={entry} section={section} />}
   />;
 }

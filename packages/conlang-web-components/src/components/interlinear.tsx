@@ -106,8 +106,8 @@ export function InterlinearGloss({
   const parts = [];
 
   if (!highlight) {
-    srcWords = srcWords.map(i => ({...i, bold: false}));
-    engWords = engWords.map(i => ({...i, bold: false}));
+    srcWords = srcWords.map((i) => ({ ...i, bold: false }));
+    engWords = engWords.map((i) => ({ ...i, bold: false }));
   }
   const src = srcWords.map(link ? links : elem);
   const eng = engWords.map(elem);
