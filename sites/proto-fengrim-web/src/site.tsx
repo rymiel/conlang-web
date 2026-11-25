@@ -2,6 +2,7 @@ import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-component
 
 import { deriveFields } from "lang/dictionary";
 import { entryStatus, EXTRA_EDIT_FIELDS, generatedFields, useNewWordExtra } from "lang/entry";
+import { SEARCH_KEYWORDS } from "lang/modern";
 import { STATS_SECTIONS } from "lang/stats";
 import CorrespondencePage from "page/CorrespondencePage";
 
@@ -34,4 +35,5 @@ export const SITE = defineSite({
   extraEditFields: EXTRA_EDIT_FIELDS,
   entryStatus,
   useNewWordExtra,
+  searchKeywords: SEARCH_KEYWORDS,
 });
