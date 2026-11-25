@@ -1,5 +1,6 @@
 export { createApiClient, CustomApiError } from "./api";
 export * from "./apiTypes";
+export { type KeyValue } from "./config";
 export { Abbr, type InterlinearLines, InterlinearGloss } from "./components/interlinear";
 export {
   InfoTag,
@@ -54,6 +55,7 @@ export type {
 } from "./site/types";
 export { useData, useSite } from "./site/context";
 export { defineSite } from "./site/define";
+export { partName, shortPartName } from "./site/display";
 export { displayLemma, LANGUAGES, type LanguageId, type LanguageInfo } from "./site/languages";
 export { transformEntries } from "./site/transform";
 export { loadRelated, type RelatedConfig, type RelatedEntry, type RelatedLanguage } from "./site/related";
