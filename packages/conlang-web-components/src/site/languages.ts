@@ -11,7 +11,7 @@ export const LANGUAGES = {
     name: "Proto-Fengrim",
     tag: "x-pelf",
     api: "proto-elf",
-    url: "https://proto-fengrim-web-9b96a2.gitlab.io",
+    url: "https://proto-fengrim.rymiel.space",
     reconstructed: true,
   },
   fengrim: { name: "Fengrim", tag: "x-elf", api: "elf", url: "https://fengrim.rymiel.space" },

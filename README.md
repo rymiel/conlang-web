@@ -8,7 +8,7 @@ Deployed at https://fengrim.rymiel.space
 
 ## Proto Fengrim
 
-Not yet deployed at a permanent location.
+Deployed at https://proto-fengrim.rymiel.space
 
 ## Solerian
 
