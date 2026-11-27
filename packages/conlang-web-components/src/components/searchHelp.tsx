@@ -37,9 +37,7 @@ function SearchHelpContent({ keywords }: { keywords: readonly KeywordHelp[] }) {
           <td>
             <Code>-is:obsolete</Code>
           </td>
-          <td>
-            Inverts search, except with plain queries.
-          </td>
+          <td>Inverts search, except with plain queries.</td>
         </tr>
       </tbody>
     </HTMLTable>

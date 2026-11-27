@@ -49,9 +49,12 @@ interface AffixNode {
   readonly children: readonly LookupNode[];
 }
 
-type LookupNode = TerminalNode | AffixNode
+type LookupNode = TerminalNode | AffixNode;
 
-function makeLookup(entries: readonly FullEntry[], affixes: readonly Affix[]): (query: string) => readonly LookupNode[] {
+function makeLookup(
+  entries: readonly FullEntry[],
+  affixes: readonly Affix[],
+): (query: string) => readonly LookupNode[] {
   const terminalLookup = (q: string, { only }: { only?: WordClass } = {}): TerminalNode[] =>
     entries.filter((i) => i.lemma === q && (only === undefined || i.wordClass === only)).map((e) => ({ entry: e }));
 
