@@ -5,7 +5,6 @@ import UserOnly from "../components/UserOnly";
 import DictionaryPage from "../pages/DictionaryPage";
 import DocsPage from "../pages/DocsPage";
 import EditPage from "../pages/EditPage";
-import EditWordPage from "../pages/EditWordPage";
 import GeneratePage from "../pages/GeneratePage";
 import IdPage from "../pages/IdPage";
 import NewWordPage from "../pages/NewWordPage";
@@ -41,21 +40,7 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     element: <IdPage />,
   },
   {
-    path: "/edit/:hash",
-    handle: { title: "Edit" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <EditWordPage />
-    </UserOnly>,
-  },
-  {
-    path: "/edit/:hash/:edit",
-    handle: { title: "Edit" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <EditWordPage />
-    </UserOnly>,
-  },
-  {
-    path: "/edit-next/:hash/:block?",
+    path: "/edit/:hash/:block?",
     handle: { title: "Edit" } satisfies RouteHandle,
     element: <UserOnly error>
       <EditPage />

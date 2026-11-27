@@ -2,15 +2,6 @@ export { createApiClient, CustomApiError } from "./api";
 export * from "./apiTypes";
 export { type KeyValue } from "./config";
 export { Abbr, type InterlinearLines, InterlinearGloss } from "./components/interlinear";
-export {
-  InfoTag,
-  InfoSection,
-  BaseData,
-  EditWordPageContent,
-  SectionEditor,
-  TranslationSectionEditor,
-  useEditContext,
-} from "./components/editor";
 export { RichText } from "./components/richText";
 export { Phonemic, Phonetic } from "./components/transcription";
 export { WordSelect } from "./components/wordSelect";

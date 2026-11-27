@@ -6,7 +6,6 @@
 @import "./pages/PipelinesPage.css";
 @import "./components/dictionary.css";
 @import "./components/searchHelp.css";
-@import "./components/editor.css";
 @import "./components/PendingFieldset.css";
 @import "./components/sectionForms.css";
 @import "./components/wordForm.css";
@@ -17,7 +16,6 @@
 @import "./pages/StatsPage.css";
 @import "./pages/WordPage.css";
 @import "./pages/DictionaryPage.css";
-@import "./pages/EditWordPage.css";
 @import "./pages/EditPage.css";
 @import "./pages/TranslationsPage.css";
 @import "./pages/UsagesPage.css";

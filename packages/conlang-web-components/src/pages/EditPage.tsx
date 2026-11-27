@@ -462,7 +462,6 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
         Back to the word
       </AnchorButton>
       <Button icon="swap-vertical" text="Arrange" active={open === "arrange"} onClick={() => openBlock("arrange")} />
-      <AnchorButton to={uri`/edit/${entry.hash}`}>Old editor</AnchorButton>
     </div>
     {!blockExists(entry, block, query) && <Callout intent="warning" compact className="edit-unknown">
       <Code>{block}</Code> not found! <Button size="small" variant="minimal" text="Dismiss" onClick={close} />

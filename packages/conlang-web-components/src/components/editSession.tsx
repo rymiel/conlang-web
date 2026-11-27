@@ -17,9 +17,6 @@ import { ApiBase } from "../apiTypes";
 import { uri } from "../util";
 import PendingFieldset from "./PendingFieldset";
 
-// TODO: Temporary
-export const EDIT_BASE = "edit-next";
-
 export interface EditSession {
   /** The open block: "word", "add", "arrange" or a hash. */
   readonly open: string | undefined;
@@ -47,7 +44,7 @@ export function EditSessionProvider({ hash, open, children }: PropsWithChildren<
   // The ref is what the blocker reads, so a save can clear it right before navigating. The state is for the dialog.
   const dirty = useRef<string | null>(null);
   const [label, setLabel] = useState("");
-  const base = uri`/${EDIT_BASE}/${hash}`;
+  const base = uri`/edit/${hash}`;
 
   const setDirty = useCallback((l: string | null) => {
     dirty.current = l;
