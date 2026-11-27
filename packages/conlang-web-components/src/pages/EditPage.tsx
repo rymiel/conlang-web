@@ -3,7 +3,6 @@ import {
   Callout,
   Code,
   HTMLTable,
-  IconName,
   InputGroup,
   Menu,
   MenuItem,
@@ -26,30 +25,28 @@ import {
   Time,
   useEditSession,
 } from "../components/editSession";
+import { Abbr } from "../components/interlinear";
+import {
+  canSaveSection,
+  emptySection,
+  isKnownSection,
+  SECTION_KINDS,
+  SectionForm,
+  sectionIcon,
+  sectionName,
+  UnknownSection,
+} from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
 import { Meaning, SectionContent, WordPageHeader } from "../components/wordView";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
-import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { SectionTitle } from "../site/sections";
 import { FullEntry, FullMeaning, FullSection } from "../site/types";
 import { uri } from "../util";
-import { Abbr } from "../components/interlinear";
 
 const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
-
-const SECTION_KINDS: readonly string[] = [SectionTitle.TRANSLATION, ...SIMPLE_SECTIONS.map(([title]) => title)];
-
-function sectionName(title: string): string {
-  if (title === SectionTitle.TRANSLATION) return "Translation";
-  return SIMPLE_SECTIONS.find(([t]) => t === title)?.[1] ?? title;
-}
-
-function sectionIcon(title: string): IconName | undefined {
-  if (title === SectionTitle.TRANSLATION) return "label";
-  return SIMPLE_SECTIONS.find(([t]) => t === title)?.[2]?.icon;
-}
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -163,18 +160,8 @@ function MeaningForm({ to, existing, index }: { to?: string; existing?: FullMean
     pending={deleting}
   >
     <div className="edit-meaning-fields">
-      <InputGroup
-        className="edit-meaning-prefix"
-        value={prefix}
-        onValueChange={setPrefix}
-        placeholder="Prefix"
-      />
-      <InputGroup
-        className="edit-meaning-eng"
-        value={eng}
-        onValueChange={setEng}
-        placeholder="English"
-      />
+      <InputGroup className="edit-meaning-prefix" value={prefix} onValueChange={setPrefix} placeholder="Prefix" />
+      <InputGroup className="edit-meaning-eng" value={eng} onValueChange={setEng} placeholder="English" />
     </div>
     {existing !== undefined && <ConfirmDelete
       isOpen={confirming}
@@ -189,24 +176,108 @@ function MeaningForm({ to, existing, index }: { to?: string; existing?: FullMean
   </BlockForm>;
 }
 
+/** Where a translation is embedded with a `gloss` fence */
+function useEmbeds(hash: string): string[] {
+  const { config, entries } = useData();
+  const places: string[] = [];
+  if (config.docs.includes(hash)) places.push("the grammar docs");
+  for (const entry of entries) {
+    const sections = [...entry.sections, ...entry.meanings.flatMap((m) => m.sections)];
+    if (sections.some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.disp);
+  }
+  return places;
+}
+
+function EmbedWarning({ hash }: { hash: string }) {
+  const places = useEmbeds(hash);
+  if (places.length === 0) return null;
+  return <p>It's embedded in {places.join(", ")}, which will show it as an unknown translation.</p>;
+}
+
+function SectionEditForm({
+  entry,
+  to,
+  existing,
+  title,
+}: {
+  entry: FullEntry;
+  to?: string;
+  existing?: FullSection;
+  title: string;
+}) {
+  const { api } = useSite();
+  const { refresh } = useData();
+  const session = useEditSession();
+  const initial = existing?.content ?? emptySection(title);
+  const [content, setContent] = useState(initial);
+  const [saving, runSave] = useAction();
+  const [deleting, runDelete] = useAction();
+  const [confirming, setConfirming] = useState(false);
+
+  const name = sectionName(title).toLowerCase();
+  const known = isKnownSection(title);
+
+  const save = () =>
+    runSave(async () => {
+      const data = { ...(existing && clientFields(existing)), title, content };
+      await api.lang("/section", "POST", existing === undefined ? { to } : { as: existing.hash }, data);
+      await refresh();
+      session.finish();
+    });
+
+  const doDelete = () =>
+    runDelete(async () => {
+      if (existing === undefined) return;
+      await api.lang(uri`/section/${existing.hash}`, "DELETE");
+      session.finish();
+      await refresh();
+    });
+
+  return <BlockForm
+    label={existing === undefined ? `the new ${name}` : `the ${name}`}
+    dirty={content !== initial}
+    record={existing}
+    onSave={known ? save : undefined}
+    canSave={canSaveSection(title, content)}
+    saving={saving}
+    onDelete={existing && (() => setConfirming(true))}
+    deleteText={`Delete ${name}`}
+    pending={deleting}
+  >
+    {known ? (
+      <SectionForm title={title} value={content} onChange={setContent} on={entry.hash} hash={existing?.hash} />
+    ) : (
+      <UnknownSection title={title} content={content} />
+    )}
+    {existing !== undefined && <ConfirmDelete
+      isOpen={confirming}
+      loading={deleting}
+      onConfirm={doDelete}
+      onCancel={() => setConfirming(false)}
+    >
+      <p>
+        Delete this {name}
+        {title === SectionTitle.TRANSLATION && <>, “{content.split("\n", 1)[0]}”</>}?
+      </p>
+      {title === SectionTitle.TRANSLATION && <EmbedWarning hash={existing.hash} />}
+    </ConfirmDelete>}
+  </BlockForm>;
+}
+
 function SectionBlock({ entry, section }: { entry: FullEntry; section: FullSection }) {
   const view = <SectionContent entry={entry} section={section} on={entry.hash} links={false} />;
   return <EditBlock id={section.hash} view={view}>
-    {view}
-    <PlaceholderForm
-      record={section}
-      old={uri`/edit/${entry.hash}/${section.hash}`}
-    />
+    <SectionEditForm entry={entry} existing={section} title={section.title} />
   </EditBlock>;
 }
 
-function AddSection({ to }: { to: string }) {
+function AddSection({ entry, to }: { entry: FullEntry; to: string }) {
   const { openBlock } = useEditSession();
   const adding = useAdding();
 
   if (adding !== null && adding.to === to && adding.kind !== "meaning") {
     return <OpenBlock id="add">
-      <PlaceholderForm />
+      <SectionEditForm entry={entry} to={to} title={adding.kind} />
     </OpenBlock>;
   }
 
@@ -250,7 +321,7 @@ function MeaningItem({ entry, meaning, index }: { entry: FullEntry; meaning: Ful
     </EditBlock>
     <div className="edit-meaning-sections">
       {meaning.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
-      <AddSection to={meaning.hash} />
+      <AddSection entry={entry} to={meaning.hash} />
     </div>
   </li>;
 }
@@ -286,35 +357,35 @@ function Details({ entry }: { entry: FullEntry }) {
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !CORE_FIELDS.includes(key));
 
   return <HTMLTable compact className="edit-details-table">
-      <tbody>
-        <tr>
-          <th>hash</th>
-          <td>
-            <Code>{entry.hash}</Code>
-          </td>
-        </tr>
-        <tr>
-          <th>created</th>
-          <td>
-            <Time time={entry.created_at} />
-          </td>
-        </tr>
-        <tr>
-          <th>updated</th>
-          <td>
-            <Time time={entry.updated_at} />
-          </td>
-        </tr>
-        {generatedFields(entry).map(([name, value]) => <tr key={name}>
-          <th>{name}</th>
-          <td>{value ?? <i>none</i>}</td>
-        </tr>)}
-        {stored.map(([key, value]) => <tr key={key}>
-          <th>{key}</th>
-          <td>{showStored(value)}</td>
-        </tr>)}
-      </tbody>
-    </HTMLTable>;
+    <tbody>
+      <tr>
+        <th>hash</th>
+        <td>
+          <Code>{entry.hash}</Code>
+        </td>
+      </tr>
+      <tr>
+        <th>created</th>
+        <td>
+          <Time time={entry.created_at} />
+        </td>
+      </tr>
+      <tr>
+        <th>updated</th>
+        <td>
+          <Time time={entry.updated_at} />
+        </td>
+      </tr>
+      {generatedFields(entry).map(([name, value]) => <tr key={name}>
+        <th>{name}</th>
+        <td>{value ?? <i>none</i>}</td>
+      </tr>)}
+      {stored.map(([key, value]) => <tr key={key}>
+        <th>{key}</th>
+        <td>{showStored(value)}</td>
+      </tr>)}
+    </tbody>
+  </HTMLTable>;
 }
 
 function DeleteEntry({ entry }: { entry: FullEntry }) {
@@ -361,13 +432,10 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
         Back to the word
       </AnchorButton>
       <Button icon="swap-vertical" text="Arrange" active={open === "arrange"} onClick={() => openBlock("arrange")} />
-      <AnchorButton to={uri`/edit/${entry.hash}`}>
-        Old editor
-      </AnchorButton>
+      <AnchorButton to={uri`/edit/${entry.hash}`}>Old editor</AnchorButton>
     </div>
     {!blockExists(entry, block, query) && <Callout intent="warning" compact className="edit-unknown">
-      <Code>{block}</Code> not found!{" "}
-      <Button size="small" variant="minimal" text="Dismiss" onClick={close} />
+      <Code>{block}</Code> not found! <Button size="small" variant="minimal" text="Dismiss" onClick={close} />
     </Callout>}
     {open === "arrange" && <OpenBlock id="arrange">
       <PlaceholderForm />
@@ -376,7 +444,7 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
     <Meanings entry={entry} />
     <div className="edit-group">
       {entry.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
-      <AddSection to={entry.hash} />
+      <AddSection entry={entry} to={entry.hash} />
     </div>
     <div className="edit-group edit-footer">
       <Details entry={entry} />

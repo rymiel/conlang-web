@@ -8,6 +8,7 @@
 @import "./components/searchHelp.css";
 @import "./components/editor.css";
 @import "./components/PendingFieldset.css";
+@import "./components/sectionForms.css";
 @import "./site/render.css";
 @import "./site/display.css";
 @import "./site/stats.css";

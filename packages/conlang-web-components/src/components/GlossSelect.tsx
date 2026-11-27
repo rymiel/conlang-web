@@ -1,3 +1,5 @@
+import { ReactNode } from "react";
+
 import { WordSelect } from "./wordSelect";
 
 function normalizeEng(eng: string): string {
@@ -16,10 +18,12 @@ export default function GlossSelect({
   active,
   setSource,
   setGloss,
+  children,
 }: {
   active?: string;
   setSource: Setter<string>;
   setGloss: Setter<string>;
+  children?: ReactNode;
 }) {
   return <WordSelect
     onSelect={(t) => {
@@ -35,5 +39,7 @@ export default function GlossSelect({
       setSource((c) => append(c, src));
       setGloss((c) => append(c, eng));
     }}
-  />;
+  >
+    {children}
+  </WordSelect>;
 }

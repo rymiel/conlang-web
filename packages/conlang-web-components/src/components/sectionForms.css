@@ -1,0 +1,43 @@
+.section-form > * + * {
+  margin-top: 8px;
+}
+
+.section-form h4 {
+  margin: 0;
+}
+
+.section-form-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A Select's target wrapper is a block, which would put its button on a line of the page's larger text. */
+.section-form-tools > .bp6-popover-target {
+  display: flex;
+}
+
+.section-form-preview {
+  padding: 8px 12px;
+  border-left: 3px solid rgba(143, 153, 168, 0.4);
+}
+
+.section-form-preview > :last-child {
+  margin-bottom: 0;
+}
+
+.section-form-raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.section-form-telephone .bp6-popover-content {
+  width: min(600px, calc(100vw - 32px));
+}
+
+.section-form-telephone .bp6-popover-content > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
