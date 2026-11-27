@@ -1,0 +1,23 @@
+.word-form > * + * {
+  margin-top: 8px;
+}
+
+.word-form-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  max-width: 40rem;
+}
+
+.word-form-fields > label:not(.bp6-control) {
+  opacity: 0.7;
+}
+
+.word-form-wide {
+  grid-column: 2;
+}
+
+.word-form-fields > .bp6-checkbox {
+  margin: 0;
+}

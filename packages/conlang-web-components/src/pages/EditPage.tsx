@@ -38,6 +38,7 @@ import {
 } from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
+import { draftFields, sameDraft, wordDraft, WordForm } from "../components/wordForm";
 import { Meaning, SectionContent, WordPageHeader } from "../components/wordView";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
@@ -109,10 +110,37 @@ function HeaderView({ entry }: { entry: FullEntry }) {
   </>;
 }
 
+function HeaderForm({ entry }: { entry: FullEntry }) {
+  const { api, extraEditFields } = useSite();
+  const { refresh } = useData();
+  const session = useEditSession();
+  const initial = wordDraft(entry.stored, extraEditFields);
+  const [draft, setDraft] = useState(initial);
+  const [saving, runSave] = useAction();
+
+  const save = () =>
+    runSave(async () => {
+      const data = { ...clientFields(entry.stored), ...draftFields(draft, extraEditFields) };
+      await api.lang("/word", "POST", { as: entry.hash }, data);
+      await refresh();
+      session.finish();
+    });
+
+  return <BlockForm
+    label="the word"
+    dirty={!sameDraft(draft, initial)}
+    record={entry}
+    onSave={save}
+    canSave={draft.lemma.trim() !== ""}
+    saving={saving}
+  >
+    <WordForm value={draft} onChange={setDraft} />
+  </BlockForm>;
+}
+
 function HeaderBlock({ entry }: { entry: FullEntry }) {
   return <EditBlock id="word" view={<HeaderView entry={entry} />}>
-    <HeaderView entry={entry} />
-    <PlaceholderForm record={entry} old={uri`/edit/${entry.hash}`} />
+    <HeaderForm entry={entry} />
   </EditBlock>;
 }
 
@@ -353,8 +381,10 @@ function Meanings({ entry }: { entry: FullEntry }) {
 }
 
 function Details({ entry }: { entry: FullEntry }) {
-  const { generatedFields } = useSite();
-  const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !CORE_FIELDS.includes(key));
+  const { generatedFields, extraEditFields } = useSite();
+  const stored = Object.entries(clientFields(entry.stored)).filter(
+    ([key]) => !CORE_FIELDS.includes(key) && !extraEditFields.some((f) => f.key === key),
+  );
 
   return <HTMLTable compact className="edit-details-table">
     <tbody>
