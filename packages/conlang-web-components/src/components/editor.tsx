@@ -17,6 +17,8 @@ import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
 import { FullEntry } from "../site/types";
+import { uri } from "../util";
+import { AnchorButton } from "./button";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import PendingFieldset from "./PendingFieldset";
@@ -124,7 +126,11 @@ export function EditWordPageContent({
   }, [entry.link, navigate]);
 
   return <EditContext value={{ openDrawer, closeDrawer, drawerOpen: isOpen, page: entry.hash, active }}>
-    <Button text="Back" icon="arrow-left" onClick={back} /> <br />
+    <Button text="Back" icon="arrow-left" onClick={back} />{" "}
+    <AnchorButton to={active === undefined ? uri`/edit-next/${entry.hash}` : uri`/edit-next/${entry.hash}/${active}`}>
+      New editor
+    </AnchorButton>
+    <br />
     {children}
     <Drawer isOpen={isOpen} onClose={closeDrawer}>
       {element}

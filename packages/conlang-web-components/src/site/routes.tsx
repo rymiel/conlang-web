@@ -4,6 +4,7 @@ import { RouteObject } from "react-router-dom";
 import UserOnly from "../components/UserOnly";
 import DictionaryPage from "../pages/DictionaryPage";
 import DocsPage from "../pages/DocsPage";
+import EditPage from "../pages/EditPage";
 import EditWordPage from "../pages/EditWordPage";
 import GeneratePage from "../pages/GeneratePage";
 import IdPage from "../pages/IdPage";
@@ -51,6 +52,13 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     handle: { title: "Edit" } satisfies RouteHandle,
     element: <UserOnly error>
       <EditWordPage />
+    </UserOnly>,
+  },
+  {
+    path: "/edit-next/:hash/:block?",
+    handle: { title: "Edit" } satisfies RouteHandle,
+    element: <UserOnly error>
+      <EditPage />
     </UserOnly>,
   },
   {
