@@ -74,8 +74,7 @@ export function EditSessionProvider({ hash, open, children }: PropsWithChildren<
       navigate({ pathname, search }, { replace: true, preventScrollReset: true });
     return {
       open,
-      openBlock: (block, search) =>
-        go(base + uri`/${block}`, search ? `?${new URLSearchParams(search)}` : ""),
+      openBlock: (block, search) => go(base + uri`/${block}`, search ? `?${new URLSearchParams(search)}` : ""),
       close: () => go(base),
       finish: (to) => {
         dirty.current = null;
@@ -216,12 +215,7 @@ export function BlockForm({
             loading={saving}
           />}
           <Button text="Cancel" onClick={close} />
-          {onDelete !== undefined && <Button
-            intent="danger"
-            icon="trash"
-            text={deleteText}
-            onClick={onDelete}
-          />}
+          {onDelete !== undefined && <Button intent="danger" icon="trash" text={deleteText} onClick={onDelete} />}
         </div>
         {record !== undefined && <RecordInfo record={record} />}
       </div>
