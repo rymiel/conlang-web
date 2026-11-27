@@ -1,0 +1,57 @@
+.arrange-outline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arrange-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-inline: 6px 2px;
+  border-radius: 4px;
+}
+
+.arrange-row:not(.arrange-row-divider):hover {
+  background-color: rgba(143, 153, 168, 0.1);
+}
+
+.arrange-row.arrange-row-moved {
+  background-color: rgba(45, 114, 210, 0.15);
+}
+
+.arrange-row-section {
+  padding-left: 36px;
+}
+
+.arrange-row-divider {
+  margin-top: 6px;
+  border-top: 1px solid rgba(143, 153, 168, 0.3);
+  border-radius: 0;
+  font-size: smaller;
+  opacity: 0.7;
+}
+
+.arrange-icon {
+  flex: none;
+  opacity: 0.7;
+}
+
+.arrange-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrange-kind {
+  margin-right: 0.5em;
+  opacity: 0.7;
+}
+
+.arrange-arrows {
+  flex: none;
+  display: flex;
+}

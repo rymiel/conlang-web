@@ -10,6 +10,7 @@
 @import "./components/PendingFieldset.css";
 @import "./components/sectionForms.css";
 @import "./components/wordForm.css";
+@import "./components/arrange.css";
 @import "./site/render.css";
 @import "./site/display.css";
 @import "./site/stats.css";

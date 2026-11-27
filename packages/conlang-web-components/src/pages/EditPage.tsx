@@ -14,6 +14,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { clientFields } from "../apiTypes";
+import { ArrangeForm } from "../components/arrange";
 import { AnchorButton } from "../components/button";
 import {
   BlockForm,
@@ -21,7 +22,6 @@ import {
   EditBlock,
   EditSessionProvider,
   OpenBlock,
-  PlaceholderForm,
   Time,
   useEditSession,
 } from "../components/editSession";
@@ -467,15 +467,22 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
     {!blockExists(entry, block, query) && <Callout intent="warning" compact className="edit-unknown">
       <Code>{block}</Code> not found! <Button size="small" variant="minimal" text="Dismiss" onClick={close} />
     </Callout>}
-    {open === "arrange" && <OpenBlock id="arrange">
-      <PlaceholderForm />
-    </OpenBlock>}
     <HeaderBlock entry={entry} />
-    <Meanings entry={entry} />
-    <div className="edit-group">
-      {entry.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
-      <AddSection entry={entry} to={entry.hash} />
-    </div>
+    {open === "arrange" ? (
+      <div className="edit-group">
+        <OpenBlock id="arrange">
+          <ArrangeForm entry={entry} />
+        </OpenBlock>
+      </div>
+    ) : (
+      <>
+        <Meanings entry={entry} />
+        <div className="edit-group">
+          {entry.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
+          <AddSection entry={entry} to={entry.hash} />
+        </div>
+      </>
+    )}
     <div className="edit-group edit-footer">
       <Details entry={entry} />
       <DeleteEntry entry={entry} />

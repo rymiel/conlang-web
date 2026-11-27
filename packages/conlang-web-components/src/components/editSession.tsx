@@ -1,4 +1,4 @@
-import { Alert, Button, Callout, Code } from "@blueprintjs/core";
+import { Alert, Button, Code } from "@blueprintjs/core";
 import {
   createContext,
   KeyboardEvent,
@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { BlockerFunction, Link, useBlocker, useNavigate } from "react-router-dom";
+import { BlockerFunction, useBlocker, useNavigate } from "react-router-dom";
 
 import { ApiBase } from "../apiTypes";
 import { uri } from "../util";
@@ -221,14 +221,6 @@ export function BlockForm({
       </div>
     </PendingFieldset>
   </div>;
-}
-
-export function PlaceholderForm({ record, old }: { record?: ApiBase; old?: string }) {
-  return <BlockForm label="placeholder" dirty={false} record={record}>
-    <Callout intent="danger" compact>
-      Not implemented. {old !== undefined && <Link to={old}>Use the old editor.</Link>}
-    </Callout>
-  </BlockForm>;
 }
 
 export function ConfirmDelete({
