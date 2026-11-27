@@ -2,7 +2,6 @@ import {
   Button,
   Checkbox,
   Classes,
-  ControlGroup,
   H4,
   Icon,
   IconSize,
@@ -117,9 +116,7 @@ function TranslationForm({ value, onChange, on, hash }: SectionFormProps) {
   const [setSource, setGloss, setTranslation] = [setLine(0), setLine(1), setLine(2)];
 
   return <>
-    <ControlGroup fill>
-      <InputGroup value={lines[0]} onValueChange={setSource} placeholder="Source" aria-label="Source" autoFocus fill />
-    </ControlGroup>
+    <InputGroup value={lines[0]} onValueChange={setSource} placeholder="Source" aria-label="Source" autoFocus fill />
     <InputGroup value={lines[1]} onValueChange={setGloss} placeholder="Gloss" aria-label="Gloss" />
     <InputGroup value={lines[2]} onValueChange={setTranslation} placeholder="Translation" aria-label="Translation" />
     <div className="section-form-tools">
