@@ -591,23 +591,42 @@ export function search<E>(prepared: PreparedSearch<E>, query: string, options: S
   return { entries: hits.map((hit) => hit.entry.entry), warnings };
 }
 
-const keywordCache = new WeakMap<readonly FullEntry[], SearchKeywords<FullEntry>>();
-const preparedCache = new WeakMap<readonly FullEntry[], PreparedSearch<FullEntry>>();
+const keywordCache = new WeakMap<readonly object[], unknown>();
+const preparedCache = new WeakMap<readonly object[], unknown>();
 const foldCache = new WeakMap<PipelineSet, FoldTable>();
+
+function languageKeywords<E extends KeywordEntry>(
+  entries: readonly E[],
+  parts: KeyValue,
+  extra: readonly SearchKeyword<E>[],
+): SearchKeywords<E> {
+  return cached(keywordCache, entries, () =>
+    searchKeywords([...standardKeywords(entries, parts), ...extra]),
+  ) as SearchKeywords<E>;
+}
 
 export function useSearchKeywords(entries: readonly FullEntry[]): SearchKeywords<FullEntry> {
   const { config } = useData();
   const site = useSite();
-  return cached(keywordCache, entries, () =>
-    searchKeywords([...standardKeywords(entries, config.parts), ...site.searchKeywords]),
-  );
+  return languageKeywords(entries, config.parts, site.searchKeywords);
+}
+
+/** Searches any language's entries with its parts, fold table and the given extra keywords. */
+export function useLanguageSearch<E extends SearchableEntry & KeywordEntry>(
+  entries: readonly E[],
+  parts: KeyValue,
+  pipelines: PipelineSet,
+  extra: readonly SearchKeyword<E>[] = [],
+): (query: string) => SearchResult<E> {
+  const keywords = languageKeywords(entries, parts, extra);
+  const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords)) as PreparedSearch<E>;
+  const folds = cached(foldCache, pipelines, () => foldTable(pipelines));
+  return useCallback((query: string) => search(prepared, query, { folds, keywords }), [prepared, folds, keywords]);
 }
 
 /** Searches the entries with the site's keywords and fold table. */
 export function useSearch(entries: readonly FullEntry[]): (query: string) => SearchResult<FullEntry> {
   const { config } = useData();
-  const keywords = useSearchKeywords(entries);
-  const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords));
-  const folds = cached(foldCache, config.pipelines, () => foldTable(config.pipelines));
-  return useCallback((query: string) => search(prepared, query, { folds, keywords }), [prepared, folds, keywords]);
+  const site = useSite();
+  return useLanguageSearch(entries, config.parts, config.pipelines, site.searchKeywords);
 }

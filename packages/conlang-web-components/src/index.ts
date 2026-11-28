@@ -5,6 +5,8 @@ export { Abbr, type InterlinearLines, InterlinearGloss } from "./components/inte
 export { RichText } from "./components/richText";
 export { Phonemic, Phonetic } from "./components/transcription";
 export { WordSelect } from "./components/wordSelect";
+export { FormRow } from "./components/wordForm";
+export { RelatedWordField } from "./components/relatedWordField";
 export { AnchorButton } from "./components/button";
 export {
   DictionaryList,
@@ -30,7 +32,8 @@ export type {
   BasicWord,
   DerivedFields,
   GeneratedField,
-  EditField,
+  WordFields,
+  WordFormProps,
   ReverseResult,
   ReverseLookup,
   EntryStatus,

@@ -35,3 +35,15 @@ export function cached<K extends object, V>(cache: WeakMap<K, V>, key: K, build:
   }
   return value;
 }
+
+/** Deep equality of JSON-like values, where a key set to `undefined` is the same as no key. */
+export function sameFields(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b) && a.length !== b.length) return false;
+  const x = a as Readonly<Record<string, unknown>>;
+  const y = b as Readonly<Record<string, unknown>>;
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+  return [...keys].every((key) => sameFields(x[key], y[key]));
+}

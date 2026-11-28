@@ -18,7 +18,11 @@ export function linkOf(word: ApiWord, field: string): unknown {
   return (word as unknown as Record<string, unknown>)[field];
 }
 
-export function findAncestors<T extends LinkedWord>(entry: LinkedWord, ancestors: readonly T[], field: string): T[] {
+export function findAncestors<T extends LinkedWord>(
+  entry: Pick<LinkedWord, "hash">,
+  ancestors: readonly T[],
+  field: string,
+): T[] {
   return ancestors.filter((a) => linkOf(a.stored, field) === entry.hash);
 }
 

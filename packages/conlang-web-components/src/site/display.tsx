@@ -1,4 +1,6 @@
 import { AnchorButton, Icon, Tag } from "@blueprintjs/core";
+import { Fragment, ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { KeyValue } from "../config";
 import { useSite } from "./context";
@@ -10,6 +12,27 @@ export function partName(parts: KeyValue, part: string, cls: string | null | und
 
 export function shortPartName(parts: KeyValue, part: string): string {
   return (parts[part] ?? part).replace(/ \(.*\)$/, "");
+}
+
+/** A comma-separated list of links to words. */
+export function WordLinks<E extends { readonly hash: string; readonly disp: string; readonly link: string }>({
+  entries,
+  to = (e) => e.link,
+  after,
+}: {
+  entries: readonly E[];
+  to?: (entry: E) => string;
+  after?: (entry: E) => ReactNode;
+}) {
+  return <>
+    {entries.map((e, i) => <Fragment key={e.hash}>
+      {i > 0 && ", "}
+      <Link to={to(e)}>
+        <i>{e.disp}</i>
+      </Link>
+      {after?.(e)}
+    </Fragment>)}
+  </>;
 }
 
 export function ScriptCell({ entry }: { entry: FullEntry }) {

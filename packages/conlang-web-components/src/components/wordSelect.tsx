@@ -3,11 +3,12 @@ import { ItemListPredicate, ItemRenderer, Select } from "@blueprintjs/select";
 import { ReactNode, useCallback } from "react";
 
 import { useData } from "../site/context";
-import { useSearch } from "../site/search";
+import { RelatedEntry } from "../site/related";
+import { SearchResult, useSearch } from "../site/search";
 import { FullEntry } from "../site/types";
 import { Abbr } from "./interlinear";
 
-const renderEntry: ItemRenderer<FullEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
+const renderEntry: ItemRenderer<RelatedEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
   if (!modifiers.matchesPredicate) {
     return null;
   }
@@ -36,13 +37,22 @@ const renderEntry: ItemRenderer<FullEntry> = (entry, { handleClick, handleFocus,
   />;
 };
 
-export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry) => void; children?: ReactNode }) {
-  const { entries } = useData();
-  const search = useSearch(entries);
-  const filter: ItemListPredicate<FullEntry> = useCallback((query, items) => search(query).entries ?? items, [search]);
-  return <Select<FullEntry>
+/** A picker over any language's entries, searched with `search`. */
+export function EntrySelect<E extends RelatedEntry>({
+  entries,
+  search,
+  onSelect,
+  children,
+}: {
+  entries: readonly E[];
+  search: (query: string) => SearchResult<E>;
+  onSelect: (entry: E) => void;
+  children?: ReactNode;
+}) {
+  const filter: ItemListPredicate<E> = useCallback((query, items) => search(query).entries ?? items, [search]);
+  return <Select<E>
     // https://github.com/palantir/blueprint/pull/6999
-    items={entries as FullEntry[]}
+    items={entries as E[]}
     itemListPredicate={filter}
     itemRenderer={renderEntry}
     noResults={<MenuItem disabled={true} text="No results." roleStructure="listoption" />}
@@ -50,4 +60,12 @@ export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry
   >
     {children ?? <Button icon="add" intent="primary" fill className="fill-height" />}
   </Select>;
+}
+
+export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry) => void; children?: ReactNode }) {
+  const { entries } = useData();
+  const search = useSearch(entries);
+  return <EntrySelect entries={entries} search={search} onSelect={onSelect}>
+    {children}
+  </EntrySelect>;
 }

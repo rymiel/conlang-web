@@ -10,14 +10,24 @@
   max-width: 40rem;
 }
 
-.word-form-fields > label:not(.bp6-control) {
+.word-form-label {
   opacity: 0.7;
 }
 
-.word-form-wide {
+.word-form-under {
   grid-column: 2;
 }
 
-.word-form-fields > .bp6-checkbox {
+.word-form-wide {
+  grid-column: 1 / -1;
+}
+
+.word-form-fields .bp6-checkbox {
   margin: 0;
+}
+
+.word-form-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

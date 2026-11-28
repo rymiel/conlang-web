@@ -7,7 +7,15 @@ import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
-import { BaseEntry, BasicWord, DerivedFields, FullEntry, LangConfigData, LanguageConfigFunction } from "./types";
+import {
+  BaseEntry,
+  BasicWord,
+  DerivedEntry,
+  DerivedFields,
+  FullEntry,
+  LangConfigData,
+  LanguageConfigFunction,
+} from "./types";
 
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
@@ -47,17 +55,22 @@ export function transformEntries<T extends object>(d: ApiDictionary, derive: (wo
   });
 }
 
-export function createTransformDictionary(
+export function createDeriveEntry(
   deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields,
   transcriptionFlags: (word: BasicWord) => Flags,
   language: LanguageInfo,
+): (lang: LangConfigData, word: ApiWord) => DerivedEntry {
+  return (lang, word) => {
+    const flags = transcriptionFlags(word);
+    const phonemic = lang.phonemic(word.lemma, flags);
+    const phonetic = lang.phonetic(word.lemma, flags);
+    const { disp = word.lemma, ...derived } = deriveFields(word, lang);
+    return { ...derived, disp: displayLemma(language, disp), phonemic, phonetic };
+  };
+}
+
+export function createTransformDictionary(
+  deriveEntry: (lang: LangConfigData, word: ApiWord) => DerivedEntry,
 ): (lang: LangConfigData, d: ApiDictionary) => FullEntry[] {
-  return (lang, d) =>
-    transformEntries(d, (word) => {
-      const flags = transcriptionFlags(word);
-      const phonemic = lang.phonemic(word.lemma, flags);
-      const phonetic = lang.phonetic(word.lemma, flags);
-      const { disp = word.lemma, ...derived } = deriveFields(word, lang);
-      return { ...derived, disp: displayLemma(language, disp), phonemic, phonetic };
-    });
+  return (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word));
 }

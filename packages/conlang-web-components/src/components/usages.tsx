@@ -1,8 +1,8 @@
 import { Callout, H4, Icon, IconSize } from "@blueprintjs/core";
-import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
 import { useSite } from "../site/context";
+import { WordLinks } from "../site/display";
 import { FullEntry } from "../site/types";
 import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
 import { uri } from "../util";
@@ -37,13 +37,7 @@ export function LinkWarning({ entry }: { entry: FullEntry }) {
   const docs = index.docs.has(linkKey(id, entry.hash));
   if (linking.length === 0 && !docs) return null;
   return <Callout intent="warning" compact>
-    Linked from{" "}
-    {linking.map((e, i) => <Fragment key={e.hash}>
-      {i > 0 && ", "}
-      <Link to={e.link}>
-        <i>{e.disp}</i>
-      </Link>
-    </Fragment>)}
+    Linked from <WordLinks entries={linking} />
     {docs && (linking.length > 0 ? " and the grammar docs" : "the grammar docs")}. Deleting this entry leaves missing
     links there. <Link to={uri`/usages/${entry.hash}`}>All usages</Link>
   </Callout>;

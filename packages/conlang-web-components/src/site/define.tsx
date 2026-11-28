@@ -6,7 +6,7 @@ import { createApiClient } from "../api";
 import { uri } from "../util";
 import { useData } from "./context";
 import { LANGUAGES } from "./languages";
-import { createTransformConfig, createTransformDictionary } from "./transform";
+import { createDeriveEntry, createTransformConfig, createTransformDictionary } from "./transform";
 import {
   FullEntry,
   LanguageConfig,
@@ -72,10 +72,15 @@ export function defineSite({
   ...site
 }: SiteDefinition): Site {
   const language = LANGUAGES[site.id];
+  const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
   return {
     routes: [],
     generatedFields: () => [],
-    extraEditFields: [],
+    WordForm: () => null,
+    wordFormKeys: [],
+    draftProblems: () => [],
+    onPartChange: (draft) => draft,
+    HeaderDetails: () => null,
     entryStatus: () => [],
     EntryContent: () => null,
     draftClass: () => null,
@@ -90,6 +95,7 @@ export function defineSite({
     api: createApiClient({ language: language.api }),
     transcriptionFlags,
     transformConfig: createTransformConfig(languageConfig),
-    transformDictionary: createTransformDictionary(deriveFields, transcriptionFlags, language),
+    deriveEntry,
+    transformDictionary: createTransformDictionary(deriveEntry),
   };
 }

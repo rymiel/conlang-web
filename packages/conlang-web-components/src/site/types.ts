@@ -1,9 +1,9 @@
 import { IconName, Intent } from "@blueprintjs/core";
-import { FC, ReactElement, ReactNode } from "react";
+import { Dispatch, FC, ReactElement, ReactNode, SetStateAction } from "react";
 import { Params, RouteObject } from "react-router-dom";
 
 import { ApiClient } from "../api";
-import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields } from "../apiTypes";
+import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields, ServerField } from "../apiTypes";
 import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
@@ -64,16 +64,21 @@ export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Partial<Pick<FullEntry, "disp">> & LangEntryFields;
 
+export type DerivedEntry = Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
+
+/** A word's stored fields, as the client sends them. */
+export type WordFields = Omit<ApiWord, ServerField>;
+
+export interface WordFormProps {
+  readonly value: WordFields;
+  readonly onChange: Dispatch<SetStateAction<WordFields>>;
+  /** The preview entry, derived from the draft. */
+  readonly entry: FullEntry;
+}
+
 export type BasicWord = Pick<ApiWord, "lemma" | "part">;
 
 export type GeneratedField = readonly [name: string, value: ReactNode];
-
-export interface EditField {
-  readonly key: string;
-  readonly placeholder: string;
-  readonly show?: (value: unknown) => string;
-  readonly read?: (text: string) => unknown;
-}
 
 export interface ReverseResult {
   readonly items: readonly ReactNode[];
@@ -134,7 +139,16 @@ export interface BaseSiteDefinition {
   readonly routes?: readonly RouteObject[];
   readonly statsSections: readonly FC[];
   readonly generatedFields?: (entry: FullEntry) => readonly GeneratedField[];
-  readonly extraEditFields?: readonly EditField[];
+  /** The site's inputs for its own stored fields, in the word form. */
+  readonly WordForm?: FC<WordFormProps>;
+  /** The stored keys `WordForm` edits, which Details leaves out. */
+  readonly wordFormKeys?: readonly (keyof LangWordFields)[];
+  /** What keeps the draft from saving. */
+  readonly draftProblems?: (draft: WordFields) => readonly string[];
+  /** Adjusts the draft after its part changes from `from`. */
+  readonly onPartChange?: (draft: WordFields, from: string) => WordFields;
+  /** Read-only lines in the edit page's header, never on the word page. */
+  readonly HeaderDetails?: FC<{ entry: FullEntry }>;
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;
@@ -157,5 +171,6 @@ export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields">>
   readonly tag: string;
   readonly api: ApiClient;
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
+  readonly deriveEntry: (lang: LangConfigData, word: ApiWord) => DerivedEntry;
   readonly transformDictionary: (lang: LangConfigData, data: ApiData) => FullEntry[];
 }

@@ -1,25 +1,35 @@
 import { InputGroup } from "@blueprintjs/core";
 import {
-  EditField,
   EntryStatus,
+  FormRow,
   FullEntry,
   GeneratedField,
   NewWordExtra,
   Phonemic,
+  RelatedWordField,
   useData,
+  WordFormProps,
 } from "@rymiel/conlang-web-components";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { Modern, readModern, showModern } from "./modern";
+import { Modern, readModern } from "./modern";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
   return [["mod", Modern[entry.mod]]];
 }
 
-export const EXTRA_EDIT_FIELDS: readonly EditField[] = [
-  { key: "modern", placeholder: "Fengrim ID", show: showModern, read: readModern },
-];
+export function WordForm({ value, onChange, entry }: WordFormProps) {
+  return <FormRow label="Fengrim word">
+    <RelatedWordField
+      language="fengrim"
+      field="modern"
+      hash={entry.hash}
+      value={value.modern}
+      onChange={(modern) => onChange((d) => ({ ...d, modern }))}
+    />
+  </FormRow>;
+}
 
 export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
   switch (entry.mod) {

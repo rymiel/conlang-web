@@ -1,0 +1,10 @@
+.related-word-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.related-word-value {
+  margin-right: 6px;
+}

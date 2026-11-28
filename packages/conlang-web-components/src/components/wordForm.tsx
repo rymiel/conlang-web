@@ -1,116 +1,167 @@
-import { Checkbox, HTMLSelect, InputGroup } from "@blueprintjs/core";
-import { Dispatch, Fragment, SetStateAction, useId } from "react";
+import { Checkbox, HTMLSelect, InputGroup, Tag } from "@blueprintjs/core";
+import { Dispatch, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
 import { useData, useSite } from "../site/context";
-import { partName } from "../site/display";
-import { EditField } from "../site/types";
+import { partName, StatusTags, WordLinks } from "../site/display";
+import { FullEntry, LangConfigData, Site, WordFields } from "../site/types";
+import { uri } from "../util";
 import { Phonemic, Phonetic } from "./transcription";
 import { Validity } from "./validity";
 
-export interface WordDraft {
-  readonly lemma: string;
-  readonly part: string;
-  readonly gloss: string;
-  readonly obsolete: boolean;
-  /** The text of each of the site's `extraEditFields`, in order. */
-  readonly extra: readonly string[];
+export function canSaveWord(site: Site, draft: WordFields): boolean {
+  return draft.lemma.trim() !== "" && draft.part !== "" && site.draftProblems(draft).length === 0;
 }
 
-function showText(value: unknown): string {
-  return value === undefined || value === null ? "" : String(value);
-}
-
-function readText(text: string): string | undefined {
-  return text === "" ? undefined : text;
-}
-
-export function wordDraft(word: ApiWord, fields: readonly EditField[]): WordDraft {
-  const stored = word as unknown as Readonly<Record<string, unknown>>;
+/** The entry the draft would make: on top of `entry` when editing one, otherwise with a placeholder hash. */
+function previewEntry(site: Site, lang: LangConfigData, draft: WordFields, entry?: FullEntry): FullEntry {
+  const stored: ApiWord = {
+    hash: entry?.hash ?? "",
+    created_at: entry?.created_at ?? "",
+    updated_at: entry?.updated_at ?? "",
+    meanings: entry?.stored.meanings ?? [],
+    sections: entry?.stored.sections ?? [],
+    ...draft,
+  };
   return {
-    lemma: word.lemma,
-    part: word.part,
-    gloss: word.gloss ?? "",
-    obsolete: word.obsolete === true,
-    extra: fields.map((f) => (f.show ?? showText)(stored[f.key])),
+    ...stored,
+    ...site.deriveEntry(lang, stored),
+    link: entry?.link ?? "",
+    index: entry?.index ?? 0,
+    stored,
+    meanings: entry?.meanings ?? [],
+    sections: entry?.sections ?? [],
   };
 }
 
-/** The stored fields the draft sets. */
-export function draftFields(draft: WordDraft, fields: readonly EditField[]): Record<string, unknown> {
-  return {
-    lemma: draft.lemma,
-    part: draft.part,
-    gloss: readText(draft.gloss),
-    obsolete: draft.obsolete ? true : undefined,
-    ...Object.fromEntries(fields.map((f, i) => [f.key, (f.read ?? readText)(draft.extra[i])])),
-  };
+/** A row of the word form: a label and its control, or with no label, a line under the controls. */
+export function FormRow({
+  label,
+  htmlFor,
+  wide = false,
+  children,
+}: PropsWithChildren<{ label?: ReactNode; htmlFor?: string; wide?: boolean }>) {
+  if (wide) return <div className="word-form-wide">{children}</div>;
+  if (label === undefined) return <div className="word-form-under">{children}</div>;
+  return <>
+    {htmlFor === undefined ? (
+      <span className="word-form-label">{label}</span>
+    ) : (
+      <label className="word-form-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+    )}
+    <div>{children}</div>
+  </>;
 }
 
-export function sameDraft(a: WordDraft, b: WordDraft): boolean {
-  return (
-    a.lemma === b.lemma &&
-    a.part === b.part &&
-    a.gloss === b.gloss &&
-    a.obsolete === b.obsolete &&
-    a.extra.length === b.extra.length &&
-    a.extra.every((text, i) => text === b.extra[i])
-  );
+function Homonyms({ lemma, hash }: { lemma: string; hash?: string }) {
+  const { entries, config } = useData();
+  const homonyms = entries.filter((e) => e.lemma === lemma && e.hash !== hash);
+  if (homonyms.length === 0) return null;
+  return <FormRow>
+    Homonyms:{" "}
+    <WordLinks
+      entries={homonyms}
+      to={(e) => uri`/edit/${e.hash}`}
+      after={(e) => ` (${partName(config.parts, e.part, e.class)})`}
+    />
+  </FormRow>;
 }
 
-/** Controlled form for a word's own fields. */
-export function WordForm({ value, onChange }: { value: WordDraft; onChange: Dispatch<SetStateAction<WordDraft>> }) {
-  const { language, transcriptionFlags, draftClass, extraEditFields } = useSite();
+/** Controlled form for a word's own fields, with a preview of what they derive. */
+export function WordForm({
+  value,
+  onChange,
+  entry,
+}: {
+  value: WordFields;
+  onChange: Dispatch<SetStateAction<WordFields>>;
+  /** The entry being edited, if any. */
+  entry?: FullEntry;
+}) {
+  const site = useSite();
+  const { language, tag, onPartChange, draftProblems, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;
   const { config } = useData();
   const id = useId();
   const { lemma, part } = value;
-  const flags = transcriptionFlags({ lemma, part });
-  const parts = Object.keys(config.parts);
-  if (!parts.includes(part)) parts.unshift(part);
+  const preview = previewEntry(site, config, value, entry);
+  const problems = draftProblems(value);
 
-  const set = (patch: Partial<WordDraft>) => onChange((d) => ({ ...d, ...patch }));
-  const setExtra = (index: number, text: string) =>
-    onChange((d) => ({ ...d, extra: d.extra.map((old, i) => (i === index ? text : old)) }));
+  const keys = Object.keys(config.parts);
+  if (part !== "" && !keys.includes(part)) keys.unshift(part);
+  const parts = keys.map((k) => {
+    const draft = onPartChange({ ...value, part: k }, part);
+    return [k, partName(config.parts, k, previewEntry(site, config, draft, entry).class)] as const;
+  });
+
+  const set = (patch: Partial<WordFields>) => onChange((d) => ({ ...d, ...patch }));
+  const setPart = (k: string) => onChange((d) => onPartChange({ ...d, part: k }, d.part));
 
   return <div className="word-form">
     <div className="word-form-fields">
-      <label htmlFor={`${id}-lemma`}>Lemma</label>
-      <InputGroup
-        id={`${id}-lemma`}
-        value={lemma}
-        onValueChange={(lemma) => set({ lemma })}
-        placeholder={language}
-        autoFocus
-      />
-      {lemma !== "" && <div className="word-form-wide">
+      <FormRow label="Lemma" htmlFor={`${id}-lemma`}>
+        <InputGroup
+          id={`${id}-lemma`}
+          value={lemma}
+          onValueChange={(lemma) => set({ lemma })}
+          placeholder={language}
+          autoFocus
+        />
+      </FormRow>
+      {lemma !== "" && <FormRow>
         <span className="word-pronunciation">
-          <Phonemic>{config.phonemic(lemma, flags)}</Phonemic>
+          <i>{preview.disp}</i>
+        </span>
+        {preview.script !== undefined && <bdi className="word-pronunciation" lang={tag}>
+          {preview.script}
+        </bdi>}
+        <span className="word-pronunciation">
+          <Phonemic>{preview.phonemic}</Phonemic>
         </span>
         <span className="word-pronunciation">
-          <Phonetic>{config.phonetic(lemma, flags)}</Phonetic>
+          <Phonetic>{preview.phonetic}</Phonetic>
         </span>
-      </div>}
-      <label htmlFor={`${id}-part`}>Part</label>
-      <HTMLSelect id={`${id}-part`} value={part} onChange={(e) => set({ part: e.currentTarget.value })} fill>
-        {parts.map((k) => <option key={k} value={k}>
-          {partName(config.parts, k, draftClass(lemma, k))}
-        </option>)}
-      </HTMLSelect>
-      <label htmlFor={`${id}-gloss`}>Gloss</label>
-      <InputGroup id={`${id}-gloss`} value={value.gloss} onValueChange={(gloss) => set({ gloss })} />
-      {extraEditFields.map(({ key, placeholder }, i) => <Fragment key={key}>
-        <label htmlFor={`${id}-${key}`}>{placeholder}</label>
-        <InputGroup id={`${id}-${key}`} value={value.extra[i]} onValueChange={(text) => setExtra(i, text)} />
-      </Fragment>)}
-      <Checkbox
-        className="word-form-wide"
-        checked={value.obsolete}
-        onChange={(e) => set({ obsolete: e.currentTarget.checked })}
-        label="Obsolete"
-      />
+      </FormRow>}
+      {lemma !== "" && <Homonyms lemma={lemma} hash={entry?.hash} />}
+      <FormRow label="Part" htmlFor={`${id}-part`}>
+        <HTMLSelect id={`${id}-part`} value={part} onChange={(e) => setPart(e.currentTarget.value)} fill>
+          {part === "" && <option value="" disabled>
+            Part…
+          </option>}
+          {parts.map(([k, name]) => <option key={k} value={k}>
+            {name}
+          </option>)}
+        </HTMLSelect>
+      </FormRow>
+      <FormRow label="Gloss" htmlFor={`${id}-gloss`}>
+        <InputGroup
+          id={`${id}-gloss`}
+          value={value.gloss ?? ""}
+          onValueChange={(gloss) => set({ gloss: gloss === "" ? undefined : gloss })}
+        />
+      </FormRow>
+      <SiteWordForm value={value} onChange={onChange} entry={preview} />
+      <FormRow>
+        <Checkbox
+          checked={value.obsolete === true}
+          onChange={(e) => set({ obsolete: e.currentTarget.checked ? true : undefined })}
+          label="Obsolete"
+        />
+      </FormRow>
     </div>
-    {lemma !== "" && <div>
-      <Validity lemma={lemma} part={part} />
+    {(lemma !== "" || problems.length > 0) && <div className="word-form-tags">
+      {problems.map((p) => <Tag key={p} size="large" intent="warning">
+        {p}
+      </Tag>)}
+      {lemma !== "" && <>
+        <Validity lemma={lemma} part={part} />
+        <StatusTags entry={preview} />
+      </>}
     </div>}
+    {lemma !== "" && <>
+      <HeaderDetails entry={preview} />
+      <EntryContent entry={preview} />
+    </>}
   </div>;
 }

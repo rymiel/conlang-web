@@ -38,14 +38,14 @@ import {
 } from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
-import { draftFields, sameDraft, wordDraft, WordForm } from "../components/wordForm";
+import { canSaveWord, WordForm } from "../components/wordForm";
 import { Meaning, SectionContent, WordPageHeader } from "../components/wordView";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
 import { SectionTitle } from "../site/sections";
 import { FullEntry, FullMeaning, FullSection } from "../site/types";
-import { uri } from "../util";
+import { sameFields, uri } from "../util";
 
 const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
 
@@ -92,6 +92,7 @@ function useAdding(): { to: string; kind: string } | null {
 
 function HeaderView({ entry }: { entry: FullEntry }) {
   const { config } = useData();
+  const { HeaderDetails } = useSite();
   return <>
     <WordPageHeader entry={entry} />
     <div className="edit-header-tags">
@@ -107,34 +108,34 @@ function HeaderView({ entry }: { entry: FullEntry }) {
         obsolete
       </Tag>}
     </div>
+    <HeaderDetails entry={entry} />
   </>;
 }
 
 function HeaderForm({ entry }: { entry: FullEntry }) {
-  const { api, extraEditFields } = useSite();
+  const site = useSite();
   const { refresh } = useData();
   const session = useEditSession();
-  const initial = wordDraft(entry.stored, extraEditFields);
+  const initial = clientFields(entry.stored);
   const [draft, setDraft] = useState(initial);
   const [saving, runSave] = useAction();
 
   const save = () =>
     runSave(async () => {
-      const data = { ...clientFields(entry.stored), ...draftFields(draft, extraEditFields) };
-      await api.lang("/word", "POST", { as: entry.hash }, data);
+      await site.api.lang("/word", "POST", { as: entry.hash }, draft);
       await refresh();
       session.finish();
     });
 
   return <BlockForm
     label="the word"
-    dirty={!sameDraft(draft, initial)}
+    dirty={!sameFields(draft, initial)}
     record={entry}
     onSave={save}
-    canSave={draft.lemma.trim() !== ""}
+    canSave={canSaveWord(site, draft)}
     saving={saving}
   >
-    <WordForm value={draft} onChange={setDraft} />
+    <WordForm value={draft} onChange={setDraft} entry={entry} />
   </BlockForm>;
 }
 
@@ -381,10 +382,9 @@ function Meanings({ entry }: { entry: FullEntry }) {
 }
 
 function Details({ entry }: { entry: FullEntry }) {
-  const { generatedFields, extraEditFields } = useSite();
-  const stored = Object.entries(clientFields(entry.stored)).filter(
-    ([key]) => !CORE_FIELDS.includes(key) && !extraEditFields.some((f) => f.key === key),
-  );
+  const { generatedFields, wordFormKeys } = useSite();
+  const edited: readonly string[] = [...CORE_FIELDS, ...wordFormKeys];
+  const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
 
   return <HTMLTable compact className="edit-details-table">
     <tbody>
