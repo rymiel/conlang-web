@@ -4,6 +4,7 @@ import {
   FormRow,
   FullEntry,
   GeneratedField,
+  LangWordFields,
   NewWordExtra,
   Phonemic,
   RelatedWordField,
@@ -29,6 +30,11 @@ export function WordForm({ value, onChange, entry }: WordFormProps) {
       onChange={(modern) => onChange((d) => ({ ...d, modern }))}
     />
   </FormRow>;
+}
+
+export function queryFields(query: URLSearchParams): Partial<LangWordFields> {
+  const fid = query.get("fid");
+  return fid === null ? {} : { modern: fid };
 }
 
 export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
