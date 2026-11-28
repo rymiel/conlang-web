@@ -14,8 +14,8 @@ import { NounInfo } from "components/nounComponents";
 import { PronounInfo } from "components/pronounComponents";
 import { VerbInfo } from "components/verbComponents";
 
-import { FORM_NAMES, formsFromEntry, Irregular } from "./inflection";
-import { Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
+import { FORM_NAMES, formsFromDirect, Irregular } from "./inflection";
+import { markStress, Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
   return [["paradigm", entry.paradigm === null ? null : Paradigm[entry.paradigm]]];
@@ -61,7 +61,7 @@ function regularForms(lemma: string, part: string, paradigm: Paradigm, normalize
     const empty = FORM_NAMES[paradigm].map(() => "");
     return { current: empty, old: empty };
   }
-  const [forms] = formsFromEntry({ lemma, part, paradigm }, paradigm, normalize);
+  const forms = formsFromDirect(lemma, markStress({ part }), paradigm, normalize);
   return { current: [...forms.cur], old: [...forms.old] };
 }
 
