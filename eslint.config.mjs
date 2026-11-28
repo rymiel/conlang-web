@@ -15,6 +15,7 @@ export default defineConfig(
       "vitest.config.mts",
       "eslint.config.mjs",
       "prettier-no-jsx-parens.mjs",
+      "tools/",
     ],
   },
   js.configs.recommended,
