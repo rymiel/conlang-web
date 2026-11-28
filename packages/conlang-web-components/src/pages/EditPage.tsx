@@ -3,7 +3,6 @@ import {
   Callout,
   Code,
   HTMLTable,
-  InputGroup,
   Menu,
   MenuItem,
   NonIdealState,
@@ -26,6 +25,7 @@ import {
   useEditSession,
 } from "../components/editSession";
 import { Abbr } from "../components/interlinear";
+import { canSaveMeaning, MeaningForm } from "../components/meaningForm";
 import {
   canSaveSection,
   emptySection,
@@ -44,17 +44,13 @@ import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
 import { SectionTitle } from "../site/sections";
-import { FullEntry, FullMeaning, FullSection } from "../site/types";
+import { FullEntry, FullMeaning, FullSection, MeaningFields } from "../site/types";
 import { sameFields, uri } from "../util";
 
 const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
-function readText(text: string): string | undefined {
-  return text === "" ? undefined : text;
 }
 
 function showStored(value: unknown): ReactNode {
@@ -145,23 +141,21 @@ function HeaderBlock({ entry }: { entry: FullEntry }) {
   </EditBlock>;
 }
 
-function MeaningForm({ to, existing, index }: { to?: string; existing?: FullMeaning; index: number }) {
+function MeaningEditForm({ to, existing, index }: { to?: string; existing?: FullMeaning; index: number }) {
   const { api } = useSite();
   const { refresh } = useData();
   const session = useEditSession();
-  const [prefix, setPrefix] = useState(existing?.prefix ?? "");
-  const [eng, setEng] = useState(existing?.eng ?? "");
+  const initial: MeaningFields = existing === undefined ? { eng: "" } : clientFields(existing);
+  const [draft, setDraft] = useState(initial);
   const [saving, runSave] = useAction();
   const [deleting, runDelete] = useAction();
   const [confirming, setConfirming] = useState(false);
 
-  const dirty = prefix !== (existing?.prefix ?? "") || eng !== (existing?.eng ?? "");
   const label = existing === undefined ? "the new meaning" : `meaning ${index + 1}`;
 
   const save = () =>
     runSave(async () => {
-      const data = { ...(existing && clientFields(existing)), eng, prefix: readText(prefix) };
-      await api.lang("/meaning", "POST", existing === undefined ? { to } : { as: existing.hash }, data);
+      await api.lang("/meaning", "POST", existing === undefined ? { to } : { as: existing.hash }, draft);
       await refresh();
       session.finish();
     });
@@ -179,19 +173,16 @@ function MeaningForm({ to, existing, index }: { to?: string; existing?: FullMean
 
   return <BlockForm
     label={label}
-    dirty={dirty}
+    dirty={!sameFields(draft, initial)}
     record={existing}
     onSave={save}
-    canSave={eng.trim() !== ""}
+    canSave={canSaveMeaning(draft)}
     saving={saving}
     onDelete={existing && (() => setConfirming(true))}
     deleteText="Delete meaning"
     pending={deleting}
   >
-    <div className="edit-meaning-fields">
-      <InputGroup className="edit-meaning-prefix" value={prefix} onValueChange={setPrefix} placeholder="Prefix" />
-      <InputGroup className="edit-meaning-eng" value={eng} onValueChange={setEng} placeholder="English" />
-    </div>
+    <MeaningForm value={draft} onChange={setDraft} />
     {existing !== undefined && <ConfirmDelete
       isOpen={confirming}
       loading={deleting}
@@ -346,7 +337,7 @@ function MeaningItem({ entry, meaning, index }: { entry: FullEntry; meaning: Ful
         </div>
       }
     >
-      <MeaningForm existing={meaning} index={index} />
+      <MeaningEditForm existing={meaning} index={index} />
     </EditBlock>
     <div className="edit-meaning-sections">
       {meaning.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
@@ -365,7 +356,7 @@ function Meanings({ entry }: { entry: FullEntry }) {
       {entry.meanings.map((m, i) => <MeaningItem key={m.hash} entry={entry} meaning={m} index={i} />)}
       {addingMeaning && <li>
         <OpenBlock id="add">
-          <MeaningForm to={entry.hash} index={entry.meanings.length} />
+          <MeaningEditForm to={entry.hash} index={entry.meanings.length} />
         </OpenBlock>
       </li>}
     </ol>

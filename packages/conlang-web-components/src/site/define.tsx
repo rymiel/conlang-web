@@ -81,6 +81,7 @@ export function defineSite({
     draftProblems: () => [],
     onPartChange: (draft) => draft,
     HeaderDetails: () => null,
+    queryFields: () => ({}),
     entryStatus: () => [],
     EntryContent: () => null,
     draftClass: () => null,

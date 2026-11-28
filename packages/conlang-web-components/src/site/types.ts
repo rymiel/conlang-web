@@ -69,6 +69,8 @@ export type DerivedEntry = Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & L
 /** A word's stored fields, as the client sends them. */
 export type WordFields = Omit<ApiWord, ServerField>;
 
+export type MeaningFields = Omit<ApiMeaning, ServerField>;
+
 export interface WordFormProps {
   readonly value: WordFields;
   readonly onChange: Dispatch<SetStateAction<WordFields>>;
@@ -149,6 +151,8 @@ export interface BaseSiteDefinition {
   readonly onPartChange?: (draft: WordFields, from: string) => WordFields;
   /** Read-only lines in the edit page's header, never on the word page. */
   readonly HeaderDetails?: FC<{ entry: FullEntry }>;
+  /** The site's own fields a new word starts with, from the new page's query. */
+  readonly queryFields?: (query: URLSearchParams) => Partial<LangWordFields>;
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;

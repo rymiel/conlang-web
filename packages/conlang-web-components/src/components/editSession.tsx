@@ -39,12 +39,11 @@ export function useEditSession(): EditSession {
   return session;
 }
 
-export function EditSessionProvider({ hash, open, children }: PropsWithChildren<{ hash: string; open?: string }>) {
-  const navigate = useNavigate();
+/** Asks before leaving the page while `setDirty` has been called with a non-null value. */
+export function useDiscardGuard(): { setDirty: (label: string | null) => void; dialog: ReactNode } {
   // The ref is what the blocker reads, so a save can clear it right before navigating. The state is for the dialog.
   const dirty = useRef<string | null>(null);
   const [label, setLabel] = useState("");
-  const base = uri`/edit/${hash}`;
 
   const setDirty = useCallback((l: string | null) => {
     dirty.current = l;
@@ -66,6 +65,30 @@ export function EditSessionProvider({ hash, open, children }: PropsWithChildren<
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
 
+  const dialog = <Alert
+    isOpen={blocker.state === "blocked"}
+    intent="danger"
+    icon="trash"
+    confirmButtonText="Discard"
+    cancelButtonText="Keep editing"
+    canEscapeKeyCancel
+    onConfirm={() => {
+      dirty.current = null;
+      blocker.proceed?.();
+    }}
+    onCancel={() => blocker.reset?.()}
+  >
+    <p>Discard your changes to {label}?</p>
+  </Alert>;
+
+  return { setDirty, dialog };
+}
+
+export function EditSessionProvider({ hash, open, children }: PropsWithChildren<{ hash: string; open?: string }>) {
+  const navigate = useNavigate();
+  const { setDirty, dialog } = useDiscardGuard();
+  const base = uri`/edit/${hash}`;
+
   const session = useMemo<EditSession>(() => {
     const go = (pathname: string, search = "") =>
       navigate({ pathname, search }, { replace: true, preventScrollReset: true });
@@ -74,7 +97,7 @@ export function EditSessionProvider({ hash, open, children }: PropsWithChildren<
       openBlock: (block, search) => go(base + uri`/${block}`, search ? `?${new URLSearchParams(search)}` : ""),
       close: () => go(base),
       finish: (to) => {
-        dirty.current = null;
+        setDirty(null);
         if (to === undefined) {
           go(base);
         } else {
@@ -87,21 +110,7 @@ export function EditSessionProvider({ hash, open, children }: PropsWithChildren<
 
   return <EditSessionContext value={session}>
     {children}
-    <Alert
-      isOpen={blocker.state === "blocked"}
-      intent="danger"
-      icon="trash"
-      confirmButtonText="Discard"
-      cancelButtonText="Keep editing"
-      canEscapeKeyCancel
-      onConfirm={() => {
-        dirty.current = null;
-        blocker.proceed?.();
-      }}
-      onCancel={() => blocker.reset?.()}
-    >
-      <p>Discard your changes to {label}?</p>
-    </Alert>
+    {dialog}
   </EditSessionContext>;
 }
 
