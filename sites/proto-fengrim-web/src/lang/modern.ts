@@ -8,10 +8,6 @@ export enum Modern {
   UNKNOWN,
 }
 
-export function readModern(text: string): string | null | undefined {
-  return text === "" ? undefined : text === "-" ? null : text;
-}
-
 export const SEARCH_KEYWORDS: readonly SearchKeyword[] = [
   {
     names: ["mod"],

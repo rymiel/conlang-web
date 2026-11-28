@@ -38,7 +38,6 @@ export type {
   ReverseResult,
   ReverseLookup,
   EntryStatus,
-  NewWordExtra,
   ValidationCandidate,
   ValidationFailure,
   SlotValues,

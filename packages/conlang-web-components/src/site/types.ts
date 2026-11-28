@@ -101,12 +101,6 @@ export interface EntryStatus {
   readonly href?: string;
 }
 
-export interface NewWordExtra {
-  readonly fields?: ReactNode;
-  readonly content?: ReactNode;
-  readonly data: Readonly<Partial<LangWordFields>>;
-}
-
 export interface ValidationCandidate {
   readonly key: string;
   readonly label: string;
@@ -156,8 +150,6 @@ export interface BaseSiteDefinition {
   readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: FullEntry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;
-  readonly draftClass?: (lemma: string, part: string) => string | null;
-  readonly useNewWordExtra?: (lemma: string, part: string) => NewWordExtra;
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
@@ -170,7 +162,7 @@ export type SiteDefinition = BaseSiteDefinition &
     ? { readonly languageConfig?: LanguageConfigFunction }
     : { readonly languageConfig: LanguageConfigFunction });
 
-export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields">> {
+export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields" | "transcriptionFlags">> {
   readonly language: string;
   readonly tag: string;
   readonly api: ApiClient;

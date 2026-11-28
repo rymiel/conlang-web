@@ -8,7 +8,6 @@ import EditPage from "../pages/EditPage";
 import GeneratePage from "../pages/GeneratePage";
 import IdPage from "../pages/IdPage";
 import NewPage from "../pages/NewPage";
-import NewWordPage from "../pages/NewWordPage";
 import PipelinesPage from "../pages/PipelinesPage";
 import ReversePage from "../pages/ReversePage";
 import StatsPage from "../pages/StatsPage";
@@ -49,13 +48,6 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
   },
   {
     path: "/new",
-    handle: { title: "New" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <NewWordPage />
-    </UserOnly>,
-  },
-  {
-    path: "/new-next",
     handle: { title: "New" } satisfies RouteHandle,
     element: <UserOnly error>
       <NewPage />

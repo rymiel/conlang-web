@@ -1,20 +1,14 @@
-import { InputGroup } from "@blueprintjs/core";
 import {
   EntryStatus,
   FormRow,
   FullEntry,
   GeneratedField,
   LangWordFields,
-  NewWordExtra,
-  Phonemic,
   RelatedWordField,
-  useData,
   WordFormProps,
 } from "@rymiel/conlang-web-components";
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 
-import { Modern, readModern } from "./modern";
+import { Modern } from "./modern";
 
 export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
   return [["mod", Modern[entry.mod]]];
@@ -48,20 +42,4 @@ export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
         { icon: "help", intent: "danger", title: "unknown modern equivalency", label: "Modern equivalency undefined" },
       ];
   }
-}
-
-export function useNewWordExtra(lemma: string, _part: string): NewWordExtra {
-  const { config: lang } = useData();
-  const [query, _] = useSearchParams();
-  const [fid, setFid] = useState(query.get("fid") ?? "");
-
-  return {
-    fields: <>
-      <InputGroup onValueChange={setFid} placeholder="Fengrim ID" defaultValue={fid} />
-      <span>
-        <Phonemic>{lang.phonemic(lemma)}</Phonemic>
-      </span>
-    </>,
-    data: { modern: readModern(fid) },
-  };
 }

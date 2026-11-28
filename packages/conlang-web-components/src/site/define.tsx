@@ -10,7 +10,6 @@ import { createDeriveEntry, createTransformConfig, createTransformDictionary } f
 import {
   FullEntry,
   LanguageConfig,
-  NewWordExtra,
   ReverseLookup,
   ReverseResult,
   Site,
@@ -57,10 +56,6 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
-function useNoNewWordExtra(_sol: string, _extra: string): NewWordExtra {
-  return { data: {} };
-}
-
 export function noLanguageConfig(): LanguageConfig {
   return {} as LanguageConfig;
 }
@@ -84,8 +79,6 @@ export function defineSite({
     queryFields: () => ({}),
     entryStatus: () => [],
     EntryContent: () => null,
-    draftClass: () => null,
-    useNewWordExtra: useNoNewWordExtra,
     useReverseLookup: useDirectReverseLookup,
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
@@ -94,7 +87,6 @@ export function defineSite({
     language: language.name,
     tag: language.tag,
     api: createApiClient({ language: language.api }),
-    transcriptionFlags,
     transformConfig: createTransformConfig(languageConfig),
     deriveEntry,
     transformDictionary: createTransformDictionary(deriveEntry),
