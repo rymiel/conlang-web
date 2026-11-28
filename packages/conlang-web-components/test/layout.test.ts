@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  canMoveSection,
-  Layout,
-  layoutOf,
-  moveMeaning,
-  moveSection,
-  sameLayout,
-  textSummary,
-} from "../src/site/layout";
+import { canMoveSection, Layout, layoutOf, moveMeaning, moveSection, textSummary } from "../src/site/layout";
 
 const base: Layout = {
   meanings: [
@@ -114,7 +106,7 @@ describe("moveSection", () => {
     for (const hash of ["a", "b", "c", "d", "e"]) {
       for (const dir of [-1, 1] as const) {
         const moved = moveSection(base, hash, dir);
-        if (moved !== base) expect(sameLayout(moveSection(moved, hash, -dir as -1 | 1), base)).toBe(true);
+        if (moved !== base) expect(moveSection(moved, hash, -dir as -1 | 1)).toEqual(base);
       }
     }
   });

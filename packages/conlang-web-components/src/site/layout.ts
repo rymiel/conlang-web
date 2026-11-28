@@ -18,10 +18,6 @@ export function layoutOf(entry: Sectionable & { readonly meanings: readonly Sect
   };
 }
 
-export function sameLayout(a: Layout, b: Layout): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 export type Direction = -1 | 1;
 
 const UNESCAPED_LINK = new RegExp(`(?<!\\\\)${WORD_LINK.source}`, "g");

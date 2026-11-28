@@ -51,6 +51,7 @@ import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
 import { CheckResult, runChecks } from "../site/validation";
+import { sameFields } from "../util";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
@@ -77,13 +78,11 @@ function tablesOf(config: PipelinesConfig): Tables {
 }
 
 function sameData(a: PipelinesConfig, b: PipelinesConfig): boolean {
-  return (
-    JSON.stringify(a.groups) === JSON.stringify(b.groups) && JSON.stringify(tablesOf(a)) === JSON.stringify(tablesOf(b))
-  );
+  return sameFields(a.groups, b.groups) && sameFields(tablesOf(a), tablesOf(b));
 }
 
 function sameSource(a: PipelinesConfig, b: PipelinesConfig): boolean {
-  return sameData(a, b) && JSON.stringify(a.pipelines) === JSON.stringify(b.pipelines);
+  return sameData(a, b) && sameFields(a.pipelines, b.pipelines);
 }
 
 function checksOf(config: PipelinesConfig): Checks {
@@ -91,7 +90,7 @@ function checksOf(config: PipelinesConfig): Checks {
 }
 
 function sameConfig(a: PipelinesConfig, b: PipelinesConfig): boolean {
-  return sameSource(a, b) && JSON.stringify(checksOf(a)) === JSON.stringify(checksOf(b));
+  return sameSource(a, b) && sameFields(checksOf(a), checksOf(b));
 }
 
 function nameCheck(pattern: RegExp, allowed: string, existing: readonly string[]): NameCheck {
@@ -1444,12 +1443,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
             icon="variable"
             text="Groups"
             active={current === null && selected !== CHECKS && selected !== TABLES}
-            endIcon={
-              <Status
-                modified={JSON.stringify(draft.groups) !== JSON.stringify(saved.groups)}
-                errors={groupErrors.length}
-              />
-            }
+            endIcon={<Status modified={!sameFields(draft.groups, saved.groups)} errors={groupErrors.length} />}
             onClick={() => setSelected(null)}
           />
           <Button
@@ -1458,12 +1452,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
             icon="th"
             text="Tables"
             active={selected === TABLES}
-            endIcon={
-              <Status
-                modified={JSON.stringify(tablesOf(draft)) !== JSON.stringify(tablesOf(saved))}
-                errors={tableErrors.length}
-              />
-            }
+            endIcon={<Status modified={!sameFields(tablesOf(draft), tablesOf(saved))} errors={tableErrors.length} />}
             onClick={() => setSelected(TABLES)}
           />
           <Button
@@ -1472,12 +1461,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
             icon="tick-circle"
             text="Checks"
             active={selected === CHECKS}
-            endIcon={
-              <Status
-                modified={JSON.stringify(checksOf(draft)) !== JSON.stringify(checksOf(saved))}
-                errors={checkErrors.length}
-              />
-            }
+            endIcon={<Status modified={!sameFields(checksOf(draft), checksOf(saved))} errors={checkErrors.length} />}
             onClick={() => setSelected(CHECKS)}
           />
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>

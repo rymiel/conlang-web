@@ -3,10 +3,10 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
-import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, sameLayout, textSummary } from "../site/layout";
+import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, textSummary } from "../site/layout";
 import { SectionTitle } from "../site/sections";
 import { FullEntry, FullSection } from "../site/types";
-import { uri } from "../util";
+import { sameFields, uri } from "../util";
 import { BlockForm, useEditSession } from "./editSession";
 import { coalesceInterlinearData, parseInterlinear } from "./interlinear";
 import { sectionIcon, sectionName } from "./sectionForms";
@@ -148,7 +148,7 @@ export function ArrangeForm({ entry }: { entry: FullEntry }) {
     }
   };
 
-  return <BlockForm label="the order" dirty={!sameLayout(layout, initial)} record={entry} onSave={save} saving={saving}>
+  return <BlockForm label="the order" dirty={!sameFields(layout, initial)} record={entry} onSave={save} saving={saving}>
     <H4>Arrange</H4>
     <ul className="arrange-outline" ref={list}>
       {rows.map(renderRow)}
