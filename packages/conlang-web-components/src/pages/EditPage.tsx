@@ -16,65 +16,54 @@ import { clientFields } from "../apiTypes";
 import { ArrangeForm } from "../components/arrange";
 import { AnchorButton } from "../components/button";
 import {
+  AddButton,
   BlockForm,
   ConfirmDelete,
   EditBlock,
   EditSessionProvider,
   OpenBlock,
   Time,
+  useDeleteRecord,
   useEditSession,
+  useSaveBlock,
 } from "../components/editSession";
 import { Abbr } from "../components/interlinear";
 import { canSaveMeaning, MeaningForm } from "../components/meaningForm";
-import {
-  canSaveSection,
-  emptySection,
-  isKnownSection,
-  SECTION_KINDS,
-  SectionForm,
-  sectionIcon,
-  sectionName,
-  UnknownSection,
-} from "../components/sectionForms";
+import { canSaveSection, emptySection, SectionForm, UnknownSection } from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
-import { canSaveWord, WordForm } from "../components/wordForm";
+import { canSaveWord, WORD_FORM_KEYS, WordForm } from "../components/wordForm";
 import { Meaning, SectionContent, WordPageHeader } from "../components/wordView";
-import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
-import { SectionTitle } from "../site/sections";
+import { allSections, SECTION_KINDS, sectionKind, SectionTitle } from "../site/sections";
 import { FullEntry, FullMeaning, FullSection, MeaningFields } from "../site/types";
 import { plural, sameFields, uri } from "../util";
-
-const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
 
 function showStored(value: unknown): ReactNode {
   if (value === null) return <i>null</i>;
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-function sectionCount(entry: FullEntry): number {
-  return entry.sections.length + entry.meanings.reduce((n, m) => n + m.sections.length, 0);
-}
-
-function blockExists(entry: FullEntry, block: string | undefined, query: URLSearchParams): boolean {
+function blockExists(entry: FullEntry, block: string | undefined, adding: Adding | null): boolean {
   if (block === undefined || block === "word" || block === "arrange") return true;
   if (block === "add") {
-    const to = query.get("to");
-    const kind = query.get("kind");
-    if (kind === "meaning") return to === entry.hash;
+    if (adding === null) return false;
+    if (adding.kind === "meaning") return adding.to === entry.hash;
     return (
-      kind !== null && SECTION_KINDS.includes(kind) && (to === entry.hash || entry.meanings.some((m) => m.hash === to))
+      sectionKind(adding.kind) !== undefined &&
+      (adding.to === entry.hash || entry.meanings.some((m) => m.hash === adding.to))
     );
   }
-  return (
-    entry.sections.some((s) => s.hash === block) ||
-    entry.meanings.some((m) => m.hash === block || m.sections.some((s) => s.hash === block))
-  );
+  return entry.meanings.some((m) => m.hash === block) || allSections(entry).some((s) => s.hash === block);
 }
 
-function useAdding(): { to: string; kind: string } | null {
+interface Adding {
+  readonly to: string;
+  readonly kind: string;
+}
+
+function useAdding(): Adding | null {
   const { open } = useEditSession();
   const [query] = useSearchParams();
   const to = query.get("to");
@@ -106,18 +95,11 @@ function HeaderView({ entry }: { entry: FullEntry }) {
 
 function HeaderForm({ entry }: { entry: FullEntry }) {
   const site = useSite();
-  const { refresh } = useData();
-  const session = useEditSession();
   const initial = clientFields(entry.stored);
   const [draft, setDraft] = useState(initial);
-  const [saving, runSave] = useAction();
+  const [saving, runSave] = useSaveBlock();
 
-  const save = () =>
-    runSave(async () => {
-      await site.api.lang("/word", "POST", { as: entry.hash }, draft);
-      await refresh();
-      session.finish();
-    });
+  const save = () => runSave(() => site.api.lang("/word", "POST", { as: entry.hash }, draft));
 
   return <BlockForm
     label="the word"
@@ -139,31 +121,15 @@ function HeaderBlock({ entry }: { entry: FullEntry }) {
 
 function MeaningEditForm({ to, existing, index }: { to?: string; existing?: FullMeaning; index: number }) {
   const { api } = useSite();
-  const { refresh } = useData();
-  const session = useEditSession();
   const initial: MeaningFields = existing === undefined ? { eng: "" } : clientFields(existing);
   const [draft, setDraft] = useState(initial);
-  const [saving, runSave] = useAction();
-  const [deleting, runDelete] = useAction();
-  const [confirming, setConfirming] = useState(false);
+  const [saving, runSave] = useSaveBlock();
+  const remove = useDeleteRecord(uri`/meaning/${existing?.hash ?? ""}`);
 
   const label = existing === undefined ? "the new meaning" : `meaning ${index + 1}`;
 
   const save = () =>
-    runSave(async () => {
-      await api.lang("/meaning", "POST", existing === undefined ? { to } : { as: existing.hash }, draft);
-      await refresh();
-      session.finish();
-    });
-
-  const doDelete = () =>
-    runDelete(async () => {
-      if (existing === undefined) return;
-      await api.lang(uri`/meaning/${existing.hash}`, "DELETE");
-      // Close first, so the page doesn't show the deleted meaning's URL as unknown in between.
-      session.finish();
-      await refresh();
-    });
+    runSave(() => api.lang("/meaning", "POST", existing === undefined ? { to } : { as: existing.hash }, draft));
 
   const sections = existing?.sections.length ?? 0;
 
@@ -174,17 +140,12 @@ function MeaningEditForm({ to, existing, index }: { to?: string; existing?: Full
     onSave={save}
     canSave={canSaveMeaning(draft)}
     saving={saving}
-    onDelete={existing && (() => setConfirming(true))}
+    onDelete={existing && remove.ask}
     deleteText="Delete meaning"
-    pending={deleting}
+    pending={remove.deleting}
   >
     <MeaningForm value={draft} onChange={setDraft} />
-    {existing !== undefined && <ConfirmDelete
-      isOpen={confirming}
-      loading={deleting}
-      onConfirm={doDelete}
-      onCancel={() => setConfirming(false)}
-    >
+    {existing !== undefined && <ConfirmDelete {...remove.dialog}>
       <p>
         Delete meaning {index + 1}, “{existing.eng}”{sections > 0 && `, with its ${plural(sections, "section")}`}?
       </p>
@@ -198,8 +159,7 @@ function useEmbeds(hash: string): string[] {
   const places: string[] = [];
   if (config.docs.includes(hash)) places.push("the grammar docs");
   for (const entry of entries) {
-    const sections = [...entry.sections, ...entry.meanings.flatMap((m) => m.sections)];
-    if (sections.some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.disp);
+    if (allSections(entry).some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.disp);
   }
   return places;
 }
@@ -222,55 +182,37 @@ function SectionEditForm({
   title: string;
 }) {
   const { api } = useSite();
-  const { refresh } = useData();
-  const session = useEditSession();
   const initial = existing?.content ?? emptySection(title);
   const [content, setContent] = useState(initial);
-  const [saving, runSave] = useAction();
-  const [deleting, runDelete] = useAction();
-  const [confirming, setConfirming] = useState(false);
+  const [saving, runSave] = useSaveBlock();
+  const remove = useDeleteRecord(uri`/section/${existing?.hash ?? ""}`);
 
-  const name = sectionName(title).toLowerCase();
-  const known = isKnownSection(title);
+  const kind = sectionKind(title);
+  const name = (kind?.name ?? title).toLowerCase();
 
   const save = () =>
-    runSave(async () => {
+    runSave(() => {
       const data = { ...(existing && clientFields(existing)), title, content };
-      await api.lang("/section", "POST", existing === undefined ? { to } : { as: existing.hash }, data);
-      await refresh();
-      session.finish();
-    });
-
-  const doDelete = () =>
-    runDelete(async () => {
-      if (existing === undefined) return;
-      await api.lang(uri`/section/${existing.hash}`, "DELETE");
-      session.finish();
-      await refresh();
+      return api.lang("/section", "POST", existing === undefined ? { to } : { as: existing.hash }, data);
     });
 
   return <BlockForm
     label={existing === undefined ? `the new ${name}` : `the ${name}`}
     dirty={content !== initial}
     record={existing}
-    onSave={known ? save : undefined}
+    onSave={kind !== undefined ? save : undefined}
     canSave={canSaveSection(title, content)}
     saving={saving}
-    onDelete={existing && (() => setConfirming(true))}
+    onDelete={existing && remove.ask}
     deleteText={`Delete ${name}`}
-    pending={deleting}
+    pending={remove.deleting}
   >
-    {known ? (
+    {kind !== undefined ? (
       <SectionForm title={title} value={content} onChange={setContent} on={entry.hash} hash={existing?.hash} />
     ) : (
       <UnknownSection title={title} content={content} />
     )}
-    {existing !== undefined && <ConfirmDelete
-      isOpen={confirming}
-      loading={deleting}
-      onConfirm={doDelete}
-      onCancel={() => setConfirming(false)}
-    >
+    {existing !== undefined && <ConfirmDelete {...remove.dialog}>
       <p>
         Delete this {name}
         {title === SectionTitle.TRANSLATION && <>, “{content.split("\n", 1)[0]}”</>}?
@@ -281,7 +223,7 @@ function SectionEditForm({
 }
 
 function SectionBlock({ entry, section }: { entry: FullEntry; section: FullSection }) {
-  const view = <SectionContent entry={entry} section={section} on={entry.hash} links={false} />;
+  const view = <SectionContent entry={entry} section={section} links={false} />;
   return <EditBlock id={section.hash} view={view}>
     <SectionEditForm entry={entry} existing={section} title={section.title} />
   </EditBlock>;
@@ -301,24 +243,15 @@ function AddSection({ entry, to }: { entry: FullEntry; to: string }) {
     placement="bottom-start"
     content={
       <Menu>
-        {SECTION_KINDS.map((kind) => <MenuItem
-          key={kind}
-          text={sectionName(kind)}
-          icon={sectionIcon(kind)}
-          onClick={() => openBlock("add", { to, kind })}
+        {SECTION_KINDS.map((k) => <MenuItem
+          key={k.title}
+          text={k.name}
+          icon={k.icon}
+          onClick={() => openBlock("add", { to, kind: k.title })}
         />)}
       </Menu>
     }
-    renderTarget={({ isOpen, ...targetProps }) => <Button
-      {...targetProps}
-      className="edit-add"
-      size="small"
-      variant="minimal"
-      intent="success"
-      icon="add"
-      text="Section"
-      active={isOpen}
-    />}
+    renderTarget={({ isOpen, ...targetProps }) => <AddButton {...targetProps} text="Section" active={isOpen} />}
   />;
 }
 
@@ -328,7 +261,7 @@ function MeaningItem({ entry, meaning, index }: { entry: FullEntry; meaning: Ful
       id={meaning.hash}
       view={
         <div className="edit-meaning-view">
-          <span className="edit-meaning-number">{index + 1}.</span>
+          <span>{index + 1}.</span>
           <Meaning prefix={meaning.prefix} eng={meaning.eng} />
         </div>
       }
@@ -356,12 +289,7 @@ function Meanings({ entry }: { entry: FullEntry }) {
         </OpenBlock>
       </li>}
     </ol>
-    {!addingMeaning && <Button
-      className="edit-add"
-      size="small"
-      variant="minimal"
-      intent="success"
-      icon="add"
+    {!addingMeaning && <AddButton
       text="Meaning"
       onClick={() => openBlock("add", { to: entry.hash, kind: "meaning" })}
     />}
@@ -370,7 +298,7 @@ function Meanings({ entry }: { entry: FullEntry }) {
 
 function Details({ entry }: { entry: FullEntry }) {
   const { generatedFields, wordFormKeys } = useSite();
-  const edited: readonly string[] = [...CORE_FIELDS, ...wordFormKeys];
+  const edited: readonly string[] = [...WORD_FORM_KEYS, ...wordFormKeys];
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
 
   return <HTMLTable compact className="edit-details-table">
@@ -406,23 +334,13 @@ function Details({ entry }: { entry: FullEntry }) {
 }
 
 function DeleteEntry({ entry }: { entry: FullEntry }) {
-  const { api } = useSite();
-  const { refresh, config } = useData();
-  const session = useEditSession();
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, runDelete] = useAction();
-  const sections = sectionCount(entry);
-
-  const doDelete = () =>
-    runDelete(async () => {
-      await api.lang(uri`/word/${entry.hash}`, "DELETE");
-      session.finish("/");
-      await refresh();
-    });
+  const { config } = useData();
+  const remove = useDeleteRecord(uri`/word/${entry.hash}`, "/");
+  const sections = allSections(entry).length;
 
   return <>
-    <Button intent="danger" icon="trash" text="Delete entry…" onClick={() => setConfirming(true)} />
-    <ConfirmDelete isOpen={confirming} loading={deleting} onConfirm={doDelete} onCancel={() => setConfirming(false)}>
+    <Button intent="danger" icon="trash" text="Delete entry…" onClick={remove.ask} />
+    <ConfirmDelete {...remove.dialog}>
       <p>
         Delete <i>{entry.disp}</i> ({partName(config.parts, entry.part, entry.class)}), with its{" "}
         {plural(entry.meanings.length, "meaning")} and {plural(sections, "section")}?
@@ -432,10 +350,10 @@ function DeleteEntry({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-function EditPageContent({ entry, block }: { entry: FullEntry; block: string | undefined }) {
+function EditPageContent({ entry }: { entry: FullEntry }) {
   const { open, openBlock, close } = useEditSession();
-  const [query] = useSearchParams();
-  const [arrival] = useState(block);
+  const adding = useAdding();
+  const [arrival] = useState(open);
 
   useEffect(() => {
     if (arrival !== undefined) {
@@ -443,15 +361,15 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
     }
   }, [arrival]);
 
-  return <div className="edit-page">
+  return <>
     <div className="edit-toolbar">
       <AnchorButton to={entry.link} icon="arrow-left">
         Back to the word
       </AnchorButton>
       <Button icon="swap-vertical" text="Arrange" active={open === "arrange"} onClick={() => openBlock("arrange")} />
     </div>
-    {!blockExists(entry, block, query) && <Callout intent="warning" compact className="edit-unknown">
-      <Code>{block}</Code> not found! <Button size="small" variant="minimal" text="Dismiss" onClick={close} />
+    {!blockExists(entry, open, adding) && <Callout intent="warning" compact className="edit-unknown">
+      <Code>{open}</Code> not found! <Button size="small" variant="minimal" text="Dismiss" onClick={close} />
     </Callout>}
     <HeaderBlock entry={entry} />
     {open === "arrange" ? (
@@ -473,7 +391,7 @@ function EditPageContent({ entry, block }: { entry: FullEntry; block: string | u
       <Details entry={entry} />
       <DeleteEntry entry={entry} />
     </div>
-  </div>;
+  </>;
 }
 
 export default function EditPage() {
@@ -487,7 +405,7 @@ export default function EditPage() {
 
   return <div className="page-content">
     <EditSessionProvider hash={hash} open={block}>
-      <EditPageContent entry={entry} block={block} />
+      <EditPageContent entry={entry} />
     </EditSessionProvider>
   </div>;
 }

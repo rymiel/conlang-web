@@ -1,10 +1,10 @@
 import { Button, Callout, H3 } from "@blueprintjs/core";
-import { KeyboardEvent, SetStateAction, useEffect, useState } from "react";
+import { SetStateAction, useCallback, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiBase } from "../apiTypes";
 import { AnchorButton } from "../components/button";
-import { useDiscardGuard } from "../components/editSession";
+import { AddButton, formKeys, OpenBlock, useDirty, useDiscardGuard } from "../components/editSession";
 import { PendingLink, PendingLinks } from "../components/lineage";
 import { canSaveMeaning, MeaningForm } from "../components/meaningForm";
 import PendingFieldset from "../components/PendingFieldset";
@@ -16,17 +16,17 @@ import { createDraft, draftFromQuery, meaningDraft, NewWordDraft, sameDraft } fr
 import { linkAncestor } from "../site/related";
 import { showError } from "../site/toast";
 import { MeaningFields, Site, WordFields } from "../site/types";
-import { uri } from "../util";
+import { plural, uri } from "../util";
 
 function canCreate(site: Site, draft: NewWordDraft): boolean {
   return canSaveWord(site, draft.fields) && draft.meanings.every((m) => canSaveMeaning(m.fields));
 }
 
-function SavedSoFar({ draft }: { draft: NewWordDraft }) {
-  const saved = draft.meanings.filter((m) => m.hash !== undefined).length;
+function SavedSoFar({ hash, draft }: { hash: string; draft: NewWordDraft }) {
+  const unsaved = draft.meanings.filter((m) => m.hash === undefined).length;
   return <Callout intent="warning" compact className="new-saved">
-    <p>{draft.meanings.length - saved} meanings couldn't be saved.</p>
-    <AnchorButton to={uri`/edit/${draft.hash!}`} icon="edit">
+    <p>{plural(unsaved, "meaning")} couldn't be saved.</p>
+    <AnchorButton to={uri`/edit/${hash}`} icon="edit">
       Open the word
     </AnchorButton>
   </Callout>;
@@ -49,14 +49,13 @@ export default function NewPage() {
   const [focus, setFocus] = useState<number | null>(null);
   const [saving, runSave] = useAction();
   const { setDirty, dialog } = useDiscardGuard();
-  const dirty = !sameDraft(draft, initial);
+  useDirty(setDirty, sameDraft(draft, initial) ? null : "the new word");
 
-  useEffect(() => {
-    setDirty(dirty ? "the new word" : null);
-  }, [dirty, setDirty]);
-
-  const setFields = (action: SetStateAction<WordFields>) =>
-    setDraft((d) => ({ ...d, fields: typeof action === "function" ? action(d.fields) : action }));
+  const setFields = useCallback(
+    (action: SetStateAction<WordFields>) =>
+      setDraft((d) => ({ ...d, fields: typeof action === "function" ? action(d.fields) : action })),
+    [],
+  );
   const setMeaning = (key: number, fields: MeaningFields) =>
     setDraft((d) => ({ ...d, meanings: d.meanings.map((m) => (m.key === key ? { ...m, fields } : m)) }));
   const removeMeaning = (key: number) => setDraft((d) => ({ ...d, meanings: d.meanings.filter((m) => m.key !== key) }));
@@ -82,28 +81,20 @@ export default function NewPage() {
       navigate(uri`/edit/${hash}`, { replace: true });
     });
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.contains(e.target as Node)) return;
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ready && !saving) {
-      e.preventDefault();
-      create();
-    }
-  };
-
   return <div className="page-content">
-    <div className="edit-page" onKeyDown={onKeyDown}>
+    <div onKeyDown={formKeys({ onSave: ready && !saving ? create : undefined })}>
       <H3>New word</H3>
       <PendingFieldset pending={saving}>
-        <div className="edit-block edit-block-open">
+        <OpenBlock id="word">
           <PendingFieldset pending={draft.hash !== undefined}>
             <WordForm value={draft.fields} onChange={setFields} />
           </PendingFieldset>
           <PendingLinks links={links} />
-        </div>
+        </OpenBlock>
         <div className="edit-group">
           <ol className="edit-meanings">
             {draft.meanings.map((m, i) => <li key={m.key} className="new-meaning">
-              <span className="edit-meaning-number">{i + 1}.</span>
+              <span>{i + 1}.</span>
               <PendingFieldset pending={m.hash !== undefined}>
                 <MeaningForm value={m.fields} onChange={(f) => setMeaning(m.key, f)} autoFocus={m.key === focus} />
                 {m.hash === undefined && <Button
@@ -116,18 +107,10 @@ export default function NewPage() {
               </PendingFieldset>
             </li>)}
           </ol>
-          <Button
-            className="edit-add"
-            size="small"
-            variant="minimal"
-            intent="success"
-            icon="add"
-            text="Meaning"
-            onClick={addMeaning}
-          />
+          <AddButton text="Meaning" onClick={addMeaning} />
         </div>
         <div className="edit-group new-footer">
-          {draft.hash !== undefined && !saving && <SavedSoFar draft={draft} />}
+          {draft.hash !== undefined && !saving && <SavedSoFar hash={draft.hash} draft={draft} />}
           <Button
             intent="primary"
             text={draft.hash === undefined ? "Create" : "Retry"}

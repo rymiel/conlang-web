@@ -11,7 +11,7 @@ import { RelatedWord } from "./lineage";
 import { EntrySelect } from "./wordSelect";
 
 /** A link to another language's word: unknown (`undefined`), none (`null`), or the word's hash. */
-export type RelatedWordValue = string | null | undefined;
+type RelatedWordValue = string | null | undefined;
 
 interface RelatedWordFieldProps {
   /** The language the field links to. */

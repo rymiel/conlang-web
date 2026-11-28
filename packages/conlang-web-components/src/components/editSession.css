@@ -1,0 +1,81 @@
+.edit-group {
+  border-top: 1px solid rgba(143, 153, 168, 0.3);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.edit-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px -8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.edit-block:not(.edit-block-open):hover {
+  background-color: rgba(143, 153, 168, 0.1);
+}
+
+.edit-block-open {
+  display: block;
+  margin-block: 8px;
+  padding: 8px;
+  border: 1px solid rgba(45, 114, 210, 0.6);
+  background-color: rgba(45, 114, 210, 0.06);
+}
+
+.edit-block-view {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-block-view > :last-child {
+  margin-bottom: 0;
+}
+
+.edit-block-view h4 {
+  margin-top: 0.5rem;
+}
+
+.edit-block-button {
+  flex: none;
+}
+
+.edit-add {
+  margin-block: 2px;
+}
+
+.edit-meanings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit-meanings > li + li {
+  margin-top: 4px;
+}
+
+.edit-form > .pending-fieldset > * + * {
+  margin-top: 8px;
+}
+
+.edit-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edit-record-info {
+  font-size: smaller;
+  opacity: 0.7;
+  margin-left: auto;
+}

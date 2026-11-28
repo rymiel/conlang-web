@@ -3,7 +3,7 @@ import { prefixSplit } from "../dictionary";
 import { sameFields } from "../util";
 import { MeaningFields, WordFields } from "./types";
 
-export interface MeaningDraft {
+interface MeaningDraft {
   /** Keeps a row's identity while rows are added and removed. */
   readonly key: number;
   readonly fields: MeaningFields;

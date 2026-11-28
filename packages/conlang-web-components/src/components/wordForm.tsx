@@ -1,13 +1,16 @@
 import { Checkbox, HTMLSelect, InputGroup, Tag } from "@blueprintjs/core";
-import { Dispatch, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
+import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags, WordLinks } from "../site/display";
 import { FullEntry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
-import { Phonemic, Phonetic } from "./transcription";
 import { Validity } from "./validity";
+import { Transcriptions } from "./wordView";
+
+/** The stored fields this form edits for every language. */
+export const WORD_FORM_KEYS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
 
 export function canSaveWord(site: Site, draft: WordFields): boolean {
   return draft.lemma.trim() !== "" && draft.part !== "" && site.draftProblems(draft).length === 0;
@@ -70,7 +73,7 @@ function Homonyms({ lemma, hash }: { lemma: string; hash?: string }) {
 }
 
 /** Controlled form for a word's own fields, with a preview of what they derive. */
-export function WordForm({
+export const WordForm = memo(function WordForm({
   value,
   onChange,
   entry,
@@ -116,12 +119,7 @@ export function WordForm({
         {preview.script !== undefined && <bdi className="word-pronunciation" lang={tag}>
           {preview.script}
         </bdi>}
-        <span className="word-pronunciation">
-          <Phonemic>{preview.phonemic}</Phonemic>
-        </span>
-        <span className="word-pronunciation">
-          <Phonetic>{preview.phonetic}</Phonetic>
-        </span>
+        <Transcriptions entry={preview} />
       </FormRow>}
       {lemma !== "" && <Homonyms lemma={lemma} hash={entry?.hash} />}
       <FormRow label="Part" htmlFor={`${id}-part`}>
@@ -164,4 +162,4 @@ export function WordForm({
       <EntryContent entry={preview} />
     </>}
   </div>;
-}
+});

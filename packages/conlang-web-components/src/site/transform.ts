@@ -7,15 +7,7 @@ import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
-import {
-  BaseEntry,
-  BasicWord,
-  DerivedEntry,
-  DerivedFields,
-  FullEntry,
-  LangConfigData,
-  LanguageConfigFunction,
-} from "./types";
+import { BaseEntry, BasicWord, DerivedEntry, DerivedFields, LangConfigData, LanguageConfigFunction } from "./types";
 
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
@@ -67,10 +59,4 @@ export function createDeriveEntry(
     const { disp = word.lemma, ...derived } = deriveFields(word, lang);
     return { ...derived, disp: displayLemma(language, disp), phonemic, phonetic };
   };
-}
-
-export function createTransformDictionary(
-  deriveEntry: (lang: LangConfigData, word: ApiWord) => DerivedEntry,
-): (lang: LangConfigData, d: ApiDictionary) => FullEntry[] {
-  return (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word));
 }

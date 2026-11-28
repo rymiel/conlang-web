@@ -1,5 +1,5 @@
 import { cached } from "../util";
-import { SectionTitle } from "./sections";
+import { allSections, SectionTitle } from "./sections";
 import { FullEntry, FullSection } from "./types";
 
 export interface Example {
@@ -30,7 +30,7 @@ const translationCache = new WeakMap<readonly FullEntry[], ReadonlyMap<string, T
 function indexTranslations(entries: readonly FullEntry[]): ReadonlyMap<string, Translation> {
   const index = new Map<string, Translation>();
   for (const entry of entries) {
-    for (const section of [...entry.sections, ...entry.meanings.flatMap((m) => m.sections)]) {
+    for (const section of allSections(entry)) {
       if (section.title === SectionTitle.TRANSLATION) index.set(section.hash, { entry, section });
     }
   }

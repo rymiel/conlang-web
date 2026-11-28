@@ -1,7 +1,7 @@
 import { H2, H4, Icon, IconSize, Tag } from "@blueprintjs/core";
 
 import { useSite } from "../site/context";
-import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { FullEntry, FullSection } from "../site/types";
 import { TranslationLinks } from "./gloss";
 import { InterlinearGloss, parseInterlinear } from "./interlinear";
@@ -9,28 +9,25 @@ import { Ancestry } from "./lineage";
 import { RichText } from "./richText";
 import { Phonemic, Phonetic } from "./transcription";
 
-export function SectionHeading({ title }: { title: (typeof SIMPLE_SECTIONS)[number] }) {
-  const [, name, iconProps] = title;
+export function SectionHeading({ kind }: { kind: SectionKind }) {
   return <H4>
-    {name} <Icon {...iconProps} size={IconSize.LARGE} />
+    {kind.name} <Icon icon={kind.icon} intent={kind.intent} size={IconSize.LARGE} />
   </H4>;
 }
 
 export function SectionContent({
   entry,
   section,
-  on,
   ancestry = false,
   links = true,
 }: {
   entry: FullEntry;
   section: FullSection;
-  on: string;
   ancestry?: boolean;
   /** Show the logged-in `[ edit ]` links beside a translation. */
   links?: boolean;
 }) {
-  const simple = SIMPLE_SECTIONS.find(([title]) => section.title === title);
+  const simple = SIMPLE_SECTIONS.find((k) => k.title === section.title);
   if (section.title === SectionTitle.TRANSLATION) {
     return <InterlinearGloss
       data={parseInterlinear(section.content)}
@@ -40,9 +37,9 @@ export function SectionContent({
     />;
   } else if (simple !== undefined) {
     return <>
-      <SectionHeading title={simple} />
+      <SectionHeading kind={simple} />
       {ancestry && <Ancestry entry={entry} />}
-      <RichText text={section.content} on={on} />
+      <RichText text={section.content} on={entry.hash} />
     </>;
   } else {
     return <Tag size="large" intent="danger">
@@ -58,6 +55,12 @@ export function WordPageHeader({ entry }: { entry: FullEntry }) {
     {entry.script !== undefined && <p className="word-pronunciation" lang={tag}>
       {entry.script}
     </p>}
+    <Transcriptions entry={entry} />
+  </>;
+}
+
+export function Transcriptions({ entry }: { entry: FullEntry }) {
+  return <>
     <span className="word-pronunciation">
       <Phonemic>{entry.phonemic}</Phonemic>
     </span>

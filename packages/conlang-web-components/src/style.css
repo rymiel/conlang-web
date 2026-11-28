@@ -11,6 +11,8 @@
 @import "./components/wordForm.css";
 @import "./components/relatedWordField.css";
 @import "./components/arrange.css";
+@import "./components/editSession.css";
+@import "./components/meaningForm.css";
 @import "./site/render.css";
 @import "./site/display.css";
 @import "./site/stats.css";

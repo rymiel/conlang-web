@@ -1,0 +1,13 @@
+.edit-meaning-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edit-meaning-prefix {
+  flex: 1 1 12rem;
+}
+
+.edit-meaning-eng {
+  flex: 3 1 16rem;
+}

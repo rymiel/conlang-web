@@ -2,7 +2,7 @@ import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseWordLinks } from "./links";
 import { type RelatedEntry, type RelatedLanguage } from "./related";
-import { SectionTitle } from "./sections";
+import { allSections, SectionTitle } from "./sections";
 import { Example, useExamples } from "./translations";
 import { FullEntry, FullSection } from "./types";
 
@@ -124,8 +124,7 @@ export function flattenDerivations<E extends IndexedEntry>(tree: readonly Deriva
 }
 
 export function etymologyLinks(entry: IndexedEntry, language: string): string[] {
-  const sections = [...entry.sections, ...entry.meanings.flatMap((m) => m.sections)];
-  const hashes = sections
+  const hashes = allSections(entry)
     .filter((s) => s.title === SectionTitle.ETYMOLOGY)
     .flatMap((s) => parseWordLinks(s.content))
     .filter((link) => (link.language ?? language) === language && link.hash !== entry.hash)

@@ -1,18 +1,16 @@
 import { Button, H4, Icon } from "@blueprintjs/core";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, textSummary } from "../site/layout";
-import { SectionTitle } from "../site/sections";
+import { allSections, sectionKind, SectionTitle } from "../site/sections";
 import { FullEntry, FullSection } from "../site/types";
 import { sameFields, uri } from "../util";
-import { BlockForm, useEditSession } from "./editSession";
+import { BlockForm, useSaveBlock } from "./editSession";
 import { coalesceInterlinearData, parseInterlinear } from "./interlinear";
-import { sectionIcon, sectionName } from "./sectionForms";
 
 type Row =
-  | { readonly kind: "meaning"; readonly hash: string; readonly index: number; readonly count: number }
+  | { readonly kind: "meaning"; readonly hash: string; readonly index: number }
   | { readonly kind: "section"; readonly hash: string }
   | { readonly kind: "divider"; readonly hash: "word" };
 
@@ -61,24 +59,20 @@ function summary(section: FullSection, word: (hash: string) => string | undefine
 
 export function ArrangeForm({ entry }: { entry: FullEntry }) {
   const { api } = useSite();
-  const { refresh, entries } = useData();
-  const session = useEditSession();
+  const { entries } = useData();
   const initial = layoutOf(entry);
   const [layout, setLayout] = useState(initial);
   const [moved, setMoved] = useState<{ hash: string; dir: Direction } | null>(null);
-  const [saving, runSave] = useAction();
+  const [saving, runSave] = useSaveBlock();
   const list = useRef<HTMLUListElement>(null);
 
   const meanings = useMemo(() => new Map(entry.meanings.map((m) => [m.hash, m])), [entry]);
-  const sections = useMemo(
-    () => new Map([...entry.sections, ...entry.meanings.flatMap((m) => m.sections)].map((s) => [s.hash, s])),
-    [entry],
-  );
+  const sections = useMemo(() => new Map(allSections(entry).map((s) => [s.hash, s])), [entry]);
   const disp = useMemo(() => new Map(entries.map((e) => [e.hash, e.disp])), [entries]);
 
   const rows: Row[] = [
     ...layout.meanings.flatMap((m, index): Row[] => [
-      { kind: "meaning", hash: m.hash, index, count: layout.meanings.length },
+      { kind: "meaning", hash: m.hash, index },
       ...m.sections.map((hash): Row => ({ kind: "section", hash })),
     ]),
     { kind: "divider", hash: "word" },
@@ -100,12 +94,7 @@ export function ArrangeForm({ entry }: { entry: FullEntry }) {
     setMoved({ hash, dir });
   };
 
-  const save = () =>
-    runSave(async () => {
-      await api.lang(uri`/word/${entry.hash}/layout`, "POST", {}, layout);
-      await refresh();
-      session.finish();
-    });
+  const save = () => runSave(() => api.lang(uri`/word/${entry.hash}/layout`, "POST", {}, layout));
 
   const renderRow = (row: Row): ReactNode => {
     const className = `arrange-row arrange-row-${row.kind}${moved?.hash === row.hash ? " arrange-row-moved" : ""}`;
@@ -124,16 +113,17 @@ export function ArrangeForm({ entry }: { entry: FullEntry }) {
         <Arrows
           name={`meaning ${row.index + 1}`}
           up={row.index > 0}
-          down={row.index < row.count - 1}
+          down={row.index < layout.meanings.length - 1}
           onMove={(dir) => move("meaning", row.hash, dir)}
         />
       </li>;
     } else {
       const section: FullSection | undefined = sections.get(row.hash);
       if (section === undefined) return null;
-      const name = sectionName(section.title);
+      const kind = sectionKind(section.title);
+      const name = kind?.name ?? section.title;
       return <li key={row.hash} className={className} data-hash={row.hash}>
-        <Icon className="arrange-icon" icon={sectionIcon(section.title) ?? "document"} />
+        <Icon className="arrange-icon" icon={kind?.icon ?? "document"} />
         <span className="arrange-text">
           <span className="arrange-kind">{name}</span>
           {summary(section, (hash) => disp.get(hash))}

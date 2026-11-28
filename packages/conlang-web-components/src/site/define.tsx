@@ -6,7 +6,7 @@ import { createApiClient } from "../api";
 import { uri } from "../util";
 import { useData } from "./context";
 import { LANGUAGES } from "./languages";
-import { createDeriveEntry, createTransformConfig, createTransformDictionary } from "./transform";
+import { createDeriveEntry, createTransformConfig, transformEntries } from "./transform";
 import {
   FullEntry,
   LanguageConfig,
@@ -89,6 +89,6 @@ export function defineSite({
     api: createApiClient({ language: language.api }),
     transformConfig: createTransformConfig(languageConfig),
     deriveEntry,
-    transformDictionary: createTransformDictionary(deriveEntry),
+    transformDictionary: (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word)),
   };
 }

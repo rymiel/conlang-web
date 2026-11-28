@@ -3,8 +3,6 @@ import {
   Checkbox,
   Classes,
   H4,
-  Icon,
-  IconSize,
   InputGroup,
   Menu,
   MenuItem,
@@ -14,7 +12,7 @@ import {
 } from "@blueprintjs/core";
 import { Dispatch, ReactNode, SetStateAction, useState } from "react";
 
-import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { sectionKind, SectionTitle } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
@@ -23,18 +21,6 @@ import { WordSelect } from "./wordSelect";
 import { SectionHeading } from "./wordView";
 
 type Setter = Dispatch<SetStateAction<string>>;
-
-export const SECTION_KINDS: readonly string[] = [SectionTitle.TRANSLATION, ...SIMPLE_SECTIONS.map(([title]) => title)];
-
-export function sectionName(title: string): string {
-  if (title === SectionTitle.TRANSLATION) return "Translation";
-  return SIMPLE_SECTIONS.find(([t]) => t === title)?.[1] ?? title;
-}
-
-export function sectionIcon(title: string) {
-  if (title === SectionTitle.TRANSLATION) return "label";
-  return SIMPLE_SECTIONS.find(([t]) => t === title)?.[2]?.icon;
-}
 
 /** The content a new section of the kind starts with. */
 export function emptySection(title: string): string {
@@ -50,18 +36,6 @@ export function canSaveSection(title: string, content: string): boolean {
   return content.trim() !== "";
 }
 
-export function isKnownSection(title: string): boolean {
-  return SECTION_KINDS.includes(title);
-}
-
-function FormHeading({ title }: { title: string }) {
-  const simple = SIMPLE_SECTIONS.find(([t]) => t === title);
-  if (simple !== undefined) return <SectionHeading title={simple} />;
-  return <H4>
-    {sectionName(title)} <Icon icon={sectionIcon(title)} size={IconSize.LARGE} />
-  </H4>;
-}
-
 interface SectionFormProps {
   title: string;
   value: string;
@@ -74,8 +48,9 @@ interface SectionFormProps {
 
 /** Controlled form for a section's content. */
 export function SectionForm(props: SectionFormProps) {
+  const kind = sectionKind(props.title);
   return <div className="section-form">
-    <FormHeading title={props.title} />
+    {kind && <SectionHeading kind={kind} />}
     {props.title === SectionTitle.TRANSLATION ? <TranslationForm {...props} /> : <TextForm {...props} />}
   </div>;
 }

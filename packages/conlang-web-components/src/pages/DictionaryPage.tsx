@@ -14,10 +14,9 @@ const rowRender: RowRenderer = (e) => ({
       icon="label"
       title="has a translation"
     />}
-    {/* move to conlang-web-components? */}
-    {SIMPLE_SECTIONS.map(([title, name, iconProps]) =>
-      e.sections.some((s) => s.title === title) ? (
-        <Icon {...iconProps} key={title} title={`has ${name.toLowerCase()}`} />
+    {SIMPLE_SECTIONS.map((k) =>
+      e.sections.some((s) => s.title === k.title) ? (
+        <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
       ) : undefined,
     )}
   </span>,

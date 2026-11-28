@@ -1,5 +1,6 @@
 import { Alert, Button, Code } from "@blueprintjs/core";
 import {
+  ComponentProps,
   createContext,
   KeyboardEvent,
   PropsWithChildren,
@@ -14,10 +15,12 @@ import {
 import { BlockerFunction, useBlocker, useNavigate } from "react-router-dom";
 
 import { ApiBase } from "../apiTypes";
+import { useAction } from "../site/action";
+import { useData, useSite } from "../site/context";
 import { uri } from "../util";
 import PendingFieldset from "./PendingFieldset";
 
-export interface EditSession {
+interface EditSession {
   /** The open block: "word", "add", "arrange" or a hash. */
   readonly open: string | undefined;
   readonly openBlock: (block: string, search?: Readonly<Record<string, string>>) => void;
@@ -37,6 +40,29 @@ export function useEditSession(): EditSession {
     throw new Error("No edit session provided");
   }
   return session;
+}
+
+/** Reports `label` through `setDirty` while it's non-null, and clears it on unmount. */
+export function useDirty(setDirty: (label: string | null) => void, label: string | null) {
+  useEffect(() => {
+    setDirty(label);
+    return () => setDirty(null);
+  }, [label, setDirty]);
+}
+
+/** A form's key handler: Ctrl+Enter saves and Escape cancels, each only when given. */
+export function formKeys({ onSave, onCancel }: { onSave?: () => void; onCancel?: () => void }) {
+  return (e: KeyboardEvent<HTMLElement>) => {
+    // Events from portals, such as a dialog opened by this form, bubble here too.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    if (e.key === "Escape" && onCancel !== undefined) {
+      e.preventDefault();
+      onCancel();
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && onSave !== undefined) {
+      e.preventDefault();
+      onSave();
+    }
+  };
 }
 
 /** Asks before leaving the page while `setDirty` has been called with a non-null value. */
@@ -157,7 +183,7 @@ export function Time({ time }: { time: string }) {
   return <span title={time}>{formatTime(time)}</span>;
 }
 
-export function RecordInfo({ record }: { record: ApiBase }) {
+function RecordInfo({ record }: { record: ApiBase }) {
   return <span className="edit-record-info">
     <Code>{record.hash}</Code> · created <Time time={record.created_at} /> · updated <Time time={record.updated_at} />
   </span>;
@@ -191,24 +217,9 @@ export function BlockForm({
   const { setDirty, close } = useEditSession();
   const save = onSave !== undefined && dirty && canSave ? onSave : undefined;
 
-  useEffect(() => {
-    setDirty(dirty ? label : null);
-    return () => setDirty(null);
-  }, [dirty, label, setDirty]);
+  useDirty(setDirty, dirty ? label : null);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // Events from portals, such as a dialog opened by this form, bubble here too.
-    if (!e.currentTarget.contains(e.target as Node)) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && save !== undefined) {
-      e.preventDefault();
-      save();
-    }
-  };
-
-  return <div className="edit-form" onKeyDown={onKeyDown}>
+  return <div className="edit-form" onKeyDown={formKeys({ onSave: save, onCancel: close })}>
     <PendingFieldset pending={saving || pending}>
       {children}
       <div className="edit-form-footer">
@@ -249,4 +260,46 @@ export function ConfirmDelete({
   >
     {children}
   </Alert>;
+}
+
+/** Runs a request that saves the open block, then refreshes the data and closes the block. */
+export function useSaveBlock(): [saving: boolean, save: (request: () => Promise<unknown>) => void] {
+  const { refresh } = useData();
+  const { finish } = useEditSession();
+  const [saving, run] = useAction();
+  const save = (request: () => Promise<unknown>) =>
+    run(async () => {
+      await request();
+      await refresh();
+      finish();
+    });
+  return [saving, save];
+}
+
+/** Deletes the record at `path` once `ConfirmDelete` is confirmed, then closes the block, or goes to `to`. */
+export function useDeleteRecord(path: string, to?: string) {
+  const { api } = useSite();
+  const { refresh } = useData();
+  const { finish } = useEditSession();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, run] = useAction();
+
+  const onConfirm = () =>
+    run(async () => {
+      await api.lang(path, "DELETE");
+      // Close first, so the page doesn't show the deleted record's URL as unknown in between.
+      finish(to);
+      await refresh();
+    });
+
+  return {
+    deleting,
+    ask: () => setConfirming(true),
+    dialog: { isOpen: confirming, loading: deleting, onConfirm, onCancel: () => setConfirming(false) },
+  };
+}
+
+/** The button that adds a meaning or a section. */
+export function AddButton(props: ComponentProps<typeof Button>) {
+  return <Button {...props} className="edit-add" size="small" variant="minimal" intent="success" icon="add" />;
 }

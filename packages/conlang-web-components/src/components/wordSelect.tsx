@@ -1,4 +1,4 @@
-import { Button, MenuItem } from "@blueprintjs/core";
+import { MenuItem } from "@blueprintjs/core";
 import { ItemListPredicate, ItemRenderer, Select } from "@blueprintjs/select";
 import { ReactNode, useCallback } from "react";
 
@@ -47,7 +47,7 @@ export function EntrySelect<E extends RelatedEntry>({
   entries: readonly E[];
   search: (query: string) => SearchResult<E>;
   onSelect: (entry: E) => void;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const filter: ItemListPredicate<E> = useCallback((query, items) => search(query).entries ?? items, [search]);
   return <Select<E>
@@ -58,11 +58,11 @@ export function EntrySelect<E extends RelatedEntry>({
     noResults={<MenuItem disabled={true} text="No results." roleStructure="listoption" />}
     onItemSelect={onSelect}
   >
-    {children ?? <Button icon="add" intent="primary" fill className="fill-height" />}
+    {children}
   </Select>;
 }
 
-export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry) => void; children?: ReactNode }) {
+export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry) => void; children: ReactNode }) {
   const { entries } = useData();
   const search = useSearch(entries);
   return <EntrySelect entries={entries} search={search} onSelect={onSelect}>

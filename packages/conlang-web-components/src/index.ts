@@ -32,7 +32,6 @@ export type {
   BasicWord,
   DerivedFields,
   GeneratedField,
-  MeaningFields,
   WordFields,
   WordFormProps,
   ReverseResult,

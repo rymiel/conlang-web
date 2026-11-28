@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
 import UserOnly from "../components/UserOnly";
+import { SectionHeading } from "../components/wordView";
 import { useData, useSite } from "../site/context";
 import { shortPartName } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
@@ -94,9 +95,10 @@ function Usages({ entry }: { entry: FullEntry }) {
   const examples = useExampleIndex().get(entry.hash) ?? [];
   const mentions = mentionsOf(links, id, entry);
   const docs = links.docs.has(linkKey(id, entry.hash));
-  const groups = SIMPLE_SECTIONS.map(
-    ([title, name, iconProps]) => [title, name, iconProps, mentions.filter((m) => m.section.title === title)] as const,
-  ).filter(([, , , found]) => found.length > 0);
+  const groups = SIMPLE_SECTIONS.map((kind) => ({
+    kind,
+    found: mentions.filter((m) => m.section.title === kind.title),
+  })).filter((g) => g.found.length > 0);
 
   return <>
     <H2>
@@ -112,10 +114,8 @@ function Usages({ entry }: { entry: FullEntry }) {
       </H4>
       <ul>{examples.map((u) => <Example key={u.section.hash} usage={u} />)}</ul>
     </>}
-    {groups.map(([title, name, iconProps, found]) => <Fragment key={title}>
-      <H4>
-        {name} <Icon {...iconProps} size={IconSize.LARGE} />
-      </H4>
+    {groups.map(({ kind, found }) => <Fragment key={kind.title}>
+      <SectionHeading kind={kind} />
       <ul>
         {found.map((m) => <li key={m.section.hash}>
           <Link to={m.entry.link}>{m.entry.disp}</Link>

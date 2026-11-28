@@ -9,11 +9,11 @@ import UserOnly from "../components/UserOnly";
 import { Meaning, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { useData, useSite } from "../site/context";
 import { partName, shortPartName, StatusTags } from "../site/display";
-import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { sectionKind, SectionTitle } from "../site/sections";
 import { FullEntry } from "../site/types";
 import { uri } from "../util";
 
-const ETYMOLOGY_SECTION = SIMPLE_SECTIONS.find(([title]) => title === SectionTitle.ETYMOLOGY)!;
+const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
 
 function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; highlighted?: boolean }) {
   const { config: lang } = useData();
@@ -48,19 +48,13 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
         <Meaning prefix={m.prefix} eng={m.eng} />
         {m.sections.length > 0 && <dl>
           {m.sections.map((s) => <dd key={s.hash}>
-            <SectionContent entry={entry} section={s} on={entry.hash} />
+            <SectionContent entry={entry} section={s} />
           </dd>)}
         </dl>}
       </li>)}
     </ol>
-    {etymology === undefined && <Ancestry entry={entry} heading={<SectionHeading title={ETYMOLOGY_SECTION} />} />}
-    {entry.sections.map((s) => <SectionContent
-      key={s.hash}
-      entry={entry}
-      section={s}
-      on={entry.hash}
-      ancestry={s === etymology}
-    />)}
+    {etymology === undefined && <Ancestry entry={entry} heading={<SectionHeading kind={ETYMOLOGY_SECTION} />} />}
+    {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} ancestry={s === etymology} />)}
     <DerivedTerms entry={entry} />
     <RelatedTerms entry={entry} />
     <Descendants entry={entry} />

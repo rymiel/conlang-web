@@ -23,7 +23,7 @@ export default function GlossSelect({
   active?: string;
   setSource: Setter<string>;
   setGloss: Setter<string>;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   return <WordSelect
     onSelect={(t) => {
