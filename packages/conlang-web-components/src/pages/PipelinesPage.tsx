@@ -51,7 +51,7 @@ import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
 import { CheckResult, runChecks } from "../site/validation";
-import { sameFields } from "../util";
+import { plural, sameFields } from "../util";
 
 type Named<T> = { readonly [name: string]: T };
 type Groups = PipelinesConfig["groups"];
@@ -199,9 +199,7 @@ function ListGroupInput({
         setItems(textToList(e.currentTarget.value));
       }}
     />
-    <div className={Classes.TEXT_MUTED}>
-      {items.length} item{items.length === 1 ? "" : "s"}
-    </div>
+    <div className={Classes.TEXT_MUTED}>{plural(items.length, "item")}</div>
   </>;
 }
 
@@ -639,10 +637,6 @@ function ChecksPanel({ set }: { set: PipelineSet }) {
     </p>}
     {footer}
   </div>;
-}
-
-function plural(n: number, word: string, many = `${word}s`): string {
-  return `${n} ${n === 1 ? word : many}`;
 }
 
 function tags(s: string): ReactNode {

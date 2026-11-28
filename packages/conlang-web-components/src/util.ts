@@ -47,3 +47,7 @@ export function sameFields(a: unknown, b: unknown): boolean {
   const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
   return [...keys].every((key) => sameFields(x[key], y[key]));
 }
+
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`;
+}

@@ -45,13 +45,9 @@ import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
 import { SectionTitle } from "../site/sections";
 import { FullEntry, FullMeaning, FullSection, MeaningFields } from "../site/types";
-import { sameFields, uri } from "../util";
+import { plural, sameFields, uri } from "../util";
 
 const CORE_FIELDS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
 
 function showStored(value: unknown): ReactNode {
   if (value === null) return <i>null</i>;

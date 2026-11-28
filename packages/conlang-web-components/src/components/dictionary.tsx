@@ -15,6 +15,7 @@ import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
 import { useSearch, useSearchKeywords } from "../site/search";
 import { FullEntry } from "../site/types";
+import { plural } from "../util";
 import { AnchorButton } from "./button";
 import { SearchHelp } from "./searchHelp";
 import { Phonetic } from "./transcription";
@@ -133,10 +134,6 @@ function DictionaryHead() {
   </thead>;
 }
 
-function plural(n: number): string {
-  return n === 1 ? "1 entry" : `${n} entries`;
-}
-
 interface DictionaryListProps {
   entries: readonly FullEntry[];
   row: RowRenderer;
@@ -246,7 +243,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
       {results.length === 0 && <p className={`${Classes.TEXT_MUTED} dictionary-results-more`}>No entries match.</p>}
       {results.length > shown && <div className="dictionary-results-more">
         <span className={Classes.TEXT_MUTED}>
-          Showing {shown} of {plural(results.length)}.
+          Showing {shown} of {plural(results.length, "entry", "entries")}.
         </span>
         <Button
           text={`Show ${Math.min(RESULT_ROWS, results.length - shown)} more`}

@@ -1,3 +1,5 @@
+import { plural } from "../util";
+
 export type Flags = {
   readonly [K in string]?: boolean;
 };
@@ -593,10 +595,6 @@ function loadTable(name: string, raw: unknown, errors: PipelineError[]): LoadedT
   });
   if (errors.length > before) return null;
   return new Map(columns.map((column, i) => [column, cells.map((row) => row[i])]));
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 function loadTables(raw: unknown, errors: PipelineError[]): Map<string, LoadedTable | null> {
