@@ -46,12 +46,12 @@ export type {
   SiteDefinition,
   Site,
 } from "./site/types";
-export { useData, useSite } from "./site/context";
+export { useData, useRelated, useSite } from "./site/context";
 export { defineSite } from "./site/define";
 export { partName, shortPartName } from "./site/display";
 export { displayLemma, LANGUAGES, type LanguageId, type LanguageInfo } from "./site/languages";
 export { transformEntries } from "./site/transform";
-export { loadRelated, type RelatedConfig, type RelatedEntry, type RelatedLanguage } from "./site/related";
+export { type RelatedConfig, type RelatedEntry, type RelatedLanguage } from "./site/related";
 export { type SearchKeyword } from "./site/search";
 export { showError, showSuccess } from "./site/toast";
 export { renderSite } from "./site/render";

@@ -1,10 +1,12 @@
 import { createContext, use, useContext } from "react";
 
+import { type RelatedLoader } from "./related";
 import { FullEntry, LangConfigData, LangData, Site } from "./types";
 
 export interface LoadedData {
   readonly entries: readonly FullEntry[];
   readonly config: LangConfigData;
+  readonly etag: string | undefined;
 }
 
 interface DataContextValue {
@@ -20,6 +22,16 @@ export function useData(): LangData {
     throw new Error("No data context provided");
   }
   return { ...use(context.data), refresh: context.refresh };
+}
+
+export const RelatedContext = createContext<RelatedLoader | null>(null);
+
+export function useRelated(): RelatedLoader {
+  const loader = useContext(RelatedContext);
+  if (loader === null) {
+    throw new Error("No related context provided");
+  }
+  return loader;
 }
 
 export const SiteContext = createContext<Site | null>(null);

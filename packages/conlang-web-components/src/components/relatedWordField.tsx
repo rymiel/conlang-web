@@ -1,11 +1,11 @@
 import { Button, Classes, Code, Spinner, SpinnerSize } from "@blueprintjs/core";
 import { Suspense, use } from "react";
 
-import { useData } from "../site/context";
+import { useData, useRelated } from "../site/context";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
 import { findAncestors } from "../site/lineage";
-import { loadRelated, RelatedLanguage } from "../site/related";
+import { RelatedLanguage } from "../site/related";
 import { useLanguageSearch } from "../site/search";
 import { RelatedWord } from "./lineage";
 import { EntrySelect } from "./wordSelect";
@@ -42,6 +42,7 @@ function AlsoLinked({ field, hash, value }: { field: string; hash: string; value
 }
 
 function Field({ language, field, hash, value, onChange }: RelatedWordFieldProps) {
+  const loadRelated = useRelated();
   const related = use(loadRelated(language));
   const linked = typeof value === "string" ? related?.entries.find((e) => e.hash === value) : undefined;
 

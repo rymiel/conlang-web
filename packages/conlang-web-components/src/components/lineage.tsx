@@ -2,10 +2,10 @@ import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { Fragment, ReactNode, Suspense, use } from "react";
 import { Link } from "react-router-dom";
 
-import { useData, useSite } from "../site/context";
+import { useData, useRelated, useSite } from "../site/context";
 import { Descent, LanguageId } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
-import { loadRelated, RelatedEntry, RelatedLanguage } from "../site/related";
+import { RelatedEntry, RelatedLanguage } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { FullEntry } from "../site/types";
 import { relatedLinkIndex, sharedRoots } from "../site/usages";
@@ -28,6 +28,7 @@ function useRelatives(
   side: "ancestor" | "descendant",
 ): Relative[] {
   const { id } = useSite();
+  const loadRelated = useRelated();
   const found: Relative[] = [];
   for (const descent of relations(id)) {
     const related = use(loadRelated(descent[side]));
@@ -107,6 +108,7 @@ type RelatedGroup = readonly [related: RelatedLanguage, root: RelatedEntry, memb
 function useRelatedGroups(entry: FullEntry): RelatedGroup[] {
   const { id } = useSite();
   const { entries } = useData();
+  const loadRelated = useRelated();
   const groups: RelatedGroup[] = [];
   for (const descent of ancestryOf(id)) {
     const related = use(loadRelated(descent.ancestor));
@@ -157,6 +159,7 @@ export interface PendingLink {
 }
 
 function PendingLinkLine({ link }: { link: PendingLink }) {
+  const loadRelated = useRelated();
   const related = use(loadRelated(link.descent.ancestor));
   if (related === null) return null;
   const entry = related.entries.find((e) => e.hash === link.hash);

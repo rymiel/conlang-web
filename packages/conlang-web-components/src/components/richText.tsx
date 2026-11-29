@@ -9,10 +9,9 @@ import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 import { type Plugin } from "unified";
 
-import { useData, useSite } from "../site/context";
+import { useData, useRelated, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { WORD_LINK } from "../site/links";
-import { loadRelated } from "../site/related";
 import { FullEntry } from "../site/types";
 import { GlossEmbed } from "./gloss";
 
@@ -188,6 +187,7 @@ interface RichTextProps {
 function RichTextContent({ text, on, language }: RichTextProps) {
   const { id } = useSite();
   const { entries } = useData();
+  const loadRelated = useRelated();
   const prefix = useId();
   const base = language ?? id;
   const escaped = text.replaceAll("\\[", ESCAPED_BRACKET);

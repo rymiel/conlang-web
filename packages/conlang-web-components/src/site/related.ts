@@ -16,34 +16,70 @@ export interface RelatedLanguage {
   readonly language: LanguageInfo;
   readonly entries: readonly RelatedEntry[];
   readonly config: RelatedConfig;
+  readonly etag: string | undefined;
 }
+
+export type RelatedLoader = (id: LanguageId) => Promise<RelatedLanguage | null>;
 
 const transformConfig = createTransformConfig(noLanguageConfig);
 
-async function fetchRelated(id: LanguageId): Promise<RelatedLanguage> {
+function fetchData(id: LanguageId): Promise<ApiData> {
+  return createApiClient({ language: LANGUAGES[id].api }).lang<ApiData>("/data");
+}
+
+function transformRelated(id: LanguageId, data: ApiData): RelatedLanguage {
   const language = LANGUAGES[id];
-  const data = await createApiClient({ language: language.api }).lang<ApiData>("/data");
   const config = transformConfig(data.config ?? {});
   const entries = transformEntries(data, (word) => ({
     disp: displayLemma(language, word.lemma),
     phonemic: config.phonemic(word.lemma),
     phonetic: config.phonetic(word.lemma),
   })).map((entry) => ({ ...entry, link: language.url + entry.link }));
-  return { id, language, entries, config };
+  return { id, language, entries, config, etag: data.etag };
+}
+
+async function settle(id: LanguageId, data: Promise<ApiData>): Promise<RelatedLanguage | null> {
+  try {
+    return transformRelated(id, await data);
+  } catch (error) {
+    showError(error);
+    return null;
+  }
 }
 
 const cache = new Map<LanguageId, Promise<RelatedLanguage | null>>();
+const listeners = new Set<() => void>();
 
-export function loadRelated(id: LanguageId): Promise<RelatedLanguage | null> {
+function changed() {
+  for (const listener of listeners) listener();
+}
+
+export function onRelatedChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const loadRelated: RelatedLoader = (id) => {
   let promise = cache.get(id);
   if (promise === undefined) {
-    promise = fetchRelated(id).catch((error: unknown) => {
-      void showError(error);
-      return null;
-    });
+    promise = settle(id, fetchData(id));
     cache.set(id, promise);
   }
   return promise;
+};
+
+export async function checkRelated(): Promise<void> {
+  const stale = await Promise.all(
+    [...cache].map(async ([id, promise]) => {
+      const shown = await promise;
+      if (shown === null) return false;
+      const data = await fetchData(id);
+      if (data.etag === shown.etag) return false;
+      cache.set(id, settle(id, Promise.resolve(data)));
+      return true;
+    }),
+  );
+  if (stale.includes(true)) changed();
 }
 
 export async function linkAncestor(descent: Descent, ancestor: string, descendant: string): Promise<void> {
@@ -61,4 +97,5 @@ export async function linkAncestor(descent: Descent, ancestor: string, descendan
   }
   await api.lang<ApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), [descent.field]: descendant });
   cache.delete(descent.ancestor);
+  changed();
 }

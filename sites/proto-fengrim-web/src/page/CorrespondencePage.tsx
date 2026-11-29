@@ -3,11 +3,11 @@ import {
   BaseEntry,
   FullEntry,
   FullMeaning,
-  loadRelated,
   Phonetic,
   RelatedEntry,
   uri,
   useData,
+  useRelated,
 } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -129,11 +129,12 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 
 export default function CorrespondencePage() {
   const { entries } = useData();
+  const loadRelated = useRelated();
   const [modern, setModern] = useState<readonly RelatedEntry[]>([]);
 
   useEffect(() => {
     void loadRelated("fengrim").then((related) => related && setModern(related.entries));
-  }, []);
+  }, [loadRelated]);
 
   return <div className="page-content">
     <Content proto={entries} modern={modern} />

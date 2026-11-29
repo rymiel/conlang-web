@@ -6,10 +6,9 @@ import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../compone
 import { RichText } from "../components/richText";
 import UserOnly from "../components/UserOnly";
 import { SectionHeading } from "../components/wordView";
-import { useData, useSite } from "../site/context";
+import { useData, useRelated, useSite } from "../site/context";
 import { shortPartName } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
-import { loadRelated } from "../site/related";
 import { SIMPLE_SECTIONS } from "../site/sections";
 import { FullEntry } from "../site/types";
 import {
@@ -55,6 +54,7 @@ function Example({ usage }: { usage: ExampleUsage }) {
 
 function LanguageMentions({ language, entry }: { language: LanguageId; entry: FullEntry }) {
   const { id } = useSite();
+  const loadRelated = useRelated();
   const related = use(loadRelated(language));
   if (related === null) return null;
   const index = relatedLinkIndex(related);
