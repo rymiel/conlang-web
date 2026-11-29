@@ -9,6 +9,9 @@ import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
 import { BaseEntry, BasicWord, DerivedEntry, DerivedFields, LangConfigData, LanguageConfigFunction } from "./types";
 
+/** The pipelines cwc runs by name, in every site. */
+export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
+
 type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
 
 export function createTransformConfig(languageConfig: LanguageConfigFunction): (config: ApiConfig) => LangConfigData {

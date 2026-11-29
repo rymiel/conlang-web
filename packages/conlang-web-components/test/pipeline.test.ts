@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PipelinesConfig, PipelineSet, unescapeText } from "../src/lang/pipeline";
+import { entryPoints, PipelinesConfig, PipelineSet, unescapeText } from "../src/lang/pipeline";
 import { EXAMPLES } from "./fixtures/examples";
 
 type Groups = PipelinesConfig["groups"];
@@ -574,6 +574,142 @@ describe("the pipeline set", () => {
     expect(set.has("b")).toBe(false);
     expect(set.get("a")!.steps).toHaveLength(1);
     expect(set.get("b")).toBeUndefined();
+  });
+});
+
+describe("reach", () => {
+  it("follows calls through every depth, once each, including recursion", () => {
+    const set = load({ p: "@call q\n@call r", q: "@call r\n@call q", r: "@call s", s: "", t: "@call p" });
+    expect([...set.reach("p")].sort()).toEqual(["q", "r", "s"]);
+    expect([...set.reach("q")].sort()).toEqual(["q", "r", "s"]);
+    expect([...set.reach("s")]).toEqual([]);
+    expect([...set.reach("nowhere")]).toEqual([]);
+  });
+});
+
+describe("entry points", () => {
+  const list = (set: PipelineSet, declared: readonly string[] = []) =>
+    entryPoints(set, declared).map((e) => [e.name, e.sources]);
+
+  it("follow the config order, and skip declared names that don't exist", () => {
+    const set = load({ b: "", a: "" });
+    expect(list(set, ["a", "b", "nowhere"])).toEqual([
+      ["b", ["declared"]],
+      ["a", ["declared"]],
+    ]);
+  });
+
+  it("include check inputs, even when a declared one calls them", () => {
+    const set = new PipelineSet({
+      groups: {},
+      pipelines: { initialize: "@call prepare", prepare: "" },
+      checks: { spelling: { input: "prepare", forbid: "x", message: "m" } },
+    });
+    expect(list(set, ["initialize"])).toEqual([
+      ["initialize", ["declared"]],
+      ["prepare", ["check"]],
+    ]);
+  });
+
+  it("add the unreached pipelines that nothing unreached calls", () => {
+    const set = load({ marked: "", normalize: "@call marked", phonemic: "", new: "@call new" });
+    expect(list(set, ["phonemic"])).toEqual([
+      ["normalize", ["unreached"]],
+      ["phonemic", ["declared"]],
+      ["new", ["unreached"]],
+    ]);
+  });
+
+  it("take the first pipeline of an unreached cycle, not one it calls", () => {
+    const set = load({ d: "", a: "@call b\n@call d", b: "@call a" });
+    expect(list(set)).toEqual([["a", ["unreached"]]]);
+  });
+
+  it("give each entry point its reach", () => {
+    const set = load({
+      phonemic: "@call initialize",
+      phonetic: "@call phonemic\n@call sound_change",
+      initialize: "",
+      sound_change: "",
+    });
+    const points = entryPoints(set, ["phonemic", "phonetic"]);
+    expect(points.map((p) => [p.name, [...p.reach].sort()])).toEqual([
+      ["phonemic", ["initialize"]],
+      ["phonetic", ["initialize", "phonemic", "sound_change"]],
+    ]);
+  });
+
+  it("match the sites' call graphs", () => {
+    const graph = (pipelines: Record<string, string>, checkInputs: Record<string, string>, declared: string[]) =>
+      list(
+        new PipelineSet({
+          groups: {},
+          pipelines,
+          checks: Object.fromEntries(
+            Object.entries(checkInputs).map(([k, input]) => [k, { input, forbid: "x", message: "m" }]),
+          ),
+        }),
+        ["phonemic", "phonetic", ...declared],
+      );
+    expect(
+      graph(
+        {
+          sound_change: "",
+          normalize: "@call normalize_marked",
+          normalize_marked: "",
+          initialize: "",
+          finalize: "",
+          phonemic: "@call initialize\n@call finalize",
+          phonetic: "@call initialize\n@call sound_change\n@call finalize",
+          nonsyllabic: "@call initialize",
+        },
+        { clusters: "nonsyllabic" },
+        ["normalize"],
+      ),
+    ).toEqual([
+      ["normalize", ["declared"]],
+      ["phonemic", ["declared"]],
+      ["phonetic", ["declared"]],
+      ["nonsyllabic", ["check"]],
+    ]);
+    expect(
+      graph(
+        {
+          sound_change: "",
+          phonemic: "@call initialize\n@call finalize",
+          phonetic: "@call initialize\n@call sound_change\n@call finalize",
+          initialize: "@call prepare",
+          prepare: "",
+          unmarked: "@call initialize",
+          finalize: "",
+        },
+        { spelling: "prepare", syllables: "unmarked" },
+        [],
+      ),
+    ).toEqual([
+      ["phonemic", ["declared"]],
+      ["phonetic", ["declared"]],
+      ["prepare", ["check"]],
+      ["unmarked", ["check"]],
+    ]);
+    expect(
+      graph(
+        {
+          sound_change: "",
+          phonemic: "@call prepare",
+          romanize: "",
+          phonetic: "@call phonemic\n@call sound_change",
+          prepare: "",
+        },
+        { syllables: "prepare" },
+        ["romanize"],
+      ),
+    ).toEqual([
+      ["phonemic", ["declared"]],
+      ["romanize", ["declared"]],
+      ["phonetic", ["declared"]],
+      ["prepare", ["check"]],
+    ]);
   });
 });
 

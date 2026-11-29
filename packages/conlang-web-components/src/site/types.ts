@@ -153,6 +153,8 @@ export interface BaseSiteDefinition {
   readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
+  /** The pipelines the site's own code runs by name, which the Pipelines editor previews as entry points. */
+  readonly entryPoints?: readonly string[];
   /** Keywords the site adds to the search syntax, after the built-in ones. */
   readonly searchKeywords?: readonly SearchKeyword[];
 }

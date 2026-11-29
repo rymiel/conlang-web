@@ -842,6 +842,23 @@ export interface Trace {
   readonly steps: readonly TraceStep[];
 }
 
+/** One `@call` of a pipeline, whether or not it changed the string. */
+export interface CallRecord {
+  readonly input: string;
+  readonly output: string;
+  readonly steps: readonly TraceStep[];
+}
+
+export interface CallsRun {
+  readonly result: string;
+  readonly calls: readonly CallRecord[];
+}
+
+interface Watch {
+  readonly name: string;
+  readonly calls: { input: string; output: string; steps: readonly TraceStep[] }[];
+}
+
 const stickyCopies = new WeakMap<RegExp, RegExp>();
 
 function sticky(regex: RegExp): RegExp {
@@ -881,11 +898,13 @@ function holds(condition: Condition, word: string, flags: Flags): boolean {
 class PipelineRunner {
   readonly #pipelines: ReadonlyMap<string, ParsedPipeline>;
   readonly #flags: Flags;
+  readonly #watch: Watch | null;
   #steps = 0;
 
-  constructor(pipelines: ReadonlyMap<string, ParsedPipeline>, flags: Flags) {
+  constructor(pipelines: ReadonlyMap<string, ParsedPipeline>, flags: Flags, watch: Watch | null = null) {
     this.#pipelines = pipelines;
     this.#flags = flags;
+    this.#watch = watch;
   }
 
   public run(name: string, word: string, stack: readonly StackFrame[], trace: TraceStep[] | null): string {
@@ -931,7 +950,12 @@ class PipelineRunner {
         if (inner.length > MAX_CALL_DEPTH) {
           throw new PipelineRunError(`Calls are nested more than ${MAX_CALL_DEPTH} deep.`, inner);
         }
-        return this.run(action.name, word, inner, calls);
+        if (this.#watch === null || action.name !== this.#watch.name) return this.run(action.name, word, inner, calls);
+        const steps = calls ?? [];
+        const record = { input: word, output: word, steps };
+        this.#watch.calls.push(record);
+        record.output = this.run(action.name, word, inner, steps);
+        return record.output;
       }
     }
   }
@@ -1041,6 +1065,11 @@ export class PipelineSet {
     return this.#pipelines.has(name);
   }
 
+  /** The pipelines, in config order. */
+  public get names(): readonly string[] {
+    return [...this.#pipelines.keys()];
+  }
+
   public get(name: string): ParsedPipeline | undefined {
     return this.#pipelines.get(name);
   }
@@ -1057,9 +1086,23 @@ export class PipelineSet {
     return [...names].sort();
   }
 
-  #runner(flags: Flags): PipelineRunner {
+  /** The pipelines `name` runs through `@call`, directly or not. */
+  public reach(name: string): ReadonlySet<string> {
+    const reached = new Set<string>();
+    const pending = [name];
+    while (pending.length > 0) {
+      for (const step of this.#pipelines.get(pending.pop()!)?.steps ?? []) {
+        if (step.action.kind !== "call" || reached.has(step.action.name)) continue;
+        reached.add(step.action.name);
+        pending.push(step.action.name);
+      }
+    }
+    return reached;
+  }
+
+  #runner(flags: Flags, watch: Watch | null = null): PipelineRunner {
     if (this.errors.length > 0) throw new Error("The pipelines can't run while they have errors.");
-    return new PipelineRunner(this.#pipelines, flags);
+    return new PipelineRunner(this.#pipelines, flags, watch);
   }
 
   public run(name: string, word: string, flags: Flags = {}): string {
@@ -1070,6 +1113,13 @@ export class PipelineSet {
     const steps: TraceStep[] = [];
     const result = this.#runner(flags).run(name, word, [], steps);
     return { result, steps };
+  }
+
+  /** Runs `name`, recording every `@call` of `step` at any depth, in the order they start. */
+  public calls(name: string, step: string, word: string, flags: Flags = {}): CallsRun {
+    const watch: Watch = { name: step, calls: [] };
+    const result = this.#runner(flags, watch).run(name, word, [], null);
+    return { result, calls: watch.calls };
   }
 
   public transform(name: string): WordTransform {
@@ -1083,4 +1133,50 @@ export class PipelineSet {
       }
     };
   }
+}
+
+export type EntryPointSource = "declared" | "check" | "unreached";
+
+export interface EntryPoint {
+  readonly name: string;
+  readonly sources: readonly EntryPointSource[];
+  /** The pipelines it runs through `@call`, directly or not. */
+  readonly reach: ReadonlySet<string>;
+}
+
+/**
+ * The pipelines the sites run by name, in config order: the `declared` ones that exist, every check's input, and
+ * then, one at a time, the first pipeline that nothing unreached reaches from outside its own cycle.
+ */
+export function entryPoints(set: PipelineSet, declared: readonly string[]): EntryPoint[] {
+  const sources = new Map<string, EntryPointSource[]>();
+  const add = (name: string, source: EntryPointSource) => {
+    if (!set.has(name)) return;
+    const list = sources.get(name) ?? [];
+    if (!list.includes(source)) list.push(source);
+    sources.set(name, list);
+  };
+  for (const name of declared) add(name, "declared");
+  for (const check of set.checks.values()) if (check.input !== null) add(check.input, "check");
+
+  const reach = new Map(set.names.map((name) => [name, set.reach(name)]));
+  const reached = new Set<string>();
+  const cover = (name: string) => {
+    reached.add(name);
+    for (const r of reach.get(name)!) reached.add(r);
+  };
+  for (const name of sources.keys()) cover(name);
+  for (;;) {
+    const unreached = set.names.filter((n) => !reached.has(n));
+    const root = unreached.find((n) =>
+      unreached.every((other) => other === n || !reach.get(other)!.has(n) || reach.get(n)!.has(other)),
+    );
+    if (root === undefined) break;
+    add(root, "unreached");
+    cover(root);
+  }
+
+  return set.names
+    .filter((n) => sources.has(n))
+    .map((name) => ({ name, sources: sources.get(name)!, reach: reach.get(name)! }));
 }

@@ -259,6 +259,51 @@ describe("calls", () => {
   });
 });
 
+describe("recorded calls", () => {
+  it("record every call to the step, changed or not, with the caller's result", () => {
+    const set = load({ p: "@call q\na -> b\n@call q", q: "b -> c" });
+    expect(set.calls("p", "q", "a")).toEqual({
+      result: "c",
+      calls: [
+        { input: "a", output: "a", steps: [] },
+        { input: "b", output: "c", steps: [{ pipeline: "q", line: 1, result: "c" }] },
+      ],
+    });
+  });
+
+  it("skip calls whose conditions don't hold", () => {
+    const set = load({ p: "@flag x\n@call q\n@call q", q: "a -> b" });
+    expect(set.calls("p", "q", "a").calls).toHaveLength(1);
+    expect(set.calls("p", "q", "a", { x: true }).calls).toHaveLength(2);
+  });
+
+  it("find the step at any depth, with the steps of its own calls", () => {
+    const set = load({ p: "@call q", q: "a -> b\n@call r", r: "@call s", s: "b -> c" });
+    expect(set.calls("p", "r", "a")).toEqual({
+      result: "c",
+      calls: [
+        {
+          input: "b",
+          output: "c",
+          steps: [{ pipeline: "r", line: 1, result: "c", calls: [{ pipeline: "s", line: 1, result: "c" }] }],
+        },
+      ],
+    });
+  });
+
+  it("record recursive calls in the order they start", () => {
+    const set = load({ p: "@call q", q: "@first\na -> b\n@if a\n@call q" });
+    expect(set.calls("p", "q", "aa").calls.map((c) => [c.input, c.output])).toEqual([
+      ["aa", "bb"],
+      ["ba", "bb"],
+    ]);
+  });
+
+  it("don't record the run of the caller itself", () => {
+    expect(load({ p: "a -> b" }).calls("p", "p", "a")).toEqual({ result: "b", calls: [] });
+  });
+});
+
 describe("@unicode", () => {
   it("normalizes the string", () => {
     expect(run("@unicode NFD", "á")).toBe("a\u0301");

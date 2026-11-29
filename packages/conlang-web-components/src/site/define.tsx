@@ -6,7 +6,7 @@ import { createApiClient } from "../api";
 import { uri } from "../util";
 import { useData } from "./context";
 import { LANGUAGES } from "./languages";
-import { createDeriveEntry, createTransformConfig, transformEntries } from "./transform";
+import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import {
   FullEntry,
   LanguageConfig,
@@ -64,6 +64,7 @@ export function defineSite({
   languageConfig = noLanguageConfig,
   deriveFields,
   transcriptionFlags = () => ({}),
+  entryPoints = [],
   ...site
 }: SiteDefinition): Site {
   const language = LANGUAGES[site.id];
@@ -84,6 +85,7 @@ export function defineSite({
     validateLocal: () => [],
     searchKeywords: [],
     ...site,
+    entryPoints: [...KNOWN_PIPELINES, ...entryPoints],
     language: language.name,
     tag: language.tag,
     api: createApiClient({ language: language.api }),
