@@ -36,5 +36,6 @@ export const SITE = defineSite({
   wordFormKeys: ["modern"],
   queryFields,
   entryStatus,
+  entryPoints: ["romanize"],
   searchKeywords: SEARCH_KEYWORDS,
 });

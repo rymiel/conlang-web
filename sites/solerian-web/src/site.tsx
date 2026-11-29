@@ -14,6 +14,7 @@ export const SITE = defineSite({
   languageConfig,
   deriveFields,
   transcriptionFlags,
+  entryPoints: ["normalize"],
   menuLinks: [
     ["/", "Home"],
     ["/reverse", "Reverse"],
