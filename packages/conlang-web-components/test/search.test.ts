@@ -276,6 +276,9 @@ describe("search", () => {
       expect(lemmas(entries, "class:2")).toEqual(["lem"]);
       expect(lemmas(entries, "has:etymology")).toEqual(["lem"]);
       expect(lemmas(entries, "has:translation")).toEqual(["mi"]);
+      expect(lemmas(entries, "has:prefix")).toEqual(["ŋa"]);
+      expect(lemmas(entries, "-has:prefix")).toEqual(["tak", "lem", "mi"]);
+      expect(lemmas(entries, "has:gloss")).toEqual(["ŋa"]);
       expect(lemmas(entries, "is:obsolete")).toEqual(["tak"]);
     });
 
@@ -294,7 +297,7 @@ describe("search", () => {
     it("warns about an unknown value and ignores the term", () => {
       const result = run(entries, "has:ety fish");
       expect(result.warnings).toEqual([
-        { term: "has:ety", message: "has: takes etymology, usage, translation, coordinate or instead." },
+        { term: "has:ety", message: "has: takes etymology, usage, translation, coordinate, instead, prefix or gloss." },
       ]);
       expect(result.entries?.map((e) => e.lemma)).toEqual(["tak"]);
       expect(run(entries, "part:x").entries).toBeNull();

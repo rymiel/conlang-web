@@ -344,8 +344,9 @@ export interface KeywordEntry {
   readonly part: string;
   readonly class?: string | null;
   readonly obsolete?: boolean;
+  readonly gloss?: string;
   readonly sections: readonly { readonly title: string }[];
-  readonly meanings: readonly { readonly sections: readonly { readonly title: string }[] }[];
+  readonly meanings: readonly { readonly prefix?: string; readonly sections: readonly { readonly title: string }[] }[];
 }
 
 const SECTION_VALUES = [
@@ -379,15 +380,19 @@ export function standardKeywords<E extends KeywordEntry>(entries: readonly E[], 
     {
       names: ["has"],
       kind: "value",
-      description: "A section on the word or one of its meanings.",
-      values: Object.fromEntries(
-        SECTION_VALUES.map((title) => [
-          title,
-          (e: E) =>
-            e.sections.some((s) => s.title === title) ||
-            e.meanings.some((m) => m.sections.some((s) => s.title === title)),
-        ]),
-      ),
+      description: "A section or value on the word or one of its meanings.",
+      values: {
+        ...Object.fromEntries(
+          SECTION_VALUES.map((title) => [
+            title,
+            (e: E) =>
+              e.sections.some((s) => s.title === title) ||
+              e.meanings.some((m) => m.sections.some((s) => s.title === title)),
+          ]),
+        ),
+        prefix: (e: E) => e.meanings.some((m) => !!m.prefix),
+        gloss: (e: E) => !!e.gloss,
+      },
     },
     {
       names: ["is"],
