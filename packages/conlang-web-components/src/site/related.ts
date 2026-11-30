@@ -1,5 +1,8 @@
+import { use } from "react";
+
 import { createApiClient } from "../api";
 import { AnyApiWord, ApiData, clientFields } from "../apiTypes";
+import { useData } from "./context";
 import { noLanguageConfig } from "./define";
 import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
 import { linkOf } from "./lineage";
@@ -16,8 +19,6 @@ export interface RelatedLanguage {
   readonly config: RelatedConfig;
   readonly etag: string | undefined;
 }
-
-export type RelatedLoader = (id: LanguageId) => Promise<RelatedLanguage | null>;
 
 const transformConfig = createTransformConfig(noLanguageConfig);
 
@@ -57,14 +58,23 @@ export function onRelatedChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export const loadRelated: RelatedLoader = (id) => {
+export function loadRelated(id: LanguageId): Promise<RelatedLanguage | null> {
   let promise = cache.get(id);
   if (promise === undefined) {
     promise = settle(id, fetchData(id));
     cache.set(id, promise);
   }
   return promise;
-};
+}
+
+/**
+ * Another language's data, or `null` if it failed to load: a neighbour's (`DESCENT`) at once, since it loads with
+ * this site's data, and any other's once loaded, suspending until then.
+ */
+export function useRelated(id: LanguageId): RelatedLanguage | null {
+  const { related } = useData();
+  return related.has(id) ? related.get(id)! : use(loadRelated(id));
+}
 
 export async function checkRelated(): Promise<void> {
   const stale = await Promise.all(

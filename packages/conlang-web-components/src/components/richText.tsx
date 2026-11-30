@@ -9,9 +9,10 @@ import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 import { type Plugin } from "unified";
 
-import { useData, useRelated, useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { WORD_LINK } from "../site/links";
+import { loadRelated } from "../site/related";
 import { Entry } from "../site/types";
 import { GlossEmbed } from "./gloss";
 
@@ -186,14 +187,15 @@ interface RichTextProps {
 
 function RichTextContent({ text, on, language }: RichTextProps) {
   const { id } = useSite();
-  const { entries } = useData();
-  const loadRelated = useRelated();
+  const { entries, related } = useData();
   const prefix = useId();
   const base = language ?? id;
   const escaped = text.replaceAll("\\[", ESCAPED_BRACKET);
   const dictionaries = new Map<LanguageId, readonly LinkTarget[]>([[id, entries]]);
   for (const linked of new Set([base, ...linkedLanguages(escaped)])) {
-    if (linked !== id) dictionaries.set(linked, use(loadRelated(linked))?.entries ?? []);
+    if (linked === id) continue;
+    const language = related.has(linked) ? related.get(linked)! : use(loadRelated(linked));
+    dictionaries.set(linked, language?.entries ?? []);
   }
   return <Markdown
     remarkPlugins={[

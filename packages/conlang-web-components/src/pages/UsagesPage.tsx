@@ -1,14 +1,15 @@
 import { Blockquote, H2, H4, Icon, IconSize, NonIdealState } from "@blueprintjs/core";
-import { Fragment, Suspense, use } from "react";
+import { Fragment, Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
 import UserOnly from "../components/UserOnly";
 import { SectionHeading } from "../components/wordView";
-import { useData, useRelated, useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { shortPartName } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
+import { useRelated } from "../site/related";
 import { SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
 import {
@@ -54,8 +55,7 @@ function Example({ usage }: { usage: ExampleUsage }) {
 
 function LanguageMentions({ language, entry }: { language: LanguageId; entry: Entry }) {
   const { id } = useSite();
-  const loadRelated = useRelated();
-  const related = use(loadRelated(language));
+  const related = useRelated(language);
   if (related === null) return null;
   const index = relatedLinkIndex(related);
   const mentions = mentionsOf(index, id, entry);

@@ -17,6 +17,7 @@ import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
 import { LanguageId } from "./languages";
+import { type RelatedLanguage } from "./related";
 import { type SearchKeyword } from "./search";
 
 export interface OptionalEntryFields {
@@ -55,6 +56,8 @@ export interface Meaning extends Omit<ApiMeaning, "sections"> {
 export interface LangData {
   readonly entries: readonly Entry[];
   readonly config: LangConfigData;
+  /** The languages this one descends from or into (`DESCENT`), loaded with it; `null` if one failed to load. */
+  readonly related: ReadonlyMap<LanguageId, RelatedLanguage | null>;
   readonly refresh: () => Promise<void>;
 }
 
