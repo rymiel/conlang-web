@@ -52,7 +52,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
   target = mto = loading;
   let status = <Icon icon="more" size={20} />;
   const romanize = useRomanize();
-  const r = lexeme(romanize(e.phonetic));
+  const r = lexeme(romanize(e.lemma));
   if (m) {
     const t = lexeme(m.lemma);
     target = <Link to={m.link}>{t}</Link>;
@@ -75,7 +75,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
 
 function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
   const romanize = useRomanize();
-  const roman = romanize(e.phonetic);
+  const roman = romanize(e.lemma);
   return <Row
     from={
       <Link to={e.link}>
