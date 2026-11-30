@@ -1110,6 +1110,61 @@ function runRow(set: PipelineSet, name: string, caller: string | null, row: RowI
   return { key, word: text, subs: subs.length === 0 ? [{ kind: "notCalled" }] : subs, end: ends.join(" ") };
 }
 
+type RowsFor = (caller: string | null) => readonly ResultRow[] | null;
+
+/** Each caller's rows, run the first time they're asked for; `null` for a caller the set doesn't have. */
+function cachedRows(set: PipelineSet | null, name: string, inputs: readonly RowInput[], flags: Flags): RowsFor {
+  const cache = new Map<string | null, readonly ResultRow[]>();
+  return (caller) => {
+    if (set === null || (caller !== null && !set.has(caller))) return null;
+    let rows = cache.get(caller);
+    if (rows === undefined) {
+      rows = inputs.map((i) => runRow(set, name, caller, i, flags));
+      cache.set(caller, rows);
+    }
+    return rows;
+  };
+}
+
+interface RowPair {
+  readonly draft: ResultRow;
+  readonly saved: ResultRow;
+}
+
+interface Comparison {
+  readonly differing: readonly RowPair[];
+  readonly changed: number;
+  readonly total: number;
+}
+
+function compareRows(rows: readonly ResultRow[], savedRows: readonly ResultRow[], step: boolean): Comparison {
+  const pairs = rows.map((draft, i) => ({ draft, saved: savedRows[i] }));
+  const differing = pairs.filter(({ draft, saved }) => rowKey(draft) !== rowKey(saved));
+  const count = ({ draft, saved }: RowPair) => (step ? Math.max(callCount(draft), callCount(saved)) : 1);
+  const sum = (list: readonly RowPair[]) => list.reduce((n, p) => n + count(p), 0);
+  return { differing, changed: sum(differing), total: sum(pairs) };
+}
+
+function comparisonText(changed: number, total: number, unit: string, how: string): string {
+  const counted = plural(total, unit) + how;
+  return changed === 0 ? `None of the ${counted} differ` : `${changed} of ${counted} differ`;
+}
+
+function comparisonSummary(comparisons: ReadonlyMap<string | null, Comparison | null>, caller: string | null): string {
+  const how = (c: string | null) => (c === null ? "" : ` through ${c}`);
+  const counted = [...comparisons.values()].filter((c) => c !== null);
+  const chosen = comparisons.get(caller);
+  if (comparisons.size === 1 && chosen != null) {
+    return `${comparisonText(chosen.changed, chosen.total, caller === null ? "word" : "input", how(caller))} from the saved pipelines.`;
+  }
+  const changed = counted.reduce((n, c) => n + c.changed, 0);
+  const total = counted.reduce((n, c) => n + c.total, 0);
+  const all = `${comparisonText(changed, total, "input", "")} from the saved pipelines`;
+  if (chosen == null) return `${all}.`;
+  const part = caller === null ? "directly" : `through ${caller}`;
+  return `${all}, ${chosen.changed} of ${chosen.total} ${part}.`;
+}
+
 function rowKey(row: ResultRow): string {
   return JSON.stringify([row.subs.map((s) => [s.kind, s.kind === "notCalled" ? "" : phraseKey(s.run)]), row.end]);
 }
@@ -1295,35 +1350,35 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
     setLimit(PAGE_ROWS);
   }
 
-  const rows = useMemo(
-    () => inputs.map((i) => runRow(set, name, caller, i, flags)),
-    [inputs, set, name, caller, flags],
-  );
-  const savedRows = useMemo(
-    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, caller, i, flags))),
-    [inputs, savedSet, name, caller, flags],
-  );
-  const comparison = useMemo(() => {
-    if (savedRows === null) return null;
-    const pairs = rows.map((draft, i) => ({ draft, saved: savedRows[i] }));
-    const differing = pairs.filter(({ draft, saved }) => rowKey(draft) !== rowKey(saved));
-    const count = ({ draft, saved }: { draft: ResultRow; saved: ResultRow }) =>
-      step ? Math.max(callCount(draft), callCount(saved)) : 1;
-    const sum = (list: typeof pairs) => list.reduce((n, p) => n + count(p), 0);
-    return { differing, changed: sum(differing), total: sum(pairs) };
-  }, [rows, savedRows, step]);
+  const rowsFor = useMemo(() => cachedRows(set, name, inputs, flags), [set, name, inputs, flags]);
+  const savedRowsFor = useMemo(() => cachedRows(savedSet, name, inputs, flags), [savedSet, name, inputs, flags]);
+  const comparisons = useMemo(() => {
+    if (savedSet === null) return null;
+    return new Map(
+      callers.map((c) => {
+        const saved = savedRowsFor(c);
+        return [c, saved === null ? null : compareRows(rowsFor(c)!, saved, c !== null)];
+      }),
+    );
+  }, [savedSet, callers, rowsFor, savedRowsFor]);
+  const rows = rowsFor(caller)!;
+  const comparison = comparisons?.get(caller) ?? null;
 
   const visible = ignoreNoChanges ? rows.filter(hasChanges) : rows;
   const total = (comparison?.differing ?? visible).length;
-  const unit = step ? "input" : "word";
-  const through = step ? ` through ${caller}` : "";
+  const optionLabel = (c: string | null) => {
+    const label = c ?? "Direct";
+    if (comparisons === null) return label;
+    const counted = comparisons.get(c);
+    return `${label} (${counted == null ? "new" : counted.changed})`;
+  };
 
   return <div className="pipeline-results">
     <div className="pipeline-results-controls">
       {(callers.length > 1 || step) && <FormGroup inline label="Caller" className="pipeline-results-input">
         <HTMLSelect value={caller ?? ""} onChange={(e) => setCaller(e.currentTarget.value)}>
           {callers.map((c) => <option key={c ?? ""} value={c ?? ""}>
-            {c ?? "Direct"}
+            {optionLabel(c)}
           </option>)}
         </HTMLSelect>
       </FormGroup>}
@@ -1339,11 +1394,7 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
       />}
     </div>
     {note !== null && <p className={Classes.TEXT_MUTED}>{note}</p>}
-    {comparison !== null && <p className="pipeline-results-mode">
-      {comparison.differing.length === 0
-        ? `None of the ${plural(comparison.total, unit)}${through} differ from the saved pipelines.`
-        : `${comparison.changed} of ${plural(comparison.total, unit)}${through} differ from the saved pipelines.`}
-    </p>}
+    {comparisons !== null && <p className="pipeline-results-mode">{comparisonSummary(comparisons, caller)}</p>}
     <div className="pipeline-results-scroll">
       <HTMLTable compact className="pipeline-results-table">
         <thead>
