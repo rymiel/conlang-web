@@ -181,7 +181,7 @@ export interface BaseSiteDefinition {
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
   /** The pipelines the site's own code runs by name, which the Pipelines editor previews as entry points. */
   readonly entryPoints?: readonly string[];
-  /** Additional inputs which can be used for  */
+  /** Additional inputs which can be used for pipeline previewing */
   readonly usePipelineInputs?: () => PipelineInputs;
   /** Keywords the site adds to the search syntax, after the built-in ones. */
   readonly searchKeywords?: readonly SearchKeyword[];
