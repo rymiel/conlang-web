@@ -12,7 +12,7 @@ import { type Plugin } from "unified";
 import { useData, useRelated, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { WORD_LINK } from "../site/links";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { GlossEmbed } from "./gloss";
 
 interface Missing extends Literal {
@@ -40,7 +40,7 @@ function glossHashes(value: string): string[] {
 const ESCAPED_BRACKET = "\uE000";
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 
-type LinkTarget = Pick<FullEntry, "hash" | "link" | "disp">;
+type LinkTarget = Pick<Entry, "hash" | "link" | "disp">;
 type Dictionaries = ReadonlyMap<LanguageId, readonly LinkTarget[]>;
 
 function isLanguageId(id: string): id is LanguageId {

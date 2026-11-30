@@ -33,11 +33,11 @@ import { canSaveSection, emptySection, SectionForm, UnknownSection } from "../co
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
 import { canSaveWord, WORD_FORM_KEYS, WordForm } from "../components/wordForm";
-import { Meaning, SectionContent, WordPageHeader } from "../components/wordView";
+import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
 import { allSections, SECTION_KINDS, sectionKind, SectionTitle } from "../site/sections";
-import { FullEntry, FullMeaning, MeaningFields } from "../site/types";
+import { Entry, Meaning, MeaningFields } from "../site/types";
 import { plural, sameFields, uri } from "../util";
 
 function showStored(value: unknown): ReactNode {
@@ -45,7 +45,7 @@ function showStored(value: unknown): ReactNode {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-function blockExists(entry: FullEntry, block: string | undefined, adding: Adding | null): boolean {
+function blockExists(entry: Entry, block: string | undefined, adding: Adding | null): boolean {
   if (block === undefined || block === "word" || block === "arrange") return true;
   if (block === "add") {
     if (adding === null) return false;
@@ -71,7 +71,7 @@ function useAdding(): Adding | null {
   return open === "add" && to !== null && kind !== null ? { to, kind } : null;
 }
 
-function HeaderView({ entry }: { entry: FullEntry }) {
+function HeaderView({ entry }: { entry: Entry }) {
   const { config } = useData();
   const { HeaderDetails } = useSite();
   return <>
@@ -93,7 +93,7 @@ function HeaderView({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-function HeaderForm({ entry }: { entry: FullEntry }) {
+function HeaderForm({ entry }: { entry: Entry }) {
   const site = useSite();
   const initial = clientFields(entry.stored);
   const [draft, setDraft] = useState(initial);
@@ -113,13 +113,13 @@ function HeaderForm({ entry }: { entry: FullEntry }) {
   </BlockForm>;
 }
 
-function HeaderBlock({ entry }: { entry: FullEntry }) {
+function HeaderBlock({ entry }: { entry: Entry }) {
   return <EditBlock id="word" view={<HeaderView entry={entry} />}>
     <HeaderForm entry={entry} />
   </EditBlock>;
 }
 
-function MeaningEditForm({ to, existing, index }: { to?: string; existing?: FullMeaning; index: number }) {
+function MeaningEditForm({ to, existing, index }: { to?: string; existing?: Meaning; index: number }) {
   const { api } = useSite();
   const initial: MeaningFields = existing === undefined ? { eng: "" } : clientFields(existing);
   const [draft, setDraft] = useState(initial);
@@ -176,7 +176,7 @@ function SectionEditForm({
   existing,
   title,
 }: {
-  entry: FullEntry;
+  entry: Entry;
   to?: string;
   existing?: ApiSection;
   title: string;
@@ -223,14 +223,14 @@ function SectionEditForm({
   </BlockForm>;
 }
 
-function SectionBlock({ entry, section }: { entry: FullEntry; section: ApiSection }) {
+function SectionBlock({ entry, section }: { entry: Entry; section: ApiSection }) {
   const view = <SectionContent entry={entry} section={section} links={false} />;
   return <EditBlock id={section.hash} view={view}>
     <SectionEditForm entry={entry} existing={section} title={section.title} />
   </EditBlock>;
 }
 
-function AddSection({ entry, to }: { entry: FullEntry; to: string }) {
+function AddSection({ entry, to }: { entry: Entry; to: string }) {
   const { openBlock } = useEditSession();
   const adding = useAdding();
 
@@ -256,14 +256,14 @@ function AddSection({ entry, to }: { entry: FullEntry; to: string }) {
   />;
 }
 
-function MeaningItem({ entry, meaning, index }: { entry: FullEntry; meaning: FullMeaning; index: number }) {
+function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {
   return <li>
     <EditBlock
       id={meaning.hash}
       view={
         <div className="edit-meaning-view">
           <span>{index + 1}.</span>
-          <Meaning prefix={meaning.prefix} eng={meaning.eng} />
+          <MeaningText prefix={meaning.prefix} eng={meaning.eng} />
         </div>
       }
     >
@@ -276,7 +276,7 @@ function MeaningItem({ entry, meaning, index }: { entry: FullEntry; meaning: Ful
   </li>;
 }
 
-function Meanings({ entry }: { entry: FullEntry }) {
+function Meanings({ entry }: { entry: Entry }) {
   const { openBlock } = useEditSession();
   const adding = useAdding();
   const addingMeaning = adding !== null && adding.kind === "meaning" && adding.to === entry.hash;
@@ -297,7 +297,7 @@ function Meanings({ entry }: { entry: FullEntry }) {
   </div>;
 }
 
-function Details({ entry }: { entry: FullEntry }) {
+function Details({ entry }: { entry: Entry }) {
   const { generatedFields, wordFormKeys } = useSite();
   const edited: readonly string[] = [...WORD_FORM_KEYS, ...wordFormKeys];
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
@@ -334,7 +334,7 @@ function Details({ entry }: { entry: FullEntry }) {
   </HTMLTable>;
 }
 
-function DeleteEntry({ entry }: { entry: FullEntry }) {
+function DeleteEntry({ entry }: { entry: Entry }) {
   const { config } = useData();
   const remove = useDeleteRecord(uri`/word/${entry.hash}`, "/");
   const sections = allSections(entry).length;
@@ -351,7 +351,7 @@ function DeleteEntry({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-function EditPageContent({ entry }: { entry: FullEntry }) {
+function EditPageContent({ entry }: { entry: Entry }) {
   const { open, openBlock, close } = useEditSession();
   const adding = useAdding();
   const [arrival] = useState(open);

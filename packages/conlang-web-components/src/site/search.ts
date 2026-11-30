@@ -6,7 +6,7 @@ import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseQuery, type QueryTerm } from "./searchQuery";
 import { SectionTitle } from "./sections";
-import { FullEntry } from "./types";
+import { Entry } from "./types";
 
 /** `typed` in a query also matches `matches`. */
 export type FoldTable = readonly (readonly [typed: string, matches: string])[];
@@ -22,7 +22,7 @@ export interface SearchableEntry {
 }
 
 /** A keyword in the search syntax, such as a site's own. */
-export type SearchKeyword<E = FullEntry> =
+export type SearchKeyword<E = Entry> =
   | {
       readonly names: readonly string[];
       readonly kind: "text";
@@ -610,7 +610,7 @@ function languageKeywords<E extends KeywordEntry>(
   ) as SearchKeywords<E>;
 }
 
-export function useSearchKeywords(entries: readonly FullEntry[]): SearchKeywords<FullEntry> {
+export function useSearchKeywords(entries: readonly Entry[]): SearchKeywords<Entry> {
   const { config } = useData();
   const site = useSite();
   return languageKeywords(entries, config.parts, site.searchKeywords);
@@ -630,7 +630,7 @@ export function useLanguageSearch<E extends SearchableEntry & KeywordEntry>(
 }
 
 /** Searches the entries with the site's keywords and fold table. */
-export function useSearch(entries: readonly FullEntry[]): (query: string) => SearchResult<FullEntry> {
+export function useSearch(entries: readonly Entry[]): (query: string) => SearchResult<Entry> {
   const { config } = useData();
   const site = useSite();
   return useLanguageSearch(entries, config.parts, config.pipelines, site.searchKeywords);

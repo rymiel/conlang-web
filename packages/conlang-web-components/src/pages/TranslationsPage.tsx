@@ -6,9 +6,9 @@ import { TranslationLinks } from "../components/gloss";
 import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { useData } from "../site/context";
 import { useExamples } from "../site/translations";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 
-function Translation({ entry, section, highlighted }: { entry: FullEntry; section: ApiSection; highlighted: boolean }) {
+function Translation({ entry, section, highlighted }: { entry: Entry; section: ApiSection; highlighted: boolean }) {
   const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ function Translation({ entry, section, highlighted }: { entry: FullEntry; sectio
   </dd>;
 }
 
-function Content({ entries, query }: { entries: readonly FullEntry[]; query: string | undefined }) {
+function Content({ entries, query }: { entries: readonly Entry[]; query: string | undefined }) {
   const examples = useExamples(entries);
 
   return <>

@@ -1,4 +1,4 @@
-import { FullEntry, LangConfigData, PipelineInputs, useData } from "@rymiel/conlang-web-components";
+import { Entry, LangConfigData, PipelineInputs, useData } from "@rymiel/conlang-web-components";
 
 import { applyFromSeparatedRoot } from "lang/inflection";
 import { markStress, separateRoot } from "lang/paradigm";
@@ -7,7 +7,7 @@ export interface InflEntry {
   word: string;
   old: boolean;
   form: number;
-  original: FullEntry;
+  original: Entry;
 }
 
 export interface InflForms {
@@ -15,7 +15,7 @@ export interface InflForms {
   readonly byWord: ReadonlyMap<string, readonly InflEntry[]>;
 }
 
-function inflect(entries: readonly FullEntry[], config: LangConfigData): InflForms {
+function inflect(entries: readonly Entry[], config: LangConfigData): InflForms {
   const all: InflEntry[] = [];
   for (const i of entries) {
     if (i.paradigm === null) continue;
@@ -41,9 +41,9 @@ function inflect(entries: readonly FullEntry[], config: LangConfigData): InflFor
   return { all, byWord };
 }
 
-const cache = new WeakMap<readonly FullEntry[], InflForms>();
+const cache = new WeakMap<readonly Entry[], InflForms>();
 
-function getInflForms(entries: readonly FullEntry[], config: LangConfigData): InflForms {
+function getInflForms(entries: readonly Entry[], config: LangConfigData): InflForms {
   let forms = cache.get(entries);
   if (forms === undefined) {
     forms = inflect(entries, config);

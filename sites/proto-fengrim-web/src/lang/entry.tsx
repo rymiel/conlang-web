@@ -1,7 +1,7 @@
 import {
+  Entry,
   EntryStatus,
   FormRow,
-  FullEntry,
   GeneratedField,
   LangWordFields,
   RelatedWordField,
@@ -10,7 +10,7 @@ import {
 
 import { Modern } from "./modern";
 
-export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
+export function generatedFields(entry: Entry): readonly GeneratedField[] {
   return [["mod", Modern[entry.mod]]];
 }
 
@@ -31,7 +31,7 @@ export function queryFields(query: URLSearchParams): Partial<LangWordFields> {
   return fid === null ? {} : { modern: fid };
 }
 
-export function entryStatus(entry: FullEntry): readonly EntryStatus[] {
+export function entryStatus(entry: Entry): readonly EntryStatus[] {
   switch (entry.mod) {
     case Modern.YES:
       return [{ icon: "link", intent: "success", title: "linked to modern word", label: "Linked to modern word" }];

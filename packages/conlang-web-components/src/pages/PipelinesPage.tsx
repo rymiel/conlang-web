@@ -52,7 +52,7 @@ import {
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
-import { FullEntry, PipelineInputs, RowInput } from "../site/types";
+import { Entry, PipelineInputs, RowInput } from "../site/types";
 import { CheckResult, runChecks } from "../site/validation";
 import { plural, sameFields } from "../util";
 
@@ -1058,7 +1058,7 @@ function TryPanel(props: TryPanelProps) {
   </div>;
 }
 
-function buildDefaultPipelineInputs(entries: readonly FullEntry[]): PipelineInputs {
+function buildDefaultPipelineInputs(entries: readonly Entry[]): PipelineInputs {
   return {
     dictionary: {
       name: "Dictionary",

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { KeyValue } from "../config";
 import { useSite } from "./context";
-import { FullEntry } from "./types";
+import { Entry } from "./types";
 
 export function partName(parts: KeyValue, part: string, cls: string | null | undefined): string {
   return (parts[part] ?? part).replace("%", cls ?? "?");
@@ -35,7 +35,7 @@ export function WordLinks<E extends { readonly hash: string; readonly disp: stri
   </>;
 }
 
-export function ScriptCell({ entry }: { entry: FullEntry }) {
+export function ScriptCell({ entry }: { entry: Entry }) {
   const { tag } = useSite();
   return <span className="dual-script">
     <i>{entry.disp}</i>
@@ -43,12 +43,12 @@ export function ScriptCell({ entry }: { entry: FullEntry }) {
   </span>;
 }
 
-export function StatusIcons({ entry }: { entry: FullEntry }) {
+export function StatusIcons({ entry }: { entry: Entry }) {
   const { entryStatus } = useSite();
   return entryStatus(entry).map((s) => <Icon key={s.title} icon={s.icon} intent={s.intent} title={s.title} />);
 }
 
-export function StatusTags({ entry }: { entry: FullEntry }) {
+export function StatusTags({ entry }: { entry: Entry }) {
   const { entryStatus } = useSite();
   return entryStatus(entry).map((s) =>
     s.href !== undefined ? (

@@ -1,15 +1,15 @@
 import { ApiSection } from "../apiTypes";
 import { cached } from "../util";
 import { allSections, SectionTitle } from "./sections";
-import { FullEntry } from "./types";
+import { Entry } from "./types";
 
 export interface Example {
-  readonly entry: FullEntry;
+  readonly entry: Entry;
   readonly nth: number;
   readonly sections: readonly ApiSection[];
 }
 
-export function useExamples(entries: readonly FullEntry[]): readonly Example[] {
+export function useExamples(entries: readonly Entry[]): readonly Example[] {
   return entries.flatMap((e) =>
     e.meanings
       .map((m, mi) => {
@@ -22,13 +22,13 @@ export function useExamples(entries: readonly FullEntry[]): readonly Example[] {
 }
 
 export interface Translation {
-  readonly entry: FullEntry;
+  readonly entry: Entry;
   readonly section: ApiSection;
 }
 
-const translationCache = new WeakMap<readonly FullEntry[], ReadonlyMap<string, Translation>>();
+const translationCache = new WeakMap<readonly Entry[], ReadonlyMap<string, Translation>>();
 
-function indexTranslations(entries: readonly FullEntry[]): ReadonlyMap<string, Translation> {
+function indexTranslations(entries: readonly Entry[]): ReadonlyMap<string, Translation> {
   const index = new Map<string, Translation>();
   for (const entry of entries) {
     for (const section of allSections(entry)) {
@@ -38,6 +38,6 @@ function indexTranslations(entries: readonly FullEntry[]): ReadonlyMap<string, T
   return index;
 }
 
-export function findTranslation(entries: readonly FullEntry[], hash: string): Translation | undefined {
+export function findTranslation(entries: readonly Entry[], hash: string): Translation | undefined {
   return cached(translationCache, entries, () => indexTranslations(entries)).get(hash);
 }

@@ -10,7 +10,7 @@ import { useData, useRelated, useSite } from "../site/context";
 import { shortPartName } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { SIMPLE_SECTIONS } from "../site/sections";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import {
   ExampleUsage,
   linkKey,
@@ -52,7 +52,7 @@ function Example({ usage }: { usage: ExampleUsage }) {
   </li>;
 }
 
-function LanguageMentions({ language, entry }: { language: LanguageId; entry: FullEntry }) {
+function LanguageMentions({ language, entry }: { language: LanguageId; entry: Entry }) {
   const { id } = useSite();
   const loadRelated = useRelated();
   const related = use(loadRelated(language));
@@ -80,7 +80,7 @@ function LanguageMentions({ language, entry }: { language: LanguageId; entry: Fu
   </>;
 }
 
-function OtherLanguages({ entry }: { entry: FullEntry }) {
+function OtherLanguages({ entry }: { entry: Entry }) {
   const { id } = useSite();
   const others = (Object.keys(LANGUAGES) as LanguageId[]).filter((l) => l !== id);
   return others.map((l) => <Suspense key={l} fallback={null}>
@@ -88,7 +88,7 @@ function OtherLanguages({ entry }: { entry: FullEntry }) {
   </Suspense>);
 }
 
-function Usages({ entry }: { entry: FullEntry }) {
+function Usages({ entry }: { entry: Entry }) {
   const { id, language } = useSite();
   const { config } = useData();
   const links = useLinkIndex();

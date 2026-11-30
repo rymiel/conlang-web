@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useSite } from "../site/context";
 import { WordLinks } from "../site/display";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
 import { uri } from "../util";
 import { InlineDescendants, RelatedWord } from "./lineage";
@@ -18,7 +18,7 @@ function DerivationList({ tree }: { tree: readonly Derivation[] }) {
   </ul>;
 }
 
-export function DerivedTerms({ entry }: { entry: FullEntry }) {
+export function DerivedTerms({ entry }: { entry: Entry }) {
   const { id } = useSite();
   const tree = derivedTerms(useLinkIndex(), id, entry);
   if (tree.length === 0) return null;
@@ -30,7 +30,7 @@ export function DerivedTerms({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function LinkWarning({ entry }: { entry: FullEntry }) {
+export function LinkWarning({ entry }: { entry: Entry }) {
   const { id } = useSite();
   const index = useLinkIndex();
   const linking = [...new Map(mentionsOf(index, id, entry).map((m) => [m.entry.hash, m.entry])).values()];

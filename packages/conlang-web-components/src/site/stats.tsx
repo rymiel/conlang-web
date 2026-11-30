@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
-import { FullEntry, LangConfigData, SlotValues, SyllableSlot } from "./types";
+import { Entry, LangConfigData, SlotValues, SyllableSlot } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
 const MISSING_PART = "∅";
@@ -96,7 +96,7 @@ function MatchDialog({
 
   if (match === null) return null;
 
-  const matching: Set<FullEntry> = new Set();
+  const matching: Set<Entry> = new Set();
   for (const entry of entries) {
     for (const syll of syllables(entry.lemma)) {
       if (slotMatches(syll, match)) {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiSection } from "../src/apiTypes";
 import { parseWordLinks } from "../src/site/links";
 import { Example } from "../src/site/translations";
-import { FullEntry } from "../src/site/types";
+import { Entry } from "../src/site/types";
 import {
   Derivation,
   derivedTerms,
@@ -25,8 +25,8 @@ function entry(
   hash: string,
   sections: readonly ApiSection[] = [],
   meanings: readonly (readonly ApiSection[])[] = [],
-): FullEntry {
-  return { hash, sections, meanings: meanings.map((s) => ({ sections: s })) } as unknown as FullEntry;
+): Entry {
+  return { hash, sections, meanings: meanings.map((s) => ({ sections: s })) } as unknown as Entry;
 }
 
 describe("parseWordLinks", () => {
@@ -89,7 +89,7 @@ describe("derivedTerms", () => {
     entry("d", etymology("d", "From [root] + [fengrim:z] + [d] + [missing]")),
   ];
   const index = indexLinks(words, "", "solerian");
-  const hashes = (found: readonly FullEntry[]) => found.map((e) => e.hash);
+  const hashes = (found: readonly Entry[]) => found.map((e) => e.hash);
 
   it("follows etymologies through every level", () => {
     expect(shape(derivedTerms(index, "solerian", entry("root")))).toEqual([["a", [["b", ["c"]]]], ["b", ["c"]], "d"]);
@@ -162,7 +162,7 @@ describe("indexExamples", () => {
   const owner = entry("owner");
   const verb = entry("verb");
   const noun = entry("noun");
-  const words: Record<string, FullEntry[]> = { owner: [owner], verbed: [verb], noun: [noun], nouns: [noun] };
+  const words: Record<string, Entry[]> = { owner: [owner], verbed: [verb], noun: [noun], nouns: [noun] };
   const examples: Example[] = [
     { entry: owner, nth: 2, sections: [section("t1", "translation", "*owner verb-ed noun noun-s\ng\nt")] },
   ];

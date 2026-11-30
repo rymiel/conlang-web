@@ -1,12 +1,12 @@
 import { Tag } from "@blueprintjs/core";
-import { FullEntry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-components";
+import { Entry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import { WordClass } from "./wordClass";
 
 interface Affix {
-  readonly entry: FullEntry;
+  readonly entry: Entry;
   readonly isSuffix: boolean;
   readonly isPrefix: boolean;
   readonly applies: WordClass | undefined;
@@ -19,7 +19,7 @@ const AFFIX_PARTS = {
   adjective: WordClass.Adjective,
 } as const;
 
-function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
+function useAffixes(entries: readonly Entry[]): readonly Affix[] {
   return useMemo(
     () =>
       entries
@@ -39,7 +39,7 @@ function useAffixes(entries: readonly FullEntry[]): readonly Affix[] {
 }
 
 interface TerminalNode {
-  readonly entry: FullEntry;
+  readonly entry: Entry;
 }
 
 interface AffixNode {
@@ -51,10 +51,7 @@ interface AffixNode {
 
 type LookupNode = TerminalNode | AffixNode;
 
-function makeLookup(
-  entries: readonly FullEntry[],
-  affixes: readonly Affix[],
-): (query: string) => readonly LookupNode[] {
+function makeLookup(entries: readonly Entry[], affixes: readonly Affix[]): (query: string) => readonly LookupNode[] {
   const terminalLookup = (q: string, { only }: { only?: WordClass } = {}): TerminalNode[] =>
     entries.filter((i) => i.lemma === q && (only === undefined || i.wordClass === only)).map((e) => ({ entry: e }));
 
@@ -107,7 +104,7 @@ function TreeNode({ node }: { node: LookupNode }) {
   return "children" in node ? <AffixTreeNode node={node} /> : <TerminalTreeNode node={node} />;
 }
 
-function usedTreeEntries(node: LookupNode): FullEntry[] {
+function usedTreeEntries(node: LookupNode): Entry[] {
   if ("children" in node) {
     return [node.affix.entry, ...node.children.flatMap(usedTreeEntries)];
   } else {
@@ -115,7 +112,7 @@ function usedTreeEntries(node: LookupNode): FullEntry[] {
   }
 }
 
-function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Affix[]) {
+function calculateFormsCount(entries: readonly Entry[], affixes: readonly Affix[]) {
   let nouns = 0;
   let verbs = 0;
   let adjs = 0;
@@ -147,7 +144,7 @@ function calculateFormsCount(entries: readonly FullEntry[], affixes: readonly Af
   return `${entries.length} lemmas, ${estimate}+ forms estimated`;
 }
 
-export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
+export function useReverseLookup(entries: readonly Entry[]): ReverseLookup {
   const affixes = useAffixes(entries);
   const lookup = useMemo(() => {
     const tree = makeLookup(entries, affixes);

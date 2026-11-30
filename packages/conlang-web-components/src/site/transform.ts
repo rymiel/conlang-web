@@ -7,7 +7,7 @@ import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
-import { BasicWord, DerivedFields, FullMeaning, LangConfigData, LanguageConfigFunction, Site } from "./types";
+import { BasicWord, DerivedFields, LangConfigData, LanguageConfigFunction, Meaning, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
 export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
@@ -19,7 +19,7 @@ type BaseEntry<W extends AnyApiWord> = Omit<W, "meanings" | "sections"> & {
   link: string;
   index: number;
   stored: W;
-  meanings: FullMeaning[];
+  meanings: Meaning[];
   sections: ApiSection[];
 };
 

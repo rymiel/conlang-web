@@ -1,5 +1,5 @@
 import { Icon } from "@blueprintjs/core";
-import { AnyEntry, FullEntry, FullMeaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
+import { AnyEntry, Entry, Meaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -24,7 +24,7 @@ function Row(props: { [K in RowKey]?: ReactNode }) {
   </>;
 }
 
-function meaning(meanings: FullMeaning[]): string {
+function meaning(meanings: Meaning[]): string {
   return meanings.map((m) => m.eng).join("; ");
 }
 
@@ -37,7 +37,7 @@ function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
 
-function Entry({ from: e, to: m }: { from: FullEntry; to?: AnyEntry }) {
+function EntryRow({ from: e, to: m }: { from: Entry; to?: AnyEntry }) {
   const loading = <span>[ ... ]</span>;
   let target, mto;
   target = mto = loading;
@@ -64,7 +64,7 @@ function Entry({ from: e, to: m }: { from: FullEntry; to?: AnyEntry }) {
   />;
 }
 
-function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
+function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
   const romanize = useRomanize();
   const roman = romanize(e.lemma);
   return <Row
@@ -91,7 +91,7 @@ function EmptyModernEntry({ to: m, status }: { to: AnyEntry; status?: ReactNode 
 }
 
 const ORDER = [Modern.UNKNOWN, Modern.YES, Modern.NO] as const;
-function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly AnyEntry[] }) {
+function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly AnyEntry[] }) {
   return <div className="correspondence">
     {[...proto]
       .sort((a, b) => ORDER.indexOf(a.mod) - ORDER.indexOf(b.mod))
@@ -103,7 +103,7 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
             return <EmptyProtoEntry key={e.hash} from={e} />;
           case Modern.YES: {
             const m = modern.find((m) => m.hash === e.modern);
-            return e.mod == Modern.YES && <Entry key={e.hash} from={e} to={m} />;
+            return e.mod == Modern.YES && <EntryRow key={e.hash} from={e} to={m} />;
           }
         }
       })}

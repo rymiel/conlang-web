@@ -34,7 +34,7 @@ export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   index: number;
   stored: AnyApiWord;
 
-  meanings: FullMeaning[];
+  meanings: Meaning[];
   sections: ApiSection[];
 
   disp: string;
@@ -44,16 +44,16 @@ export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   phonetic: string;
 }
 
-export interface FullEntry extends AnyEntry, LangWordFields, LangEntryFields {
+export interface Entry extends AnyEntry, LangWordFields, LangEntryFields {
   stored: ApiWord;
 }
 
-export interface FullMeaning extends Omit<ApiMeaning, "sections"> {
+export interface Meaning extends Omit<ApiMeaning, "sections"> {
   sections: ApiSection[];
 }
 
 export interface LangData {
-  readonly entries: readonly FullEntry[];
+  readonly entries: readonly Entry[];
   readonly config: LangConfigData;
   readonly refresh: () => Promise<void>;
 }
@@ -72,7 +72,7 @@ export interface LangConfigData extends LangConfigFields {
 
 export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
-export type DerivedFields = Partial<Pick<FullEntry, "disp">> & LangEntryFields;
+export type DerivedFields = Partial<Pick<Entry, "disp">> & LangEntryFields;
 
 /** A word's stored fields, as the client sends them. */
 export type WordFields = Omit<ApiWord, ServerField>;
@@ -85,7 +85,7 @@ export interface WordFormProps {
   readonly value: WordFields;
   readonly onChange: Dispatch<SetStateAction<WordFields>>;
   /** The preview entry, derived from the draft. */
-  readonly entry: FullEntry;
+  readonly entry: Entry;
 }
 
 export type BasicWord = Pick<ApiWord, "lemma" | "part">;
@@ -94,7 +94,7 @@ export type GeneratedField = readonly [name: string, value: ReactNode];
 
 export interface ReverseResult {
   readonly items: readonly ReactNode[];
-  readonly entries: readonly FullEntry[];
+  readonly entries: readonly Entry[];
 }
 
 export interface ReverseLookup {
@@ -157,7 +157,7 @@ export interface BaseSiteDefinition {
   readonly privateMenuLinks: readonly MenuLink[];
   readonly routes?: readonly RouteObject[];
   readonly statsSections: readonly FC[];
-  readonly generatedFields?: (entry: FullEntry) => readonly GeneratedField[];
+  readonly generatedFields?: (entry: Entry) => readonly GeneratedField[];
   /** The site's inputs for its own stored fields, in the word form. */
   readonly WordForm?: FC<WordFormProps>;
   /** The stored keys `WordForm` edits, which Details leaves out. */
@@ -167,13 +167,13 @@ export interface BaseSiteDefinition {
   /** Adjusts the draft after its part changes from `from`. */
   readonly onPartChange?: (draft: WordFields, from: string) => WordFields;
   /** Read-only lines in the edit page's header, never on the word page. */
-  readonly HeaderDetails?: FC<{ entry: FullEntry }>;
+  readonly HeaderDetails?: FC<{ entry: Entry }>;
   /** The site's own fields a new word starts with, from the new page's query. */
   readonly queryFields?: (query: URLSearchParams) => Partial<LangWordFields>;
-  readonly entryStatus?: (entry: FullEntry) => readonly EntryStatus[];
-  readonly EntryContent?: FC<{ entry: FullEntry }>;
+  readonly entryStatus?: (entry: Entry) => readonly EntryStatus[];
+  readonly EntryContent?: FC<{ entry: Entry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;
-  readonly useReverseLookup?: (entries: readonly FullEntry[]) => ReverseLookup;
+  readonly useReverseLookup?: (entries: readonly Entry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
   /** The pipelines the site's own code runs by name, which the Pipelines editor previews as entry points. */
@@ -197,6 +197,6 @@ export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields" |
   readonly deriveEntry: (
     lang: LangConfigData,
     word: ApiWord,
-  ) => Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
-  readonly transformDictionary: (lang: LangConfigData, data: ApiData) => FullEntry[];
+  ) => Pick<Entry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
+  readonly transformDictionary: (lang: LangConfigData, data: ApiData) => Entry[];
 }

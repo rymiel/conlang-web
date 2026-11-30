@@ -5,31 +5,31 @@ import { parseWordLinks } from "./links";
 import { type RelatedLanguage } from "./related";
 import { allSections, SectionTitle } from "./sections";
 import { Example, useExamples } from "./translations";
-import { AnyEntry, FullEntry } from "./types";
+import { AnyEntry, Entry } from "./types";
 
-export interface Mention<E extends AnyEntry = FullEntry> {
+export interface Mention<E extends AnyEntry = Entry> {
   readonly entry: E;
   readonly meaning: number | undefined;
   readonly section: ApiSection;
 }
 
-export interface LinkIndex<E extends AnyEntry = FullEntry> {
+export interface LinkIndex<E extends AnyEntry = Entry> {
   readonly sections: ReadonlyMap<string, readonly Mention<E>[]>;
   readonly docs: ReadonlySet<string>;
 }
 
-export interface Derivation<E extends AnyEntry = FullEntry> {
+export interface Derivation<E extends AnyEntry = Entry> {
   readonly entry: E;
   readonly children: readonly Derivation<E>[];
 }
 
-export interface RootGroup<E extends AnyEntry = FullEntry> {
+export interface RootGroup<E extends AnyEntry = Entry> {
   readonly root: E;
   readonly members: readonly E[];
 }
 
 export interface ExampleUsage {
-  readonly entry: FullEntry;
+  readonly entry: Entry;
   readonly nth: number;
   readonly section: ApiSection;
   readonly segments: ReadonlySet<number>;
@@ -168,11 +168,8 @@ export function markSource(source: string, segments: ReadonlySet<number>): strin
     .join("");
 }
 
-export function indexExamples(
-  examples: readonly Example[],
-  lookup: (word: string) => readonly FullEntry[],
-): ExampleIndex {
-  const cache = new Map<string, readonly FullEntry[]>();
+export function indexExamples(examples: readonly Example[], lookup: (word: string) => readonly Entry[]): ExampleIndex {
+  const cache = new Map<string, readonly Entry[]>();
   const cachedLookup = (word: string) => {
     let found = cache.get(word);
     if (found === undefined) {
@@ -208,9 +205,9 @@ export function indexExamples(
   return index;
 }
 
-const linkCache = new WeakMap<readonly FullEntry[], LinkIndex>();
+const linkCache = new WeakMap<readonly Entry[], LinkIndex>();
 const relatedLinkCache = new WeakMap<readonly AnyEntry[], LinkIndex<AnyEntry>>();
-const exampleCache = new WeakMap<readonly FullEntry[], ExampleIndex>();
+const exampleCache = new WeakMap<readonly Entry[], ExampleIndex>();
 
 export function relatedLinkIndex(related: RelatedLanguage): LinkIndex<AnyEntry> {
   return cached(relatedLinkCache, related.entries, () => indexLinks(related.entries, related.config.docs, related.id));

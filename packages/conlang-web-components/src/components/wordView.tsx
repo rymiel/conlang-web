@@ -3,7 +3,7 @@ import { H2, H4, Icon, IconSize, Tag } from "@blueprintjs/core";
 import { ApiSection } from "../apiTypes";
 import { useSite } from "../site/context";
 import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { TranslationLinks } from "./gloss";
 import { InterlinearGloss, parseInterlinear } from "./interlinear";
 import { Ancestry } from "./lineage";
@@ -22,7 +22,7 @@ export function SectionContent({
   ancestry = false,
   links = true,
 }: {
-  entry: FullEntry;
+  entry: Entry;
   section: ApiSection;
   ancestry?: boolean;
   /** Show the logged-in `[ edit ]` links beside a translation. */
@@ -49,7 +49,7 @@ export function SectionContent({
   }
 }
 
-export function WordPageHeader({ entry }: { entry: FullEntry }) {
+export function WordPageHeader({ entry }: { entry: Entry }) {
   const { tag } = useSite();
   return <>
     <H2>{entry.disp}</H2>
@@ -60,7 +60,7 @@ export function WordPageHeader({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function Transcriptions({ entry }: { entry: FullEntry }) {
+export function Transcriptions({ entry }: { entry: Entry }) {
   return <>
     <span className="word-pronunciation">
       <Phonemic>{entry.phonemic}</Phonemic>
@@ -71,7 +71,7 @@ export function Transcriptions({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function Meaning({ prefix, eng }: { prefix?: string; eng: string }) {
+export function MeaningText({ prefix, eng }: { prefix?: string; eng: string }) {
   return <p>
     {prefix && <i>({prefix}) </i>}
     {eng}

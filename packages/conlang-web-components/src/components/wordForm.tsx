@@ -4,7 +4,7 @@ import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } f
 import { ApiWord } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags, WordLinks } from "../site/display";
-import { FullEntry, LangConfigData, Site, WordFields } from "../site/types";
+import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
 import { Validity } from "./validity";
 import { Transcriptions } from "./wordView";
@@ -17,7 +17,7 @@ export function canSaveWord(site: Site, draft: WordFields): boolean {
 }
 
 /** The entry the draft would make: on top of `entry` when editing one, otherwise with a placeholder hash. */
-function previewEntry(site: Site, lang: LangConfigData, draft: WordFields, entry?: FullEntry): FullEntry {
+function previewEntry(site: Site, lang: LangConfigData, draft: WordFields, entry?: Entry): Entry {
   const stored: ApiWord = {
     hash: entry?.hash ?? "",
     created_at: entry?.created_at ?? "",
@@ -81,7 +81,7 @@ export const WordForm = memo(function WordForm({
   value: WordFields;
   onChange: Dispatch<SetStateAction<WordFields>>;
   /** The entry being edited, if any. */
-  entry?: FullEntry;
+  entry?: Entry;
 }) {
   const site = useSite();
   const { language, tag, onPartChange, draftProblems, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;

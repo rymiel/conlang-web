@@ -1,12 +1,9 @@
-export interface Meaning {
-  prefix?: string;
-  eng: string;
-}
+import { type Meaning } from "./site/types";
 
 interface SortableEntry {
   part: string;
   obsolete?: boolean;
-  meanings: Meaning[];
+  meanings: readonly Pick<Meaning, "eng">[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,7 +1,7 @@
 import { Checkbox, FormGroup, H4, InputGroup, Tag } from "@blueprintjs/core";
 import {
+  Entry,
   FormRow,
-  FullEntry,
   GeneratedField,
   useData,
   WordFields,
@@ -17,11 +17,11 @@ import { VerbInfo } from "components/verbComponents";
 import { FORM_NAMES, formsFromDirect, Irregular } from "./inflection";
 import { markStress, Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
 
-export function generatedFields(entry: FullEntry): readonly GeneratedField[] {
+export function generatedFields(entry: Entry): readonly GeneratedField[] {
   return [["paradigm", entry.paradigm === null ? null : Paradigm[entry.paradigm]]];
 }
 
-export function EntryContent({ entry }: { entry: FullEntry }) {
+export function EntryContent({ entry }: { entry: Entry }) {
   let table;
   if (entry.class === "?") {
     table = <Tag size="large" intent="danger">
@@ -43,7 +43,7 @@ export function EntryContent({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function HeaderDetails({ entry }: { entry: FullEntry }) {
+export function HeaderDetails({ entry }: { entry: Entry }) {
   const names = patternNames(entry.paradigm, entry.class);
   if (names === null || entry.paradigm === null) return null;
   const paradigm = Paradigm[entry.paradigm].toLowerCase();

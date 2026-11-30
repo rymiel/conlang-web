@@ -11,10 +11,9 @@ import {
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { Meaning } from "../dictionary";
 import { useData, useSite } from "../site/context";
 import { useSearch, useSearchKeywords } from "../site/search";
-import { FullEntry } from "../site/types";
+import { Entry, Meaning } from "../site/types";
 import { plural } from "../util";
 import { AnchorButton } from "./button";
 import { SearchHelp } from "./searchHelp";
@@ -26,12 +25,12 @@ export type DictionaryRowValues = {
   readonly [K in DictionaryRowKey]: ReactNode;
 };
 interface DictionaryRowProps extends DictionaryRowValues {
-  entry: FullEntry;
+  entry: Entry;
 }
 
-export type RowRenderer = (entry: FullEntry) => Partial<DictionaryRowValues>;
+export type RowRenderer = (entry: Entry) => Partial<DictionaryRowValues>;
 
-export function Meanings({ meanings }: { meanings: Meaning[] }) {
+export function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
   let toBe = false;
   return meanings.map((m, mi) => {
     let eng = m.eng;
@@ -46,7 +45,7 @@ export function Meanings({ meanings }: { meanings: Meaning[] }) {
   });
 }
 
-export function PartCell({ entry }: { entry: FullEntry }) {
+export function PartCell({ entry }: { entry: Entry }) {
   const { config } = useData();
   const name = config.parts[entry.part];
   const text = entry.class ? `${entry.part}-${entry.class}` : entry.part;
@@ -58,7 +57,7 @@ export function PartCell({ entry }: { entry: FullEntry }) {
   }
 }
 
-function defaultRowValues(e: FullEntry): DictionaryRowValues {
+function defaultRowValues(e: Entry): DictionaryRowValues {
   return {
     index: <span>{e.index}</span>,
     eng: <span>
@@ -135,7 +134,7 @@ function DictionaryHead() {
 }
 
 interface DictionaryListProps {
-  entries: readonly FullEntry[];
+  entries: readonly Entry[];
   row: RowRenderer;
 }
 export function DictionaryList({ entries, row }: DictionaryListProps) {

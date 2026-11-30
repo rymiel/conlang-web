@@ -5,12 +5,12 @@ import { ApiSection } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { findTranslation } from "../site/translations";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { uri } from "../util";
 import { InterlinearGloss, parseInterlinear } from "./interlinear";
 import UserOnly from "./UserOnly";
 
-export function TranslationLinks({ entry, section }: { entry: FullEntry; section: ApiSection }) {
+export function TranslationLinks({ entry, section }: { entry: Entry; section: ApiSection }) {
   return <UserOnly>
     <span className="edit-link">
       [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]

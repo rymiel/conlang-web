@@ -7,7 +7,7 @@ import { Descent, LanguageId } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
 import { RelatedLanguage } from "../site/related";
 import { SectionTitle } from "../site/sections";
-import { AnyEntry, FullEntry } from "../site/types";
+import { AnyEntry, Entry } from "../site/types";
 import { relatedLinkIndex, sharedRoots } from "../site/usages";
 import { RichText } from "./richText";
 
@@ -23,7 +23,7 @@ export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" |
 }
 
 function useRelatives(
-  entry: FullEntry,
+  entry: Entry,
   relations: (id: LanguageId) => readonly Descent[],
   side: "ancestor" | "descendant",
 ): Relative[] {
@@ -53,7 +53,7 @@ function Ancestor({ related, entry }: { related: RelatedLanguage; entry: AnyEntr
   </>;
 }
 
-function Ancestors({ entry, heading }: { entry: FullEntry; heading?: ReactNode }) {
+function Ancestors({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
   const ancestors = useRelatives(entry, ancestryOf, "ancestor");
   if (ancestors.length === 0) return null;
   return <>
@@ -62,13 +62,13 @@ function Ancestors({ entry, heading }: { entry: FullEntry; heading?: ReactNode }
   </>;
 }
 
-export function Ancestry({ entry, heading }: { entry: FullEntry; heading?: ReactNode }) {
+export function Ancestry({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
   return <Suspense fallback={null}>
     <Ancestors entry={entry} heading={heading} />
   </Suspense>;
 }
 
-function DescendantList({ entry }: { entry: FullEntry }) {
+function DescendantList({ entry }: { entry: Entry }) {
   const descendants = useRelatives(entry, descendancyOf, "descendant");
   if (descendants.length === 0) return null;
   return <>
@@ -83,13 +83,13 @@ function DescendantList({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function Descendants({ entry }: { entry: FullEntry }) {
+export function Descendants({ entry }: { entry: Entry }) {
   return <Suspense fallback={null}>
     <DescendantList entry={entry} />
   </Suspense>;
 }
 
-function InlineDescendantList({ entry }: { entry: FullEntry }) {
+function InlineDescendantList({ entry }: { entry: Entry }) {
   const descendants = useRelatives(entry, descendancyOf, "descendant");
   return descendants.map(([related, d]) => <Fragment key={`${related.id}/${d.hash}`}>
     {" → "}
@@ -97,15 +97,15 @@ function InlineDescendantList({ entry }: { entry: FullEntry }) {
   </Fragment>);
 }
 
-export function InlineDescendants({ entry }: { entry: FullEntry }) {
+export function InlineDescendants({ entry }: { entry: Entry }) {
   return <Suspense fallback={null}>
     <InlineDescendantList entry={entry} />
   </Suspense>;
 }
 
-type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, members: readonly FullEntry[]];
+type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, members: readonly Entry[]];
 
-function useRelatedGroups(entry: FullEntry): RelatedGroup[] {
+function useRelatedGroups(entry: Entry): RelatedGroup[] {
   const { id } = useSite();
   const { entries } = useData();
   const loadRelated = useRelated();
@@ -127,7 +127,7 @@ function useRelatedGroups(entry: FullEntry): RelatedGroup[] {
   return groups;
 }
 
-function RelatedTermList({ entry }: { entry: FullEntry }) {
+function RelatedTermList({ entry }: { entry: Entry }) {
   const groups = useRelatedGroups(entry);
   if (groups.length === 0) return null;
   return <>
@@ -147,7 +147,7 @@ function RelatedTermList({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-export function RelatedTerms({ entry }: { entry: FullEntry }) {
+export function RelatedTerms({ entry }: { entry: Entry }) {
   return <Suspense fallback={null}>
     <RelatedTermList entry={entry} />
   </Suspense>;

@@ -1,6 +1,6 @@
 import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
 import {
-  FullEntry,
+  Entry,
   PartsContent,
   SlotValues,
   SyllableContent,
@@ -50,7 +50,7 @@ function RhymeDialog({ match, close }: { match: RhymeMatch | null; close: () => 
 
   if (match === null) return null;
 
-  const map = new Map<string, FullEntry[]>();
+  const map = new Map<string, Entry[]>();
   for (const entry of entries) {
     for (const rhyme of syllables(entry.lemma)) {
       if (rhymeMatches(rhyme, match)) {

@@ -4,7 +4,7 @@ import { ReactNode, useCallback } from "react";
 
 import { useData } from "../site/context";
 import { SearchResult, useSearch } from "../site/search";
-import { AnyEntry, FullEntry } from "../site/types";
+import { AnyEntry, Entry } from "../site/types";
 import { Abbr } from "./interlinear";
 
 const renderEntry: ItemRenderer<AnyEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
@@ -61,7 +61,7 @@ export function EntrySelect<E extends AnyEntry>({
   </Select>;
 }
 
-export function WordSelect({ onSelect, children }: { onSelect: (entry: FullEntry) => void; children: ReactNode }) {
+export function WordSelect({ onSelect, children }: { onSelect: (entry: Entry) => void; children: ReactNode }) {
   const { entries } = useData();
   const search = useSearch(entries);
   return <EntrySelect entries={entries} search={search} onSelect={onSelect}>

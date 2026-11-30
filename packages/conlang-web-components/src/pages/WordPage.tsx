@@ -6,16 +6,16 @@ import { AnchorButton } from "../components/button";
 import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
-import { Meaning, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
+import { MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { useData, useSite } from "../site/context";
 import { partName, shortPartName, StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { uri } from "../util";
 
 const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
 
-function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; highlighted?: boolean }) {
+function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlighted?: boolean }) {
   const { config: lang } = useData();
   const { EntryContent } = useSite();
   const ref = useRef<HTMLHeadingElement | null>(null);
@@ -45,7 +45,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: FullEntry; hig
     </Tag>}
     <ol>
       {entry.meanings.map((m) => <li key={m.hash}>
-        <Meaning prefix={m.prefix} eng={m.eng} />
+        <MeaningText prefix={m.prefix} eng={m.eng} />
         {m.sections.length > 0 && <dl>
           {m.sections.map((s) => <dd key={s.hash}>
             <SectionContent entry={entry} section={s} />

@@ -1,5 +1,5 @@
 import { Button, Tag } from "@blueprintjs/core";
-import { Abbr, FullEntry, ReverseLookup, ReverseResult, useData, WordTransform } from "@rymiel/conlang-web-components";
+import { Abbr, Entry, ReverseLookup, ReverseResult, useData, WordTransform } from "@rymiel/conlang-web-components";
 import { ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -7,7 +7,7 @@ import { FORM_NAMES, POSS_FORMS, POSS_SUFFIXES } from "./inflection";
 import { InflEntry, InflForms, useInflForms } from "./inflEntries";
 import { Paradigm, patternNames } from "./paradigm";
 
-function terminal(entry: FullEntry) {
+function terminal(entry: Entry) {
   let meaning = entry.meanings[0].eng;
   if (entry.meanings.length > 1) {
     meaning += "; ...";
@@ -57,12 +57,12 @@ function poss(original: string, cut: string, form: string, old: boolean, childre
 
 function solerianLookup(
   infl: InflForms,
-  raw: readonly FullEntry[],
+  raw: readonly Entry[],
   includeOld: boolean,
   normalize: WordTransform,
   query: string,
 ): ReverseResult {
-  const found: FullEntry[] = [];
+  const found: Entry[] = [];
   const particles = raw.filter((i) => i.part === "particle");
   const lookup = (q: string, { only, old }: { only?: Paradigm; old?: boolean } = {}): ReactNode[] => {
     const inflMatches = (infl.byWord.get(q) ?? []).filter(
@@ -150,7 +150,7 @@ function calculateFormsCount(infl: readonly InflEntry[]): string {
   return `${infl.length} forms, ${estimate} estimated`;
 }
 
-export function useReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
+export function useReverseLookup(entries: readonly Entry[]): ReverseLookup {
   const [includeOld, setIncludeOld] = useState(false);
   const infl = useInflForms();
   const { config } = useData();

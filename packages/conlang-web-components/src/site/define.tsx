@@ -8,7 +8,7 @@ import { useData } from "./context";
 import { LANGUAGES } from "./languages";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import {
-  FullEntry,
+  Entry,
   LanguageConfig,
   ReverseLookup,
   ReverseResult,
@@ -17,7 +17,7 @@ import {
   ValidationCandidate,
 } from "./types";
 
-function Terminal({ entry }: { entry: FullEntry }) {
+function Terminal({ entry }: { entry: Entry }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
   const tag = entry.obsolete && <Tag intent="danger">obsolete</Tag>;
   return <>
@@ -28,7 +28,7 @@ function Terminal({ entry }: { entry: FullEntry }) {
   </>;
 }
 
-function useDirectReverseLookup(entries: readonly FullEntry[]): ReverseLookup {
+function useDirectReverseLookup(entries: readonly Entry[]): ReverseLookup {
   const lookup = useMemo(
     () =>
       (query: string): ReverseResult => {

@@ -1,10 +1,10 @@
 import { createContext, use, useContext } from "react";
 
 import { type RelatedLoader } from "./related";
-import { FullEntry, LangConfigData, LangData, Site } from "./types";
+import { Entry, LangConfigData, LangData, Site } from "./types";
 
 export interface LoadedData {
-  readonly entries: readonly FullEntry[];
+  readonly entries: readonly Entry[];
   readonly config: LangConfigData;
   readonly etag: string | undefined;
 }

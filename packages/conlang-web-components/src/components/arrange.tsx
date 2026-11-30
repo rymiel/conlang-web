@@ -5,7 +5,7 @@ import { ApiSection } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, textSummary } from "../site/layout";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
-import { FullEntry } from "../site/types";
+import { Entry } from "../site/types";
 import { sameFields, uri } from "../util";
 import { BlockForm, useSaveBlock } from "./editSession";
 import { coalesceInterlinearData, parseInterlinear } from "./interlinear";
@@ -58,7 +58,7 @@ function summary(section: ApiSection, word: (hash: string) => string | undefined
   return textSummary(section.content, word);
 }
 
-export function ArrangeForm({ entry }: { entry: FullEntry }) {
+export function ArrangeForm({ entry }: { entry: Entry }) {
   const { api } = useSite();
   const { entries } = useData();
   const initial = layoutOf(entry);
