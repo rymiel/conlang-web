@@ -1,6 +1,6 @@
 import { Icon } from "@blueprintjs/core";
 import { AnyEntry, Entry, Meaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
-import { ReactNode, use, useMemo } from "react";
+import { ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import { Modern, MODERN } from "lang/modern";
@@ -121,7 +121,7 @@ function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly 
 
 export default function CorrespondencePage() {
   const { entries } = useData();
-  const modern = use(useRelated()("fengrim"))?.entries ?? [];
+  const modern = useRelated("fengrim")?.entries ?? [];
 
   return <div className="page-content">
     <Content proto={entries} modern={modern} />
