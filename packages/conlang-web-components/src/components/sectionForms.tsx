@@ -1,15 +1,4 @@
-import {
-  Button,
-  Checkbox,
-  Classes,
-  H4,
-  InputGroup,
-  Menu,
-  MenuItem,
-  PopoverNext as Popover,
-  Pre,
-  TextArea,
-} from "@blueprintjs/core";
+import { Button, H4, InputGroup, Menu, MenuItem, PopoverNext as Popover, Pre, TextArea } from "@blueprintjs/core";
 import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
 import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
@@ -17,6 +6,7 @@ import { showError, showSuccess } from "../site/toast";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import { RichText } from "./richText";
+import { TelephonePanel } from "./telephoneGame";
 import { WordSelect } from "./wordSelect";
 import { SectionHeading } from "./wordView";
 
@@ -81,6 +71,7 @@ function TextForm({
   onTitleChange,
 }: ContentFormProps & { title: string; onTitleChange: (title: string) => void }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  const [telephone, setTelephone] = useState(false);
 
   useEffect(() => {
     const end = area.current?.value.length ?? 0;
@@ -114,9 +105,26 @@ function TextForm({
       <WordSelect onSelect={(t) => insert(`[${t.hash}] (“${t.meanings[0]?.eng}”)`)}>
         <Button size="small" icon="add" text="Word link" onMouseDown={keepFocus} />
       </WordSelect>
-      <TelephoneGameHelper onSelect={insert} />
+      <Button
+        size="small"
+        icon="chat"
+        text="Telephone game"
+        active={telephone}
+        aria-expanded={telephone}
+        onClick={() => setTelephone((open) => !open)}
+      />
       <KindMenu title={title} onChange={onTitleChange} />
     </div>
+    {telephone && <TelephonePanel
+      onInsert={(text) => {
+        setTelephone(false);
+        insert(text);
+      }}
+      onCancel={() => {
+        setTelephone(false);
+        area.current?.focus();
+      }}
+    />}
     <div className="section-form-preview">
       <RichText text={value} on={on} />
     </div>
@@ -254,50 +262,6 @@ function CopyAs({ lines, hash }: { lines: InterlinearLines; hash?: string }) {
       icon="export"
       endIcon="caret-down"
       text="Copy as"
-      active={isOpen}
-    />}
-  />;
-}
-
-function TelephoneGameHelper({ onSelect }: { onSelect: (s: string) => void }) {
-  const [rein, setRein] = useState(false);
-  const [langName, setLangName] = useState("");
-  const [word, setWord] = useState("");
-  const [author, setAuthor] = useState("");
-  const [link, setLink] = useState("");
-
-  const linkRe = /^.*reddit\.com\/r\/conlangs\/comments\/(\w+)\/biweekly_telephone_game_v3_(\d+)\/(\w+).*$/;
-  const linkSub = link.replace(linkRe, "https://old.reddit.com/r/conlangs/comments/$1/-/$3/?context=10000");
-  const match = link.match(linkRe);
-  const n = match?.[2];
-
-  const authorLink = `https://old.reddit.com/u/${author}`;
-  const base = `${langName} "${word}" by [/u/${author}](${authorLink}), via [Telephone Game #${n}](${linkSub})`;
-  const template = rein
-    ? `Originally from ${base}. Reinterpreted as a native word.`
-    : `From ${base}. Taken as a loanword`;
-
-  return <Popover
-    interactionKind="click"
-    popoverClassName={`${Classes.POPOVER_CONTENT_SIZING} section-form-telephone`}
-    placement="bottom-start"
-    middleware={{ shift: { padding: 16 } }}
-    content={
-      <div>
-        <RichText text={template} />
-        <InputGroup value={langName} onValueChange={setLangName} placeholder="Language name" />
-        <InputGroup value={word} onValueChange={setWord} placeholder="Word" />
-        <InputGroup value={author} onValueChange={setAuthor} placeholder="Author" />
-        <InputGroup value={link} onValueChange={setLink} placeholder="Link" />
-        <Checkbox label="Reinterpret as native" checked={rein} onChange={(e) => setRein(e.currentTarget.checked)} />
-        <Button className={Classes.POPOVER_DISMISS} intent="success" text="Apply" onClick={() => onSelect(template)} />
-      </div>
-    }
-    renderTarget={({ isOpen, ...targetProps }) => <Button
-      {...targetProps}
-      size="small"
-      icon="chat"
-      text="Telephone game"
       active={isOpen}
     />}
   />;

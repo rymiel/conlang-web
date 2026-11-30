@@ -31,13 +31,3 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
-.section-form-telephone .bp6-popover-content {
-  width: min(600px, calc(100vw - 32px));
-}
-
-.section-form-telephone .bp6-popover-content > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
