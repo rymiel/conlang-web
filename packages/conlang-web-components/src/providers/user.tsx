@@ -1,11 +1,13 @@
 import { Button, Classes, InputGroup, Intent, PopoverNext as Popover } from "@blueprintjs/core";
-import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 
+import { onUnauthorized } from "../api";
 import { ApiUser } from "../apiTypes";
 import PendingFieldset from "../components/PendingFieldset";
 import { toastErrors, useAction } from "../site/action";
 import { useSite } from "../site/context";
+import { onReturn, onShared, readShared, serialize, share } from "../site/tabs";
 import { showError } from "../site/toast";
 
 interface UserData {
@@ -20,49 +22,51 @@ export const User = createContext<UserData>({
   },
 });
 
+function parseUser(value: string | null): ApiUser | null {
+  try {
+    return value === null ? null : (JSON.parse(value) as ApiUser | null);
+  } catch {
+    return null;
+  }
+}
+
 export function UserProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<ApiUser | null>(null);
+  const [user, setUser] = useState(() => parseUser(readShared("user")));
   const { api } = useSite();
 
   const update = useCallback(async () => {
     try {
       const u = await api.general<ApiUser | null>("/me");
       setUser(u);
-
-      try {
-        localStorage.setItem("user", JSON.stringify(u));
-      } catch (err) {
-        if (err instanceof DOMException) {
-          showError(new Error(`Failed to sync: ${err.name}: ${err.message}`));
-        } else {
-          throw err;
-        }
-      }
+      share("user", JSON.stringify(u));
     } catch (err) {
       showError(err);
     }
   }, [api]);
 
+  const check = useMemo(() => serialize(update), [update]);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     update();
 
+    // /me renews the session, so this keeps it alive while a tab is open.
     const id = setInterval(() => update(), 1_000 * 60 * 10);
 
     return () => clearInterval(id);
   }, [update]);
 
-  useEffect(() => {
-    const handle = (e: StorageEvent) => {
-      if (e.key === "user" && e.newValue !== null) {
-        const user = JSON.parse(e.newValue) as ApiUser | null;
-        console.log("Synced user:", user);
-        setUser(user);
-      }
-    };
-    addEventListener("storage", handle);
-    return () => removeEventListener("storage", handle);
-  }, []);
+  useEffect(() => onReturn(() => void check.current()), [check]);
+
+  useEffect(() => onUnauthorized(() => void check.current()), [check]);
+
+  useEffect(
+    () =>
+      onShared("user", (value) => {
+        if (value !== null) setUser(parseUser(value));
+      }),
+    [],
+  );
 
   return <User value={{ user, update }}>{children}</User>;
 }

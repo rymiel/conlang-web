@@ -14,6 +14,14 @@ type Body = FormLike | string;
 
 const normalize = (endpoint: string) => (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint);
 
+const unauthorized = new Set<() => void>();
+
+/** Calls `listener` whenever any API request is refused for not being logged in. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorized.add(listener);
+  return () => unauthorized.delete(listener);
+}
+
 const STATUS_TEXT: Readonly<Record<number, string>> = {
   401: "Not logged in",
   403: "Forbidden",
@@ -74,6 +82,7 @@ export class ApiClient {
     const response = await fetch(this.#base + endpoint, { method, body: formBody, headers, credentials: "include" });
     const text = await response.text();
     if (!response.ok) {
+      if (response.status === 401) for (const listener of unauthorized) listener();
       throw new CustomApiError(text || (STATUS_TEXT[response.status] ?? "Request failed"), response.status);
     }
     return JSON.parse(text) as T;
