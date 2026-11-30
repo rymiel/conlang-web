@@ -182,40 +182,41 @@ function SectionEditForm({
   title: string;
 }) {
   const { api } = useSite();
-  const initial = existing?.content ?? emptySection(title);
-  const [content, setContent] = useState(initial);
+  const initial = existing === undefined ? emptySection(title) : { title, content: existing.content };
+  const [draft, setDraft] = useState(initial);
   const [saving, runSave] = useSaveBlock();
   const remove = useDeleteRecord(uri`/section/${existing?.hash ?? ""}`);
 
   const kind = sectionKind(title);
-  const name = (kind?.name ?? title).toLowerCase();
+  const named = existing === undefined ? sectionKind(draft.title) : kind;
+  const name = (named?.name ?? title).toLowerCase();
 
   const save = () =>
     runSave(() => {
-      const data = { ...(existing && clientFields(existing)), title, content };
+      const data = { ...(existing && clientFields(existing)), ...draft };
       return api.lang("/section", "POST", existing === undefined ? { to } : { as: existing.hash }, data);
     });
 
   return <BlockForm
     label={existing === undefined ? `the new ${name}` : `the ${name}`}
-    dirty={content !== initial}
+    dirty={!sameFields(draft, initial)}
     record={existing}
     onSave={kind !== undefined ? save : undefined}
-    canSave={canSaveSection(title, content)}
+    canSave={canSaveSection(draft)}
     saving={saving}
     onDelete={existing && remove.ask}
     deleteText={`Delete ${name}`}
     pending={remove.deleting}
   >
     {kind !== undefined ? (
-      <SectionForm title={title} value={content} onChange={setContent} on={entry.hash} hash={existing?.hash} />
+      <SectionForm value={draft} onChange={setDraft} on={entry.hash} hash={existing?.hash} />
     ) : (
-      <UnknownSection title={title} content={content} />
+      <UnknownSection title={title} content={draft.content} />
     )}
     {existing !== undefined && <ConfirmDelete {...remove.dialog}>
       <p>
         Delete this {name}
-        {title === SectionTitle.TRANSLATION && <>, “{content.split("\n", 1)[0]}”</>}?
+        {title === SectionTitle.TRANSLATION && <>, “{draft.content.split("\n", 1)[0]}”</>}?
       </p>
       {title === SectionTitle.TRANSLATION && <EmbedWarning hash={existing.hash} />}
     </ConfirmDelete>}

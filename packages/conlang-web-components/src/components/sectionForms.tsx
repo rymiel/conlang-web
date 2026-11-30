@@ -12,7 +12,7 @@ import {
 } from "@blueprintjs/core";
 import { Dispatch, ReactNode, SetStateAction, useState } from "react";
 
-import { sectionKind, SectionTitle } from "../site/sections";
+import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
@@ -22,13 +22,18 @@ import { SectionHeading } from "./wordView";
 
 type Setter = Dispatch<SetStateAction<string>>;
 
-/** The content a new section of the kind starts with. */
-export function emptySection(title: string): string {
-  return title === SectionTitle.TRANSLATION ? "\n\n“”" : "";
+export interface SectionFields {
+  title: string;
+  content: string;
 }
 
-/** Whether a section's content is complete enough to save. */
-export function canSaveSection(title: string, content: string): boolean {
+/** The default fields of a section of the given kind. */
+export function emptySection(title: string): SectionFields {
+  return { title, content: title === SectionTitle.TRANSLATION ? "\n\n“”" : "" };
+}
+
+/** Whether a section is complete enough to save. */
+export function canSaveSection({ title, content }: SectionFields): boolean {
   if (title === SectionTitle.TRANSLATION) {
     const [source, , translation] = parseInterlinear(content);
     return source.trim() !== "" && translation.replaceAll(/[“”]/g, "").trim() !== "";
@@ -37,25 +42,44 @@ export function canSaveSection(title: string, content: string): boolean {
 }
 
 interface SectionFormProps {
-  title: string;
-  value: string;
-  onChange: Setter;
+  value: SectionFields;
+  onChange: Dispatch<SetStateAction<SectionFields>>;
   /** The word the section belongs to. */
   on: string;
   /** The saved section's hash, for the docs embed. */
   hash?: string;
 }
 
-/** Controlled form for a section's content. */
-export function SectionForm(props: SectionFormProps) {
-  const kind = sectionKind(props.title);
+interface ContentFormProps {
+  value: string;
+  onChange: Setter;
+  on: string;
+}
+
+/** Controlled form for a section. */
+export function SectionForm({ value, onChange, on, hash }: SectionFormProps) {
+  const kind = sectionKind(value.title);
+  const setContent: Setter = (action) =>
+    onChange((s) => ({ ...s, content: typeof action === "function" ? action(s.content) : action }));
+  const setTitle = (title: string) => onChange((s) => ({ ...s, title }));
+
   return <div className="section-form">
     {kind && <SectionHeading kind={kind} />}
-    {props.title === SectionTitle.TRANSLATION ? <TranslationForm {...props} /> : <TextForm {...props} />}
+    {value.title === SectionTitle.TRANSLATION ? (
+      <TranslationForm value={value.content} onChange={setContent} on={on} hash={hash} />
+    ) : (
+      <TextForm value={value.content} onChange={setContent} on={on} title={value.title} onTitleChange={setTitle} />
+    )}
   </div>;
 }
 
-function TextForm({ value, onChange, on }: SectionFormProps) {
+function TextForm({
+  value,
+  onChange,
+  on,
+  title,
+  onTitleChange,
+}: ContentFormProps & { title: string; onTitleChange: (title: string) => void }) {
   return <>
     <TextArea
       value={value}
@@ -71,6 +95,7 @@ function TextForm({ value, onChange, on }: SectionFormProps) {
         <Button size="small" icon="add" text="Word link" />
       </WordSelect>
       <TelephoneGameHelper onSelect={(t) => onChange((c) => c + t)} />
+      <KindMenu title={title} onChange={onTitleChange} />
     </div>
     <div className="section-form-preview">
       <RichText text={value} on={on} />
@@ -78,7 +103,7 @@ function TextForm({ value, onChange, on }: SectionFormProps) {
   </>;
 }
 
-function TranslationForm({ value, onChange, on, hash }: SectionFormProps) {
+function TranslationForm({ value, onChange, on, hash }: ContentFormProps & { hash?: string }) {
   const lines = parseInterlinear(value);
   const setLine =
     (index: number): Setter =>
@@ -104,6 +129,32 @@ function TranslationForm({ value, onChange, on, hash }: SectionFormProps) {
       <InterlinearGloss data={lines} indent />
     </div>
   </>;
+}
+
+function KindMenu({ title, onChange }: { title: string; onChange: (title: string) => void }) {
+  return <Popover
+    placement="bottom-start"
+    content={
+      <Menu role="listbox" aria-label="Kind">
+        {SIMPLE_SECTIONS.map((k) => <MenuItem
+          key={k.title}
+          roleStructure="listoption"
+          text={k.name}
+          icon={k.icon}
+          selected={k.title === title}
+          onClick={() => onChange(k.title)}
+        />)}
+      </Menu>
+    }
+    renderTarget={({ isOpen, ...targetProps }) => <Button
+      {...targetProps}
+      size="small"
+      icon="exchange"
+      endIcon="caret-down"
+      text="Kind"
+      active={isOpen}
+    />}
+  />;
 }
 
 function interlinearToObsidian(data: InterlinearLines): string {
