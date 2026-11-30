@@ -10,7 +10,7 @@ import {
   Pre,
   TextArea,
 } from "@blueprintjs/core";
-import { Dispatch, ReactNode, SetStateAction, useState } from "react";
+import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
 import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
@@ -80,8 +80,28 @@ function TextForm({
   title,
   onTitleChange,
 }: ContentFormProps & { title: string; onTitleChange: (title: string) => void }) {
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const end = area.current?.value.length ?? 0;
+    area.current?.setSelectionRange(end, end);
+  }, []);
+
+  const insert = (text: string) => {
+    const element = area.current;
+    if (element === null) return;
+    element.focus();
+    // Deprecated, but the only way to edit a text area that the browser's undo history records.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    if (!document.execCommand("insertText", false, text)) {
+      element.setRangeText(text, element.selectionStart, element.selectionEnd, "end");
+      onChange(element.value);
+    }
+  };
+
   return <>
     <TextArea
+      inputRef={area}
       value={value}
       onChange={(e) => onChange(e.currentTarget.value)}
       aria-label="Content"
@@ -91,10 +111,10 @@ function TextForm({
       autoFocus
     />
     <div className="section-form-tools">
-      <WordSelect onSelect={(t) => onChange((c) => `${c}[${t.hash}] (“${t.meanings[0]?.eng}”)`)}>
-        <Button size="small" icon="add" text="Word link" />
+      <WordSelect onSelect={(t) => insert(`[${t.hash}] (“${t.meanings[0]?.eng}”)`)}>
+        <Button size="small" icon="add" text="Word link" onMouseDown={keepFocus} />
       </WordSelect>
-      <TelephoneGameHelper onSelect={(t) => onChange((c) => c + t)} />
+      <TelephoneGameHelper onSelect={insert} />
       <KindMenu title={title} onChange={onTitleChange} />
     </div>
     <div className="section-form-preview">
@@ -102,6 +122,9 @@ function TextForm({
     </div>
   </>;
 }
+
+/** Prevents a click on a button from taking focus from the text area. */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 function TranslationForm({ value, onChange, on, hash }: ContentFormProps & { hash?: string }) {
   const lines = parseInterlinear(value);
