@@ -1,6 +1,6 @@
 import { Icon } from "@blueprintjs/core";
 import { AnyEntry, Entry, Meaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, use, useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import { Modern, MODERN } from "lang/modern";
@@ -37,20 +37,21 @@ function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
 
-function EntryRow({ from: e, to: m }: { from: Entry; to?: AnyEntry }) {
-  const loading = <span>[ ... ]</span>;
-  let target, mto;
-  target = mto = loading;
-  let status = <Icon icon="more" size={20} />;
+function matchStatus(e: Entry, target: string | undefined, roman: string): ReactNode {
+  if (target === undefined) {
+    return <Icon intent="danger" icon="error" size={20} title={`No Fengrim word ${e.modern}`} />;
+  }
+  return target === roman ? (
+    <Icon intent="success" icon="tick" size={20} />
+  ) : (
+    <Icon intent="danger" icon="cross" size={20} />
+  );
+}
+
+function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined }) {
   const romanize = useRomanize();
   const r = lexeme(romanize(e.lemma));
-  if (m) {
-    const t = lexeme(m.lemma);
-    target = <Link to={m.link}>{t}</Link>;
-    status =
-      t === r ? <Icon intent="success" icon="tick" size={20} /> : <Icon intent="danger" icon="cross" size={20} />;
-    mto = meaning(m.meanings);
-  }
+  const t = m && lexeme(m.lemma);
   return <Row
     from={
       <Link to={e.link}>
@@ -59,8 +60,10 @@ function EntryRow({ from: e, to: m }: { from: Entry; to?: AnyEntry }) {
     }
     to={<Phonetic>{e.phonetic}</Phonetic>}
     roman={r}
+    target={m && <Link to={m.link}>{t}</Link>}
+    status={matchStatus(e, t, r)}
     mfrom={meaning(e.meanings)}
-    {...{ target, status, mto }}
+    mto={m && meaning(m.meanings)}
   />;
 }
 
@@ -101,10 +104,8 @@ function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly 
             return <EmptyProtoEntry key={e.hash} from={e} add />;
           case Modern.NO:
             return <EmptyProtoEntry key={e.hash} from={e} />;
-          case Modern.YES: {
-            const m = modern.find((m) => m.hash === e.modern);
-            return e.mod == Modern.YES && <EntryRow key={e.hash} from={e} to={m} />;
-          }
+          case Modern.YES:
+            return <EntryRow key={e.hash} from={e} to={modern.find((m) => m.hash === e.modern)} />;
         }
       })}
     {modern.map(
@@ -120,12 +121,7 @@ function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly 
 
 export default function CorrespondencePage() {
   const { entries } = useData();
-  const loadRelated = useRelated();
-  const [modern, setModern] = useState<readonly AnyEntry[]>([]);
-
-  useEffect(() => {
-    void loadRelated("fengrim").then((related) => related && setModern(related.entries));
-  }, [loadRelated]);
+  const modern = use(useRelated()("fengrim"))?.entries ?? [];
 
   return <div className="page-content">
     <Content proto={entries} modern={modern} />
