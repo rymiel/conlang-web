@@ -13,16 +13,9 @@ import {
 } from "@blueprintjs/core";
 import { PropsWithChildren, StrictMode, Suspense, useContext, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  createBrowserRouter,
-  Link,
-  Outlet,
-  RouterProvider,
-  ScrollRestoration,
-  useMatches,
-  useNavigate,
-} from "react-router-dom";
+import { createBrowserRouter, Link, Outlet, RouterProvider, ScrollRestoration, useMatches } from "react-router-dom";
 
+import { isLocal } from "../api";
 import UserOnly from "../components/UserOnly";
 import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
@@ -90,26 +83,12 @@ function App({ children }: PropsWithChildren) {
   const { language, api } = useSite();
   const [version, setVersion] = useState<string | null>(null);
   const user = useContext(User);
-  const navigate = useNavigate();
   const pageTitle = usePageTitle();
   const title = children ? undefined : pageTitle;
 
   useEffect(() => {
     api.version().then(setVersion).catch(showError);
   }, [api]);
-
-  // Migrate old paths
-  useEffect(() => {
-    if (
-      document.location.pathname === "/" &&
-      document.location.hash.startsWith("#/") &&
-      document.location.search === ""
-    ) {
-      const path = document.location.hash.slice(1);
-      history.replaceState(null, "", path);
-      navigate(path);
-    }
-  }, [navigate]);
 
   return <>
     <title>{title ? `${language} | ${title}` : language}</title>
@@ -154,7 +133,7 @@ export function renderSite(site: Site) {
   ]);
 
   const root = document.getElementById("root")!;
-  if (document.location.hostname === "localhost" || document.location.hostname.startsWith("192.168.")) {
+  if (isLocal()) {
     root.classList.add("localhost");
   }
 

@@ -89,7 +89,7 @@ export function defineSite({
     entryPoints: [...KNOWN_PIPELINES, ...entryPoints],
     language: language.name,
     tag: language.tag,
-    api: createApiClient({ language: language.api }),
+    api: createApiClient(language.api),
     transformConfig: createTransformConfig(languageConfig),
     deriveEntry,
     transformDictionary: (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word)),

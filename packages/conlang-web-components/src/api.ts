@@ -14,13 +14,12 @@ type Body = FormLike | string;
 
 const normalize = (endpoint: string) => (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint);
 
-interface ApiClientConfig {
-  base?: {
-    dev?: string;
-    prod?: string;
-  };
-  language: string;
-}
+const STATUS_TEXT: Readonly<Record<number, string>> = {
+  401: "Not logged in",
+  403: "Forbidden",
+  404: "Not found",
+  500: "Server error",
+};
 
 export class ApiClient {
   #base: string;
@@ -74,16 +73,10 @@ export class ApiClient {
 
     const response = await fetch(this.#base + endpoint, { method, body: formBody, headers, credentials: "include" });
     const text = await response.text();
-
-    try {
-      return JSON.parse(text) as T;
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        throw new CustomApiError(text, response.status);
-      } else {
-        throw error;
-      }
+    if (!response.ok) {
+      throw new CustomApiError(text || (STATUS_TEXT[response.status] ?? "Request failed"), response.status);
     }
+    return JSON.parse(text) as T;
   }
 
   async version(): Promise<string> {
@@ -92,11 +85,14 @@ export class ApiClient {
   }
 }
 
-const DEFAULT_PROD_BASE = "https://solerian-api.rymiel.space";
-export function createApiClient(config: ApiClientConfig): ApiClient {
-  const dev = config.base?.dev ?? `http://${document.location.hostname}:3000`;
-  const prod = config.base?.prod ?? DEFAULT_PROD_BASE;
-  const base =
-    document.location.hostname === "localhost" || document.location.hostname.startsWith("192.168.") ? dev : prod;
-  return new ApiClient({ ...config, base });
+const PROD_BASE = "https://solerian-api.rymiel.space";
+/** Whether the page is served locally, so it uses the dev API. */
+export function isLocal(): boolean {
+  const { hostname } = document.location;
+  return hostname === "localhost" || hostname.startsWith("192.168.");
+}
+
+export function createApiClient(language: string): ApiClient {
+  const base = isLocal() ? `http://${document.location.hostname}:3000` : PROD_BASE;
+  return new ApiClient({ base, language });
 }

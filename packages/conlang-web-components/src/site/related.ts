@@ -22,7 +22,7 @@ export type RelatedLoader = (id: LanguageId) => Promise<RelatedLanguage | null>;
 const transformConfig = createTransformConfig(noLanguageConfig);
 
 function fetchData(id: LanguageId): Promise<ApiData<AnyApiWord>> {
-  return createApiClient({ language: LANGUAGES[id].api }).lang<ApiData<AnyApiWord>>("/data");
+  return createApiClient(LANGUAGES[id].api).lang<ApiData<AnyApiWord>>("/data");
 }
 
 function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLanguage {
@@ -82,7 +82,7 @@ export async function checkRelated(): Promise<void> {
 
 export async function linkAncestor(descent: Descent, ancestor: string, descendant: string): Promise<void> {
   const language = LANGUAGES[descent.ancestor];
-  const api = createApiClient({ language: language.api });
+  const api = createApiClient(language.api);
   const data = await api.lang<ApiData<AnyApiWord>>("/data");
   const word = data.words.find((w) => w.hash === ancestor);
   if (word === undefined) {

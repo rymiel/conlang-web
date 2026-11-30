@@ -44,20 +44,26 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
   d: ApiDictionary<W>,
   derive: (word: W) => T,
 ): (BaseEntry<W> & T)[] {
-  const mMeanings = d.meanings.map((meaning) => {
-    const sections = meaning.sections.map((s) => d.sections.find((j) => j.hash === s)!);
-    return { ...meaning, sections };
-  });
-  const mWords = d.words
-    .map((word) => {
-      const sections = word.sections.map((s) => d.sections.find((j) => j.hash === s)!);
-      const meanings = word.meanings.map((s) => mMeanings.find((j) => j.hash === s)!);
-      return { ...word, ...derive(word), stored: word, sections, meanings };
-    })
+  const sections = new Map(d.sections.map((s) => [s.hash, s]));
+  const meanings = new Map(
+    d.meanings.map((m) => [m.hash, { ...m, sections: m.sections.map((s) => sections.get(s)!) }]),
+  );
+  const words = d.words
+    .map((word) => ({
+      ...word,
+      ...derive(word),
+      stored: word,
+      sections: word.sections.map((s) => sections.get(s)!),
+      meanings: word.meanings.map((m) => meanings.get(m)!),
+    }))
     .sort(entrySort);
-  return mWords.map((word, idx) => {
-    const matching = mWords.filter((j) => j.lemma === word.lemma);
-    const link = matching.length === 1 ? uri`/w/${word.lemma}` : uri`/w/${word.lemma}/${matching.indexOf(word) + 1}`;
+  const homonyms = new Map<string, number>();
+  for (const word of words) homonyms.set(word.lemma, (homonyms.get(word.lemma) ?? 0) + 1);
+  const numbered = new Map<string, number>();
+  return words.map((word, idx) => {
+    const n = (numbered.get(word.lemma) ?? 0) + 1;
+    numbered.set(word.lemma, n);
+    const link = homonyms.get(word.lemma) === 1 ? uri`/w/${word.lemma}` : uri`/w/${word.lemma}/${n}`;
     return { ...word, link, index: idx + 1 };
   });
 }
