@@ -42,6 +42,7 @@ export type {
   SlotValues,
   SyllableSlot,
   MenuLink,
+  PipelineInputs,
   RouteHandle,
   SiteDefinition,
   Site,

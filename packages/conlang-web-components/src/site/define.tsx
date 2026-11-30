@@ -84,6 +84,7 @@ export function defineSite({
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
     searchKeywords: [],
+    usePipelineInputs: () => ({}),
     ...site,
     entryPoints: [...KNOWN_PIPELINES, ...entryPoints],
     language: language.name,

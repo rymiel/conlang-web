@@ -127,6 +127,19 @@ export interface RouteHandle {
 
 export type LanguageConfigFunction = (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
 
+export interface RowInput {
+  readonly key: string;
+  readonly text: string;
+  readonly entry: BasicWord;
+}
+
+export interface PipelineInput {
+  readonly name: string;
+  readonly get: () => readonly RowInput[];
+}
+
+export type PipelineInputs = Readonly<Record<string, PipelineInput>>;
+
 export interface BaseSiteDefinition {
   readonly id: LanguageId;
   readonly deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields;
@@ -155,6 +168,8 @@ export interface BaseSiteDefinition {
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
   /** The pipelines the site's own code runs by name, which the Pipelines editor previews as entry points. */
   readonly entryPoints?: readonly string[];
+  /** Additional inputs which can be used for  */
+  readonly usePipelineInputs?: () => PipelineInputs;
   /** Keywords the site adds to the search syntax, after the built-in ones. */
   readonly searchKeywords?: readonly SearchKeyword[];
 }

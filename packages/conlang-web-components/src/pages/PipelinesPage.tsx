@@ -52,7 +52,7 @@ import {
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
-import { BasicWord, FullEntry } from "../site/types";
+import { FullEntry, PipelineInputs, RowInput } from "../site/types";
 import { CheckResult, runChecks } from "../site/validation";
 import { plural, sameFields } from "../util";
 
@@ -1058,20 +1058,13 @@ function TryPanel(props: TryPanelProps) {
   </div>;
 }
 
-interface RowInput {
-  readonly key: string;
-  readonly text: string;
-  readonly entry: BasicWord;
-}
-
-const PAGE_INPUTS = { dictionary: "Dictionary" } as const;
-type PageInput = keyof typeof PAGE_INPUTS;
-
-function pageInputRows(input: PageInput, entries: readonly FullEntry[]): readonly RowInput[] {
-  switch (input) {
-    case "dictionary":
-      return entries.map((e) => ({ key: e.hash, text: e.lemma, entry: e }));
-  }
+function buildDefaultPipelineInputs(entries: readonly FullEntry[]): PipelineInputs {
+  return {
+    dictionary: {
+      name: "Dictionary",
+      get: () => entries.map((e) => ({ key: e.hash, text: e.lemma, entry: e })),
+    },
+  };
 }
 
 /** One call of the pipeline, or what the row shows in its place. */
@@ -1477,11 +1470,12 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
-  const [pageInput, setPageInput] = useState<PageInput>("dictionary");
+  const [pageInput, setPageInput] = useState<string>("dictionary");
   const [chosenCallers, setChosenCallers] = useState<Named<string | null>>({});
   const [saving, runSave] = useAction();
   const { refresh, entries } = useData();
-  const { api, entryPoints: declared } = useSite();
+  const { api, entryPoints: declared, usePipelineInputs } = useSite();
+  const sitePipelineInputs = usePipelineInputs();
 
   const dirty = !sameConfig(draft, saved);
   const blocker = useBlocker(
@@ -1515,7 +1509,14 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const chosen = current === null ? undefined : chosenCallers[current];
   const caller = chosen !== undefined && callers.includes(chosen) ? chosen : (callers[0] ?? null);
 
-  const rowInputs = useMemo(() => pageInputRows(pageInput, entries), [pageInput, entries]);
+  const pipelineInputs = useMemo(
+    () => ({
+      ...sitePipelineInputs,
+      ...buildDefaultPipelineInputs(entries),
+    }),
+    [entries, sitePipelineInputs],
+  );
+  const rowInputs = useMemo(() => pipelineInputs[pageInput].get(), [pageInput, pipelineInputs]);
   const blocked =
     current === null
       ? null
@@ -1701,9 +1702,9 @@ function Content({ saved }: { saved: PipelinesConfig }) {
             <div className="pipeline-output">
               <div className="pipeline-output-header">
                 <FormGroup inline label="Input" className="pipeline-page-input">
-                  <HTMLSelect value={pageInput} onChange={(e) => setPageInput(e.currentTarget.value as PageInput)}>
-                    {Object.entries(PAGE_INPUTS).map(([value, label]) => <option key={value} value={value}>
-                      {label}
+                  <HTMLSelect value={pageInput} onChange={(e) => setPageInput(e.currentTarget.value)}>
+                    {Object.entries(pipelineInputs).map(([value, { name }]) => <option key={value} value={value}>
+                      {name}
                     </option>)}
                   </HTMLSelect>
                 </FormGroup>
