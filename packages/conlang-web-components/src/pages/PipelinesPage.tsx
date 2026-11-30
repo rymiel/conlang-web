@@ -27,9 +27,11 @@ import reactStringReplace from "react-string-replace";
 import PendingFieldset from "../components/PendingFieldset";
 import { configOrEmpty } from "../config";
 import {
+  CallRecord,
   CHECK_KINDS,
   CheckKind,
   DEFAULT_PIPELINES,
+  entryPoints,
   Flags,
   GROUP_NAME,
   ParsedPipeline,
@@ -50,6 +52,7 @@ import {
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
+import { BasicWord, FullEntry } from "../site/types";
 import { CheckResult, runChecks } from "../site/validation";
 import { plural, sameFields } from "../util";
 
@@ -850,11 +853,12 @@ interface PhraseRun {
   readonly changes: number;
 }
 
+function phraseWords(phrase: string): string[] {
+  return phrase.split(" ").filter((w) => w !== "");
+}
+
 function runPhrase(set: PipelineSet, name: string, phrase: string, flags: Flags): PhraseRun {
-  const runs = phrase
-    .split(" ")
-    .filter((w) => w !== "")
-    .map((w) => runWord(set, name, w, flags));
+  const runs = phraseWords(phrase).map((w) => runWord(set, name, w, flags));
   return {
     pipeline: name,
     runs,
@@ -1057,76 +1061,119 @@ function TryPanel(props: TryPanelProps) {
 interface RowInput {
   readonly key: string;
   readonly text: string;
+  readonly entry: BasicWord;
 }
+
+const PAGE_INPUTS = { dictionary: "Dictionary" } as const;
+type PageInput = keyof typeof PAGE_INPUTS;
+
+function pageInputRows(input: PageInput, entries: readonly FullEntry[]): readonly RowInput[] {
+  switch (input) {
+    case "dictionary":
+      return entries.map((e) => ({ key: e.hash, text: e.lemma, entry: e }));
+  }
+}
+
+/** One call of the pipeline, or what the row shows in its place. */
+type SubRow =
+  | { readonly kind: "run"; readonly run: PhraseRun }
+  | { readonly kind: "callerError"; readonly run: PhraseRun }
+  | { readonly kind: "notCalled" };
 
 interface ResultRow {
   readonly key: string;
   readonly word: string;
-  readonly input: PhraseRun | null;
-  readonly output: PhraseRun | null;
+  readonly subs: readonly SubRow[];
+  /** The caller's result, for a step. */
+  readonly end?: string | null;
 }
 
-function runRow(
-  set: PipelineSet,
-  name: string,
-  source: string | null,
-  { key, text: word }: RowInput,
-  flags: Flags,
-): ResultRow {
-  const input = source === null ? null : runPhrase(set, source, word, flags);
-  const text = input === null ? word : input.end;
-  const output = text === null ? null : runPhrase(set, name, text, flags);
-  return { key, word, input, output };
+function callRun(name: string, call: CallRecord): PhraseRun {
+  const run = { word: call.input, trace: { result: call.output, steps: call.steps }, end: call.output, error: null };
+  return { pipeline: name, runs: [run], end: call.output, changes: call.steps.length };
 }
 
-function shownRun(row: ResultRow): PhraseRun {
-  return row.output ?? row.input!;
-}
-
-function changesLabel(row: ResultRow): ReactNode {
-  const run = shownRun(row);
-  if (run.end === null) {
-    return <span className="pipeline-error">{row.output === null ? `error in ${run.pipeline}` : "error"}</span>;
+function runRow(set: PipelineSet, name: string, caller: string | null, row: RowInput, flags: Flags): ResultRow {
+  const { key, text } = row;
+  if (caller === null) return { key, word: text, subs: [{ kind: "run", run: runPhrase(set, name, text, flags) }] };
+  const subs: SubRow[] = [];
+  const ends: string[] = [];
+  try {
+    for (const word of phraseWords(text)) {
+      const run = set.calls(caller, name, word, flags);
+      ends.push(run.result);
+      subs.push(...run.calls.map((c) => ({ kind: "run" as const, run: callRun(name, c) })));
+    }
+  } catch {
+    return { key, word: text, subs: [{ kind: "callerError", run: runPhrase(set, caller, text, flags) }], end: null };
   }
-  return run.changes === 0 ? <i>no changes</i> : plural(run.changes, "change");
+  return { key, word: text, subs: subs.length === 0 ? [{ kind: "notCalled" }] : subs, end: ends.join(" ") };
+}
+
+function rowKey(row: ResultRow): string {
+  return JSON.stringify([row.subs.map((s) => [s.kind, s.kind === "notCalled" ? "" : phraseKey(s.run)]), row.end]);
+}
+
+function callCount(row: ResultRow): number {
+  return row.subs.filter((s) => s.kind === "run").length;
+}
+
+function hasChanges(row: ResultRow): boolean {
+  return row.subs.some(
+    (s) => s.kind === "callerError" || (s.kind === "run" && (s.run.end === null || s.run.changes > 0)),
+  );
+}
+
+function subInput(sub: SubRow): string | null {
+  return sub.kind === "run" ? sub.run.runs[0].word : null;
+}
+
+function changesLabel(sub: SubRow & { run: PhraseRun }): ReactNode {
+  if (sub.kind === "callerError") return <span className="pipeline-error">error in {sub.run.pipeline}</span>;
+  if (sub.run.end === null) return <span className="pipeline-error">error</span>;
+  return sub.run.changes === 0 ? <i>no changes</i> : plural(sub.run.changes, "change");
 }
 
 interface ChangesLinkProps {
-  row: ResultRow;
+  sub: SubRow;
   set: PipelineSet;
   onCall: (name: string) => void;
 }
-function ChangesLink({ row, set, onCall }: ChangesLinkProps) {
-  const run = shownRun(row);
-  if (run.end !== null && run.changes === 0) return <i className={Classes.TEXT_MUTED}>no changes</i>;
+function ChangesLink({ sub, set, onCall }: ChangesLinkProps) {
+  if (sub.kind === "notCalled") return <i className={Classes.TEXT_MUTED}>not called</i>;
+  if (sub.run.end !== null && sub.run.changes === 0) return <i className={Classes.TEXT_MUTED}>no changes</i>;
   return <Popover
     interactionKind="click"
     placement="top-end"
     popoverClassName="pipeline-popover"
-    content={<PhraseTrace run={run} set={set} onCall={onCall} />}
+    content={<PhraseTrace run={sub.run} set={set} onCall={onCall} />}
   >
-    <a>{changesLabel(row)}</a>
+    <a>{changesLabel(sub)}</a>
   </Popover>;
 }
 
 interface DiffLinkProps {
-  saved: ResultRow;
-  draft: ResultRow;
+  saved: SubRow;
+  draft: SubRow;
   savedSet: PipelineSet;
   draftSet: PipelineSet;
   onCall: (name: string) => void;
 }
 function DiffLink({ saved, draft, savedSet, draftSet, onCall }: DiffLinkProps) {
-  const savedRun = shownRun(saved);
-  const draftRun = shownRun(draft);
+  if (saved.kind === "notCalled" || draft.kind === "notCalled") {
+    return <Compared
+      before={<ChangesLink sub={saved} set={savedSet} onCall={onCall} />}
+      after={<ChangesLink sub={draft} set={draftSet} onCall={onCall} />}
+    />;
+  }
   return <Popover
     interactionKind="click"
     placement="top-end"
     popoverClassName="pipeline-popover"
     content={
       <DiffColumns
-        saved={<PhraseTrace run={savedRun} set={savedSet} onCall={onCall} />}
-        draft={<PhraseTrace run={draftRun} set={draftSet} onCall={onCall} />}
+        saved={<PhraseTrace run={saved.run} set={savedSet} onCall={onCall} />}
+        draft={<PhraseTrace run={draft.run} set={draftSet} onCall={onCall} />}
       />
     }
   >
@@ -1137,9 +1184,12 @@ function DiffLink({ saved, draft, savedSet, draftSet, onCall }: DiffLinkProps) {
   </Popover>;
 }
 
-function Result({ run }: { run: PhraseRun | null }) {
-  if (run === null) return null;
-  return run.end ?? <span className="pipeline-error">?</span>;
+function Result({ end }: { end: string | null }) {
+  return end ?? <span className="pipeline-error">?</span>;
+}
+
+function SubResult({ sub }: { sub: SubRow }) {
+  return sub.kind === "run" ? <Result end={sub.run.end} /> : null;
 }
 
 function Compared({ before, after }: { before: ReactNode; after: ReactNode }) {
@@ -1149,68 +1199,135 @@ function Compared({ before, after }: { before: ReactNode; after: ReactNode }) {
   </>;
 }
 
+function SameOrCompared({ before, after, same }: { before: ReactNode; after: ReactNode; same: boolean }) {
+  return same ? after : <Compared before={before} after={after} />;
+}
+
+interface SubCellsProps {
+  sub: SubRow;
+  step: boolean;
+  set: PipelineSet;
+  className?: string;
+  onCall: (name: string) => void;
+}
+function SubCells({ sub, step, set, className, onCall }: SubCellsProps) {
+  return <>
+    {step && <td className={className}>{subInput(sub)}</td>}
+    <td className={className}>
+      <ChangesLink sub={sub} set={set} onCall={onCall} />
+    </td>
+    <td className={className}>
+      <SubResult sub={sub} />
+    </td>
+  </>;
+}
+
+interface DiffCellsProps {
+  saved: SubRow | null;
+  draft: SubRow | null;
+  step: boolean;
+  savedSet: PipelineSet;
+  draftSet: PipelineSet;
+  onCall: (name: string) => void;
+}
+function DiffCells({ saved, draft, step, savedSet, draftSet, onCall }: DiffCellsProps) {
+  if (saved === null) return <SubCells sub={draft!} step={step} set={draftSet} onCall={onCall} />;
+  if (draft === null) {
+    return <SubCells sub={saved} step={step} set={savedSet} className="pipeline-saved" onCall={onCall} />;
+  }
+  return <>
+    {step && <td>
+      <SameOrCompared before={subInput(saved)} after={subInput(draft)} same={subInput(saved) === subInput(draft)} />
+    </td>}
+    <td>
+      <DiffLink saved={saved} draft={draft} savedSet={savedSet} draftSet={draftSet} onCall={onCall} />
+    </td>
+    <td>
+      <Compared before={<SubResult sub={saved} />} after={<SubResult sub={draft} />} />
+    </td>
+  </>;
+}
+
+/** Saved and draft calls side by side when there are as many of each, otherwise the saved ones first. */
+function pairSubs(saved: ResultRow, draft: ResultRow): [SubRow | null, SubRow | null][] {
+  if (saved.subs.length === draft.subs.length) return saved.subs.map((s, i) => [s, draft.subs[i]]);
+  return [...saved.subs.map((s): [SubRow, null] => [s, null]), ...draft.subs.map((d): [null, SubRow] => [null, d])];
+}
+
+interface RowGroupProps {
+  word: string;
+  odd: boolean;
+  lines: readonly ReactNode[];
+  end?: ReactNode;
+}
+function RowGroup({ word, odd, lines, end }: RowGroupProps) {
+  const classes = (i: number) =>
+    [odd && "pipeline-results-odd", i > 0 && "pipeline-results-subrow"].filter(Boolean).join(" ") || undefined;
+  return lines.map((cells, i) => <tr key={i} className={classes(i)}>
+    {i === 0 && <td rowSpan={lines.length} className="pipeline-results-word">
+      {word}
+    </td>}
+    {cells}
+    {i === 0 && end !== undefined && <td rowSpan={lines.length}>{end}</td>}
+  </tr>);
+}
+
 interface ResultsTableProps {
   inputs: readonly RowInput[];
   set: PipelineSet;
   savedSet: PipelineSet | null;
   name: string;
-  source: string | null;
-  pipelines: Named<string>;
-  setSource: (value: string) => void;
+  caller: string | null;
+  callers: readonly (string | null)[];
+  setCaller: (value: string) => void;
   flags: Flags;
   note: string | null;
   onCall: (name: string) => void;
 }
 const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
-  const { inputs, set, savedSet, name, source, pipelines, setSource, flags, note, onCall } = props;
+  const { inputs, set, savedSet, name, caller, callers, setCaller, flags, note, onCall } = props;
+  const step = caller !== null;
   const [ignoreNoChanges, setIgnoreNoChanges] = useState(false);
   const [limit, setLimit] = useState(PAGE_ROWS);
-  const [limitFor, setLimitFor] = useState({ inputs, name });
-  if (limitFor.inputs !== inputs || limitFor.name !== name) {
-    setLimitFor({ inputs, name });
+  const [limitFor, setLimitFor] = useState({ inputs, name, caller });
+  if (limitFor.inputs !== inputs || limitFor.name !== name || limitFor.caller !== caller) {
+    setLimitFor({ inputs, name, caller });
     setLimit(PAGE_ROWS);
   }
 
   const rows = useMemo(
-    () => inputs.map((i) => runRow(set, name, source, i, flags)),
-    [inputs, set, name, source, flags],
+    () => inputs.map((i) => runRow(set, name, caller, i, flags)),
+    [inputs, set, name, caller, flags],
   );
   const savedRows = useMemo(
-    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, source, i, flags))),
-    [inputs, savedSet, name, source, flags],
+    () => (savedSet === null ? null : inputs.map((i) => runRow(savedSet, name, caller, i, flags))),
+    [inputs, savedSet, name, caller, flags],
   );
-  const differing = useMemo(
-    () =>
-      savedRows === null
-        ? null
-        : rows
-            .map((draft, i) => ({ draft, saved: savedRows[i] }))
-            .filter(
-              ({ draft, saved }) =>
-                phraseKey(draft.input) !== phraseKey(saved.input) ||
-                phraseKey(draft.output) !== phraseKey(saved.output),
-            ),
-    [rows, savedRows],
-  );
+  const comparison = useMemo(() => {
+    if (savedRows === null) return null;
+    const pairs = rows.map((draft, i) => ({ draft, saved: savedRows[i] }));
+    const differing = pairs.filter(({ draft, saved }) => rowKey(draft) !== rowKey(saved));
+    const count = ({ draft, saved }: { draft: ResultRow; saved: ResultRow }) =>
+      step ? Math.max(callCount(draft), callCount(saved)) : 1;
+    const sum = (list: typeof pairs) => list.reduce((n, p) => n + count(p), 0);
+    return { differing, changed: sum(differing), total: sum(pairs) };
+  }, [rows, savedRows, step]);
 
-  const visible = ignoreNoChanges
-    ? rows.filter((r) => r.output === null || r.output.end === null || r.output.changes > 0)
-    : rows;
-  const total = (differing ?? visible).length;
+  const visible = ignoreNoChanges ? rows.filter(hasChanges) : rows;
+  const total = (comparison?.differing ?? visible).length;
+  const unit = step ? "input" : "word";
+  const through = step ? ` through ${caller}` : "";
 
   return <div className="pipeline-results">
     <div className="pipeline-results-controls">
-      <FormGroup inline label="Input" className="pipeline-results-input">
-        <HTMLSelect value={source ?? ""} onChange={(e) => setSource(e.currentTarget.value)}>
-          <option value="">Dictionary</option>
-          {Object.keys(pipelines)
-            .filter((n) => n !== name)
-            .map((n) => <option key={n} value={n}>
-              Output of {n}
-            </option>)}
+      {(callers.length > 1 || step) && <FormGroup inline label="Caller" className="pipeline-results-input">
+        <HTMLSelect value={caller ?? ""} onChange={(e) => setCaller(e.currentTarget.value)}>
+          {callers.map((c) => <option key={c ?? ""} value={c ?? ""}>
+            {c ?? "Direct"}
+          </option>)}
         </HTMLSelect>
-      </FormGroup>
-      {differing === null && <Checkbox
+      </FormGroup>}
+      {comparison === null && <Checkbox
         inline
         checked={ignoreNoChanges}
         labelElement={
@@ -1222,51 +1339,58 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
       />}
     </div>
     {note !== null && <p className={Classes.TEXT_MUTED}>{note}</p>}
-    {differing !== null && <p className="pipeline-results-mode">
-      {differing.length === 0
-        ? `None of the ${plural(rows.length, "word")} differ from the saved pipelines.`
-        : `${differing.length} of ${plural(rows.length, "word")} differ from the saved pipelines.`}
+    {comparison !== null && <p className="pipeline-results-mode">
+      {comparison.differing.length === 0
+        ? `None of the ${plural(comparison.total, unit)}${through} differ from the saved pipelines.`
+        : `${comparison.changed} of ${plural(comparison.total, unit)}${through} differ from the saved pipelines.`}
     </p>}
     <div className="pipeline-results-scroll">
-      <HTMLTable compact striped className="pipeline-results-table">
+      <HTMLTable compact className="pipeline-results-table">
         <thead>
           <tr>
             <th>Word</th>
-            {source !== null && <th>{source}</th>}
+            {step && <th>Input</th>}
             <th>Changes</th>
-            <th>Result</th>
+            <th>{step ? "Output" : "Result"}</th>
+            {step && <th>{caller}</th>}
           </tr>
         </thead>
         <tbody>
-          {differing === null
-            ? visible.slice(0, limit).map((row) => <tr key={row.key}>
-                <td>{row.word}</td>
-                {source !== null && <td>
-                  <Result run={row.input} />
-                </td>}
-                <td>
-                  <ChangesLink row={row} set={set} onCall={onCall} />
-                </td>
-                <td>
-                  <Result run={row.output} />
-                </td>
-              </tr>)
-            : differing.slice(0, limit).map(({ saved, draft }) => <tr key={draft.key}>
-                <td>{draft.word}</td>
-                {source !== null && <td>
-                  {saved.input?.end === draft.input?.end ? (
-                    <Result run={draft.input} />
-                  ) : (
-                    <Compared before={<Result run={saved.input} />} after={<Result run={draft.input} />} />
-                  )}
-                </td>}
-                <td>
-                  <DiffLink saved={saved} draft={draft} savedSet={savedSet!} draftSet={set} onCall={onCall} />
-                </td>
-                <td>
-                  <Compared before={<Result run={saved.output} />} after={<Result run={draft.output} />} />
-                </td>
-              </tr>)}
+          {comparison === null
+            ? visible
+                .slice(0, limit)
+                .map((row, i) => <RowGroup
+                  key={row.key}
+                  word={row.word}
+                  odd={i % 2 === 0}
+                  lines={row.subs.map((sub, j) => <SubCells key={j} sub={sub} step={step} set={set} onCall={onCall} />)}
+                  end={step ? <Result end={row.end ?? null} /> : undefined}
+                />)
+            : comparison.differing
+                .slice(0, limit)
+                .map(({ saved, draft }, i) => <RowGroup
+                  key={draft.key}
+                  word={draft.word}
+                  odd={i % 2 === 0}
+                  lines={pairSubs(saved, draft).map(([s, d], j) => <DiffCells
+                    key={j}
+                    saved={s}
+                    draft={d}
+                    step={step}
+                    savedSet={savedSet!}
+                    draftSet={set}
+                    onCall={onCall}
+                  />)}
+                  end={
+                    step ? (
+                      <SameOrCompared
+                        before={<Result end={saved.end ?? null} />}
+                        after={<Result end={draft.end ?? null} />}
+                        same={saved.end === draft.end}
+                      />
+                    ) : undefined
+                  }
+                />)}
         </tbody>
       </HTMLTable>
     </div>
@@ -1302,10 +1426,11 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
-  const [sources, setSources] = useState<Named<string>>({});
+  const [pageInput, setPageInput] = useState<PageInput>("dictionary");
+  const [chosenCallers, setChosenCallers] = useState<Named<string | null>>({});
   const [saving, runSave] = useAction();
   const { refresh, entries } = useData();
-  const { api } = useSite();
+  const { api, entryPoints: declared } = useSite();
 
   const dirty = !sameConfig(draft, saved);
   const blocker = useBlocker(
@@ -1330,10 +1455,16 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
-  const chosen = current === null ? "" : (sources[current] ?? "");
-  const source = chosen !== current && chosen in draft.pipelines ? chosen : null;
+  const points = useMemo(() => entryPoints(set, declared), [set, declared]);
+  const callers = useMemo((): readonly (string | null)[] => {
+    if (current === null) return [];
+    const direct = points.some((p) => p.name === current) ? [null] : [];
+    return [...direct, ...points.filter((p) => p.name !== current && p.reach.has(current)).map((p) => p.name)];
+  }, [points, current]);
+  const chosen = current === null ? undefined : chosenCallers[current];
+  const caller = chosen !== undefined && callers.includes(chosen) ? chosen : (callers[0] ?? null);
 
-  const rowInputs = useMemo(() => entries.map((e) => ({ key: e.hash, text: e.lemma })), [entries]);
+  const rowInputs = useMemo(() => pageInputRows(pageInput, entries), [pageInput, entries]);
   const blocked =
     current === null
       ? null
@@ -1344,14 +1475,15 @@ function Content({ saved }: { saved: PipelinesConfig }) {
           : null;
 
   const selectPipeline = useCallback((name: string) => set.has(name) && setSelected(name), [set]);
-  const setSource = useCallback(
-    (value: string) => current !== null && setSources((all) => ({ ...all, [current]: value })),
+  const setCaller = useCallback(
+    (value: string) =>
+      current !== null && setChosenCallers((all) => ({ ...all, [current]: value === "" ? null : value })),
     [current],
   );
 
   const comparison = ((): { savedSet: PipelineSet | null; note: string | null } => {
     if (current === null || sameSource(saved, draft)) return { savedSet: null, note: null };
-    const missing = [current, ...(source === null ? [] : [source])].find((n) => !savedSet.has(n));
+    const missing = [current, ...(caller === null ? [] : [caller])].find((n) => !savedSet.has(n));
     if (missing !== undefined) {
       return { savedSet: null, note: `Not comparing with the saved pipelines, which have no ${missing}.` };
     }
@@ -1381,7 +1513,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
       ),
     }));
     setEditing((e) => new Set([...e].map((i) => (i === from ? to : i))));
-    setSources((s) =>
+    setChosenCallers((s) =>
       Object.fromEntries(Object.entries(s).map(([k, v]) => [k === from ? to : k, v === from ? to : v])),
     );
     setSelected(to);
@@ -1516,11 +1648,20 @@ function Content({ saved }: { saved: PipelinesConfig }) {
               onCall={(name) => set.has(name) && setSelected(name)}
             />
             <div className="pipeline-output">
-              <FlagsBar
-                flags={flags}
-                flagNames={set.flags}
-                setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
-              />
+              <div className="pipeline-output-header">
+                <FormGroup inline label="Input" className="pipeline-page-input">
+                  <HTMLSelect value={pageInput} onChange={(e) => setPageInput(e.currentTarget.value as PageInput)}>
+                    {Object.entries(PAGE_INPUTS).map(([value, label]) => <option key={value} value={value}>
+                      {label}
+                    </option>)}
+                  </HTMLSelect>
+                </FormGroup>
+                <FlagsBar
+                  flags={flags}
+                  flagNames={set.flags}
+                  setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
+                />
+              </div>
               <TryPanel
                 set={set}
                 savedSet={comparison.savedSet}
@@ -1537,9 +1678,9 @@ function Content({ saved }: { saved: PipelinesConfig }) {
                 set={set}
                 savedSet={comparison.savedSet}
                 name={current}
-                source={source}
-                pipelines={draft.pipelines}
-                setSource={setSource}
+                caller={caller}
+                callers={callers}
+                setCaller={setCaller}
                 flags={flags}
                 note={comparison.note}
                 onCall={selectPipeline}
