@@ -1,8 +1,9 @@
 import { H2, H4, Icon, IconSize, Tag } from "@blueprintjs/core";
 
+import { ApiSection } from "../apiTypes";
 import { useSite } from "../site/context";
 import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
-import { FullEntry, FullSection } from "../site/types";
+import { FullEntry } from "../site/types";
 import { TranslationLinks } from "./gloss";
 import { InterlinearGloss, parseInterlinear } from "./interlinear";
 import { Ancestry } from "./lineage";
@@ -22,7 +23,7 @@ export function SectionContent({
   links = true,
 }: {
   entry: FullEntry;
-  section: FullSection;
+  section: ApiSection;
   ancestry?: boolean;
   /** Show the logged-in `[ edit ]` links beside a translation. */
   links?: boolean;

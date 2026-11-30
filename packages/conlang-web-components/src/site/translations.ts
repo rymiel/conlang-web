@@ -1,11 +1,12 @@
+import { ApiSection } from "../apiTypes";
 import { cached } from "../util";
 import { allSections, SectionTitle } from "./sections";
-import { FullEntry, FullSection } from "./types";
+import { FullEntry } from "./types";
 
 export interface Example {
   readonly entry: FullEntry;
   readonly nth: number;
-  readonly sections: readonly FullSection[];
+  readonly sections: readonly ApiSection[];
 }
 
 export function useExamples(entries: readonly FullEntry[]): readonly Example[] {
@@ -22,7 +23,7 @@ export function useExamples(entries: readonly FullEntry[]): readonly Example[] {
 
 export interface Translation {
   readonly entry: FullEntry;
-  readonly section: FullSection;
+  readonly section: ApiSection;
 }
 
 const translationCache = new WeakMap<readonly FullEntry[], ReadonlyMap<string, Translation>>();

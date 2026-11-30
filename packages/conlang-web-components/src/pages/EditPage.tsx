@@ -12,7 +12,7 @@ import {
 import { ReactNode, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
-import { clientFields } from "../apiTypes";
+import { ApiSection, clientFields } from "../apiTypes";
 import { ArrangeForm } from "../components/arrange";
 import { AnchorButton } from "../components/button";
 import {
@@ -37,7 +37,7 @@ import { Meaning, SectionContent, WordPageHeader } from "../components/wordView"
 import { useData, useSite } from "../site/context";
 import { partName, StatusTags } from "../site/display";
 import { allSections, SECTION_KINDS, sectionKind, SectionTitle } from "../site/sections";
-import { FullEntry, FullMeaning, FullSection, MeaningFields } from "../site/types";
+import { FullEntry, FullMeaning, MeaningFields } from "../site/types";
 import { plural, sameFields, uri } from "../util";
 
 function showStored(value: unknown): ReactNode {
@@ -178,7 +178,7 @@ function SectionEditForm({
 }: {
   entry: FullEntry;
   to?: string;
-  existing?: FullSection;
+  existing?: ApiSection;
   title: string;
 }) {
   const { api } = useSite();
@@ -223,7 +223,7 @@ function SectionEditForm({
   </BlockForm>;
 }
 
-function SectionBlock({ entry, section }: { entry: FullEntry; section: FullSection }) {
+function SectionBlock({ entry, section }: { entry: FullEntry; section: ApiSection }) {
   const view = <SectionContent entry={entry} section={section} links={false} />;
   return <EditBlock id={section.hash} view={view}>
     <SectionEditForm entry={entry} existing={section} title={section.title} />

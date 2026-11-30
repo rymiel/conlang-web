@@ -1,34 +1,29 @@
+import { ApiSection } from "../apiTypes";
 import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseWordLinks } from "./links";
-import { type RelatedEntry, type RelatedLanguage } from "./related";
+import { type RelatedLanguage } from "./related";
 import { allSections, SectionTitle } from "./sections";
 import { Example, useExamples } from "./translations";
-import { FullEntry, FullSection } from "./types";
+import { AnyEntry, FullEntry } from "./types";
 
-export interface IndexedEntry {
-  readonly hash: string;
-  readonly sections: readonly FullSection[];
-  readonly meanings: readonly { readonly sections: readonly FullSection[] }[];
-}
-
-export interface Mention<E extends IndexedEntry = FullEntry> {
+export interface Mention<E extends AnyEntry = FullEntry> {
   readonly entry: E;
   readonly meaning: number | undefined;
-  readonly section: FullSection;
+  readonly section: ApiSection;
 }
 
-export interface LinkIndex<E extends IndexedEntry = FullEntry> {
+export interface LinkIndex<E extends AnyEntry = FullEntry> {
   readonly sections: ReadonlyMap<string, readonly Mention<E>[]>;
   readonly docs: ReadonlySet<string>;
 }
 
-export interface Derivation<E extends IndexedEntry = FullEntry> {
+export interface Derivation<E extends AnyEntry = FullEntry> {
   readonly entry: E;
   readonly children: readonly Derivation<E>[];
 }
 
-export interface RootGroup<E extends IndexedEntry = FullEntry> {
+export interface RootGroup<E extends AnyEntry = FullEntry> {
   readonly root: E;
   readonly members: readonly E[];
 }
@@ -36,7 +31,7 @@ export interface RootGroup<E extends IndexedEntry = FullEntry> {
 export interface ExampleUsage {
   readonly entry: FullEntry;
   readonly nth: number;
-  readonly section: FullSection;
+  readonly section: ApiSection;
   readonly segments: ReadonlySet<number>;
 }
 
@@ -61,13 +56,9 @@ function linkKeys(text: string, language: string): Set<string> {
   return new Set(parseWordLinks(text).map((link) => linkKey(link.language ?? language, link.hash)));
 }
 
-export function indexLinks<E extends IndexedEntry>(
-  entries: readonly E[],
-  docs: string,
-  language: string,
-): LinkIndex<E> {
+export function indexLinks<E extends AnyEntry>(entries: readonly E[], docs: string, language: string): LinkIndex<E> {
   const sections = new Map<string, Mention<E>[]>();
-  const add = (entry: E, meaning: number | undefined, section: FullSection) => {
+  const add = (entry: E, meaning: number | undefined, section: ApiSection) => {
     if (UNINDEXED_SECTIONS.has(section.title)) return;
     for (const key of linkKeys(section.content, language)) {
       let mentions = sections.get(key);
@@ -85,20 +76,20 @@ export function indexLinks<E extends IndexedEntry>(
   return { sections, docs: linkKeys(docs, language) };
 }
 
-export function mentionsOf<E extends IndexedEntry>(
+export function mentionsOf<E extends AnyEntry>(
   index: LinkIndex<E>,
   language: string,
-  entry: Pick<IndexedEntry, "hash">,
+  entry: Pick<AnyEntry, "hash">,
 ): readonly Mention<E>[] {
   return (index.sections.get(linkKey(language, entry.hash)) ?? []).filter((m) => m.entry.hash !== entry.hash);
 }
 
-export function derivedTerms<E extends IndexedEntry>(
+export function derivedTerms<E extends AnyEntry>(
   index: LinkIndex<E>,
   language: string,
-  entry: Pick<IndexedEntry, "hash">,
+  entry: Pick<AnyEntry, "hash">,
 ): Derivation<E>[] {
-  const visit = (from: Pick<IndexedEntry, "hash">, path: ReadonlySet<string>): Derivation<E>[] => {
+  const visit = (from: Pick<AnyEntry, "hash">, path: ReadonlySet<string>): Derivation<E>[] => {
     const seen = new Set<string>();
     const derived: Derivation<E>[] = [];
     for (const { entry, section } of mentionsOf(index, language, from)) {
@@ -111,7 +102,7 @@ export function derivedTerms<E extends IndexedEntry>(
   return visit(entry, new Set([entry.hash]));
 }
 
-export function flattenDerivations<E extends IndexedEntry>(tree: readonly Derivation<E>[]): E[] {
+export function flattenDerivations<E extends AnyEntry>(tree: readonly Derivation<E>[]): E[] {
   const found = new Map<string, E>();
   const visit = (nodes: readonly Derivation<E>[]) => {
     for (const { entry, children } of nodes) {
@@ -123,7 +114,7 @@ export function flattenDerivations<E extends IndexedEntry>(tree: readonly Deriva
   return [...found.values()];
 }
 
-export function etymologyLinks(entry: IndexedEntry, language: string): string[] {
+export function etymologyLinks(entry: AnyEntry, language: string): string[] {
   const hashes = allSections(entry)
     .filter((s) => s.title === SectionTitle.ETYMOLOGY)
     .flatMap((s) => parseWordLinks(s.content))
@@ -132,7 +123,7 @@ export function etymologyLinks(entry: IndexedEntry, language: string): string[] 
   return [...new Set(hashes)];
 }
 
-export function sharedRoots<E extends IndexedEntry>(
+export function sharedRoots<E extends AnyEntry>(
   index: LinkIndex<E>,
   language: string,
   entry: E,
@@ -218,10 +209,10 @@ export function indexExamples(
 }
 
 const linkCache = new WeakMap<readonly FullEntry[], LinkIndex>();
-const relatedLinkCache = new WeakMap<readonly RelatedEntry[], LinkIndex<RelatedEntry>>();
+const relatedLinkCache = new WeakMap<readonly AnyEntry[], LinkIndex<AnyEntry>>();
 const exampleCache = new WeakMap<readonly FullEntry[], ExampleIndex>();
 
-export function relatedLinkIndex(related: RelatedLanguage): LinkIndex<RelatedEntry> {
+export function relatedLinkIndex(related: RelatedLanguage): LinkIndex<AnyEntry> {
   return cached(relatedLinkCache, related.entries, () => indexLinks(related.entries, related.config.docs, related.id));
 }
 

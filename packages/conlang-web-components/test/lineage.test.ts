@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiWord } from "../src/apiTypes";
+import { AnyApiWord } from "../src/apiTypes";
 import { Descent } from "../src/site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants } from "../src/site/lineage";
 
 function word(hash: string, fields: Record<string, unknown> = {}) {
-  const stored = { hash, lemma: hash, part: "N", meanings: [], sections: [], ...fields } as unknown as ApiWord;
+  const stored = { hash, lemma: hash, part: "N", meanings: [], sections: [], ...fields } as unknown as AnyApiWord;
   return { hash, stored };
 }
 

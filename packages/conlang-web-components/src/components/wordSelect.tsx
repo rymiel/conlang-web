@@ -3,12 +3,11 @@ import { ItemListPredicate, ItemRenderer, Select } from "@blueprintjs/select";
 import { ReactNode, useCallback } from "react";
 
 import { useData } from "../site/context";
-import { RelatedEntry } from "../site/related";
 import { SearchResult, useSearch } from "../site/search";
-import { FullEntry } from "../site/types";
+import { AnyEntry, FullEntry } from "../site/types";
 import { Abbr } from "./interlinear";
 
-const renderEntry: ItemRenderer<RelatedEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
+const renderEntry: ItemRenderer<AnyEntry> = (entry, { handleClick, handleFocus, modifiers }) => {
   if (!modifiers.matchesPredicate) {
     return null;
   }
@@ -38,7 +37,7 @@ const renderEntry: ItemRenderer<RelatedEntry> = (entry, { handleClick, handleFoc
 };
 
 /** A picker over any language's entries, searched with `search`. */
-export function EntrySelect<E extends RelatedEntry>({
+export function EntrySelect<E extends AnyEntry>({
   entries,
   search,
   onSelect,

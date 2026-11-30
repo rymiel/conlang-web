@@ -1,21 +1,14 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { ApiSection } from "../apiTypes";
 import { TranslationLinks } from "../components/gloss";
 import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { useData } from "../site/context";
 import { useExamples } from "../site/translations";
-import { FullEntry, FullSection } from "../site/types";
+import { FullEntry } from "../site/types";
 
-function Translation({
-  entry,
-  section,
-  highlighted,
-}: {
-  entry: FullEntry;
-  section: FullSection;
-  highlighted: boolean;
-}) {
+function Translation({ entry, section, highlighted }: { entry: FullEntry; section: ApiSection; highlighted: boolean }) {
   const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {

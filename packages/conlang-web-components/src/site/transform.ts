@@ -1,4 +1,4 @@
-import { ApiConfig, ApiData, ApiWord } from "../apiTypes";
+import { AnyApiWord, ApiConfig, ApiData, ApiSection, ApiWord } from "../apiTypes";
 import { configOrEmpty, DEFAULT_KEY_VALUE } from "../config";
 import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
@@ -7,12 +7,21 @@ import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
-import { BaseEntry, BasicWord, DerivedEntry, DerivedFields, LangConfigData, LanguageConfigFunction } from "./types";
+import { BasicWord, DerivedFields, FullMeaning, LangConfigData, LanguageConfigFunction, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
 export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
 
-type ApiDictionary = Pick<ApiData, "words" | "meanings" | "sections">;
+type ApiDictionary<W extends AnyApiWord> = Pick<ApiData<W>, "words" | "meanings" | "sections">;
+
+/** An entry before the language's derived fields. */
+type BaseEntry<W extends AnyApiWord> = Omit<W, "meanings" | "sections"> & {
+  link: string;
+  index: number;
+  stored: W;
+  meanings: FullMeaning[];
+  sections: ApiSection[];
+};
 
 export function createTransformConfig(languageConfig: LanguageConfigFunction): (config: ApiConfig) => LangConfigData {
   return (config) => {
@@ -31,7 +40,10 @@ export function createTransformConfig(languageConfig: LanguageConfigFunction): (
   };
 }
 
-export function transformEntries<T extends object>(d: ApiDictionary, derive: (word: ApiWord) => T): (BaseEntry & T)[] {
+export function transformEntries<W extends AnyApiWord, T extends object>(
+  d: ApiDictionary<W>,
+  derive: (word: W) => T,
+): (BaseEntry<W> & T)[] {
   const mMeanings = d.meanings.map((meaning) => {
     const sections = meaning.sections.map((s) => d.sections.find((j) => j.hash === s)!);
     return { ...meaning, sections };
@@ -54,7 +66,7 @@ export function createDeriveEntry(
   deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields,
   transcriptionFlags: (word: BasicWord) => Flags,
   language: LanguageInfo,
-): (lang: LangConfigData, word: ApiWord) => DerivedEntry {
+): Site["deriveEntry"] {
   return (lang, word) => {
     const flags = transcriptionFlags(word);
     const phonemic = lang.phonemic(word.lemma, flags);

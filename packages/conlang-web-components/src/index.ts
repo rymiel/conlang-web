@@ -22,10 +22,9 @@ export type {
   OptionalEntryFields,
   LangEntryFields,
   LangConfigFields,
-  BaseEntry,
+  AnyEntry,
   FullEntry,
   FullMeaning,
-  FullSection,
   LangConfigData,
   LangData,
   LanguageConfig,
@@ -52,7 +51,7 @@ export { defineSite } from "./site/define";
 export { partName, shortPartName } from "./site/display";
 export { displayLemma, LANGUAGES, type LanguageId, type LanguageInfo } from "./site/languages";
 export { transformEntries } from "./site/transform";
-export { type RelatedConfig, type RelatedEntry, type RelatedLanguage } from "./site/related";
+export { type RelatedConfig, type RelatedLanguage } from "./site/related";
 export { type SearchKeyword } from "./site/search";
 export { showError, showSuccess } from "./site/toast";
 export { renderSite } from "./site/render";

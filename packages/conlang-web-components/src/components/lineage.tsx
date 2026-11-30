@@ -5,15 +5,15 @@ import { Link } from "react-router-dom";
 import { useData, useRelated, useSite } from "../site/context";
 import { Descent, LanguageId } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
-import { RelatedEntry, RelatedLanguage } from "../site/related";
+import { RelatedLanguage } from "../site/related";
 import { SectionTitle } from "../site/sections";
-import { FullEntry } from "../site/types";
+import { AnyEntry, FullEntry } from "../site/types";
 import { relatedLinkIndex, sharedRoots } from "../site/usages";
 import { RichText } from "./richText";
 
-type Relative = readonly [related: RelatedLanguage, entry: RelatedEntry];
+type Relative = readonly [related: RelatedLanguage, entry: AnyEntry];
 
-export function RelatedWord({ entry }: { entry: Pick<RelatedEntry, "link" | "disp" | "meanings"> }) {
+export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" | "meanings"> }) {
   const gloss = entry.meanings.map((m) => m.eng).join("; ");
   const text = <i>{entry.disp}</i>;
   return <>
@@ -41,7 +41,7 @@ function useRelatives(
   return found;
 }
 
-function Ancestor({ related, entry }: { related: RelatedLanguage; entry: RelatedEntry }) {
+function Ancestor({ related, entry }: { related: RelatedLanguage; entry: AnyEntry }) {
   const etymologies = entry.sections.filter((s) => s.title === SectionTitle.ETYMOLOGY);
   return <>
     <p>
@@ -103,7 +103,7 @@ export function InlineDescendants({ entry }: { entry: FullEntry }) {
   </Suspense>;
 }
 
-type RelatedGroup = readonly [related: RelatedLanguage, root: RelatedEntry, members: readonly FullEntry[]];
+type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, members: readonly FullEntry[]];
 
 function useRelatedGroups(entry: FullEntry): RelatedGroup[] {
   const { id } = useSite();

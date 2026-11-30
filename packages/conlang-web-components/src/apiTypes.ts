@@ -10,7 +10,8 @@ export interface ApiBase {
 
 export interface LangWordFields {}
 
-export interface ApiWord extends ApiBase, LangWordFields {
+/** A stored word of any language, without the current site's own fields. */
+export interface AnyApiWord extends ApiBase {
   lemma: string;
   part: string;
   obsolete?: boolean;
@@ -18,6 +19,8 @@ export interface ApiWord extends ApiBase, LangWordFields {
   meanings: string[];
   sections: string[];
 }
+
+export interface ApiWord extends AnyApiWord, LangWordFields {}
 
 export interface ApiMeaning extends ApiBase {
   eng: string;
@@ -45,8 +48,8 @@ export interface ApiConfig {
   readonly [key: string]: unknown;
 }
 
-export interface ApiData {
-  words: ApiWord[];
+export interface ApiData<W extends AnyApiWord = ApiWord> {
+  words: W[];
   meanings: ApiMeaning[];
   sections: ApiSection[];
   etag?: string;

@@ -3,7 +3,16 @@ import { Dispatch, FC, ReactElement, ReactNode, SetStateAction } from "react";
 import { Params, RouteObject } from "react-router-dom";
 
 import { ApiClient } from "../api";
-import { ApiConfig, ApiData, ApiMeaning, ApiSection, ApiWord, LangWordFields, ServerField } from "../apiTypes";
+import {
+  AnyApiWord,
+  ApiConfig,
+  ApiData,
+  ApiMeaning,
+  ApiSection,
+  ApiWord,
+  LangWordFields,
+  ServerField,
+} from "../apiTypes";
 import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags, PipelineSet } from "../lang/pipeline";
@@ -19,16 +28,15 @@ export interface LangEntryFields extends OptionalEntryFields {}
 
 export interface LangConfigFields {}
 
-export interface BaseEntry extends Omit<ApiWord, "meanings" | "sections"> {
+/** An entry of any language, without the current site's own fields. */
+export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   link: string;
   index: number;
-  stored: ApiWord;
+  stored: AnyApiWord;
 
   meanings: FullMeaning[];
-  sections: FullSection[];
-}
+  sections: ApiSection[];
 
-export interface FullEntry extends BaseEntry, LangEntryFields {
   disp: string;
   /** Phonemic IPA transcription (broad) / ... / */
   phonemic: string;
@@ -36,11 +44,13 @@ export interface FullEntry extends BaseEntry, LangEntryFields {
   phonetic: string;
 }
 
-export interface FullMeaning extends Omit<ApiMeaning, "sections"> {
-  sections: FullSection[];
+export interface FullEntry extends AnyEntry, LangWordFields, LangEntryFields {
+  stored: ApiWord;
 }
 
-export interface FullSection extends ApiSection {}
+export interface FullMeaning extends Omit<ApiMeaning, "sections"> {
+  sections: ApiSection[];
+}
 
 export interface LangData {
   readonly entries: readonly FullEntry[];
@@ -64,12 +74,12 @@ export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Partial<Pick<FullEntry, "disp">> & LangEntryFields;
 
-export type DerivedEntry = Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
-
 /** A word's stored fields, as the client sends them. */
 export type WordFields = Omit<ApiWord, ServerField>;
 
 export type MeaningFields = Omit<ApiMeaning, ServerField>;
+
+export type SectionFields = Omit<ApiSection, ServerField>;
 
 export interface WordFormProps {
   readonly value: WordFields;
@@ -184,6 +194,9 @@ export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields" |
   readonly tag: string;
   readonly api: ApiClient;
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
-  readonly deriveEntry: (lang: LangConfigData, word: ApiWord) => DerivedEntry;
+  readonly deriveEntry: (
+    lang: LangConfigData,
+    word: ApiWord,
+  ) => Pick<FullEntry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
   readonly transformDictionary: (lang: LangConfigData, data: ApiData) => FullEntry[];
 }

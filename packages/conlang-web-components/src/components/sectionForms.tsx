@@ -3,6 +3,7 @@ import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, use
 
 import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
+import { SectionFields } from "../site/types";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import { RichText } from "./richText";
@@ -11,11 +12,6 @@ import { WordSelect } from "./wordSelect";
 import { SectionHeading } from "./wordView";
 
 type Setter = Dispatch<SetStateAction<string>>;
-
-export interface SectionFields {
-  title: string;
-  content: string;
-}
 
 /** The default fields of a section of the given kind. */
 export function emptySection(title: string): SectionFields {

@@ -1,20 +1,18 @@
 import { createApiClient } from "../api";
-import { ApiData, ApiWord, clientFields } from "../apiTypes";
+import { AnyApiWord, ApiData, clientFields } from "../apiTypes";
 import { noLanguageConfig } from "./define";
 import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
 import { linkOf } from "./lineage";
 import { showError } from "./toast";
 import { createTransformConfig, transformEntries } from "./transform";
-import { BaseEntry, FullEntry, LangConfigData } from "./types";
-
-export type RelatedEntry = BaseEntry & Pick<FullEntry, "disp" | "phonemic" | "phonetic">;
+import { AnyEntry, LangConfigData } from "./types";
 
 export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "docs" | "pipelines" | "phonemic" | "phonetic">;
 
 export interface RelatedLanguage {
   readonly id: LanguageId;
   readonly language: LanguageInfo;
-  readonly entries: readonly RelatedEntry[];
+  readonly entries: readonly AnyEntry[];
   readonly config: RelatedConfig;
   readonly etag: string | undefined;
 }
@@ -23,11 +21,11 @@ export type RelatedLoader = (id: LanguageId) => Promise<RelatedLanguage | null>;
 
 const transformConfig = createTransformConfig(noLanguageConfig);
 
-function fetchData(id: LanguageId): Promise<ApiData> {
-  return createApiClient({ language: LANGUAGES[id].api }).lang<ApiData>("/data");
+function fetchData(id: LanguageId): Promise<ApiData<AnyApiWord>> {
+  return createApiClient({ language: LANGUAGES[id].api }).lang<ApiData<AnyApiWord>>("/data");
 }
 
-function transformRelated(id: LanguageId, data: ApiData): RelatedLanguage {
+function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLanguage {
   const language = LANGUAGES[id];
   const config = transformConfig(data.config ?? {});
   const entries = transformEntries(data, (word) => ({
@@ -38,7 +36,7 @@ function transformRelated(id: LanguageId, data: ApiData): RelatedLanguage {
   return { id, language, entries, config, etag: data.etag };
 }
 
-async function settle(id: LanguageId, data: Promise<ApiData>): Promise<RelatedLanguage | null> {
+async function settle(id: LanguageId, data: Promise<ApiData<AnyApiWord>>): Promise<RelatedLanguage | null> {
   try {
     return transformRelated(id, await data);
   } catch (error) {
@@ -85,7 +83,7 @@ export async function checkRelated(): Promise<void> {
 export async function linkAncestor(descent: Descent, ancestor: string, descendant: string): Promise<void> {
   const language = LANGUAGES[descent.ancestor];
   const api = createApiClient({ language: language.api });
-  const data = await api.lang<ApiData>("/data");
+  const data = await api.lang<ApiData<AnyApiWord>>("/data");
   const word = data.words.find((w) => w.hash === ancestor);
   if (word === undefined) {
     throw new Error(`Couldn't link the new word: ${language.name} has no word ${ancestor}`);
@@ -95,7 +93,7 @@ export async function linkAncestor(descent: Descent, ancestor: string, descendan
       `Couldn't link the new word: ${language.name} ${displayLemma(language, word.lemma)} is already linked`,
     );
   }
-  await api.lang<ApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), [descent.field]: descendant });
+  await api.lang<AnyApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), [descent.field]: descendant });
   cache.delete(descent.ancestor);
   changed();
 }

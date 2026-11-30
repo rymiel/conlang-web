@@ -1,15 +1,16 @@
 import { Tag } from "@blueprintjs/core";
 import { Link } from "react-router-dom";
 
+import { ApiSection } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { findTranslation } from "../site/translations";
-import { FullEntry, FullSection } from "../site/types";
+import { FullEntry } from "../site/types";
 import { uri } from "../util";
 import { InterlinearGloss, parseInterlinear } from "./interlinear";
 import UserOnly from "./UserOnly";
 
-export function TranslationLinks({ entry, section }: { entry: FullEntry; section: FullSection }) {
+export function TranslationLinks({ entry, section }: { entry: FullEntry; section: ApiSection }) {
   return <UserOnly>
     <span className="edit-link">
       [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]

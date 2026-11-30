@@ -1,14 +1,5 @@
 import { Icon } from "@blueprintjs/core";
-import {
-  BaseEntry,
-  FullEntry,
-  FullMeaning,
-  Phonetic,
-  RelatedEntry,
-  uri,
-  useData,
-  useRelated,
-} from "@rymiel/conlang-web-components";
+import { AnyEntry, FullEntry, FullMeaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -46,7 +37,7 @@ function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
 
-function Entry({ from: e, to: m }: { from: FullEntry; to?: BaseEntry }) {
+function Entry({ from: e, to: m }: { from: FullEntry; to?: AnyEntry }) {
   const loading = <span>[ ... ]</span>;
   let target, mto;
   target = mto = loading;
@@ -90,7 +81,7 @@ function EmptyProtoEntry({ from: e, add }: { from: FullEntry; add?: boolean }) {
   />;
 }
 
-function EmptyModernEntry({ to: m, status }: { to: BaseEntry; status?: ReactNode }) {
+function EmptyModernEntry({ to: m, status }: { to: AnyEntry; status?: ReactNode }) {
   return <Row
     roman={<Link to={uri`/new?fid=${m.hash}`}>[ + ]</Link>}
     target={<Link to={m.link}>{m.lemma}</Link>}
@@ -100,7 +91,7 @@ function EmptyModernEntry({ to: m, status }: { to: BaseEntry; status?: ReactNode
 }
 
 const ORDER = [Modern.UNKNOWN, Modern.YES, Modern.NO] as const;
-function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly BaseEntry[] }) {
+function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: readonly AnyEntry[] }) {
   return <div className="correspondence">
     {[...proto]
       .sort((a, b) => ORDER.indexOf(a.mod) - ORDER.indexOf(b.mod))
@@ -130,7 +121,7 @@ function Content({ proto, modern }: { proto: readonly FullEntry[]; modern: reado
 export default function CorrespondencePage() {
   const { entries } = useData();
   const loadRelated = useRelated();
-  const [modern, setModern] = useState<readonly RelatedEntry[]>([]);
+  const [modern, setModern] = useState<readonly AnyEntry[]>([]);
 
   useEffect(() => {
     void loadRelated("fengrim").then((related) => related && setModern(related.entries));

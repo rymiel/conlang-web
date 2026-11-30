@@ -1,10 +1,11 @@
 import { Button, H4, Icon } from "@blueprintjs/core";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
+import { ApiSection } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, textSummary } from "../site/layout";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
-import { FullEntry, FullSection } from "../site/types";
+import { FullEntry } from "../site/types";
 import { sameFields, uri } from "../util";
 import { BlockForm, useSaveBlock } from "./editSession";
 import { coalesceInterlinearData, parseInterlinear } from "./interlinear";
@@ -49,7 +50,7 @@ function Arrows({
   </span>;
 }
 
-function summary(section: FullSection, word: (hash: string) => string | undefined): string {
+function summary(section: ApiSection, word: (hash: string) => string | undefined): string {
   if (section.title === SectionTitle.TRANSLATION) {
     const { srcText, engText } = coalesceInterlinearData(parseInterlinear(section.content));
     return `${srcText} ${engText}`;
@@ -118,7 +119,7 @@ export function ArrangeForm({ entry }: { entry: FullEntry }) {
         />
       </li>;
     } else {
-      const section: FullSection | undefined = sections.get(row.hash);
+      const section: ApiSection | undefined = sections.get(row.hash);
       if (section === undefined) return null;
       const kind = sectionKind(section.title);
       const name = kind?.name ?? section.title;

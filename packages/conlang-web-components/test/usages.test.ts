@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { ApiSection } from "../src/apiTypes";
 import { parseWordLinks } from "../src/site/links";
 import { Example } from "../src/site/translations";
-import { FullEntry, FullSection } from "../src/site/types";
+import { FullEntry } from "../src/site/types";
 import {
   Derivation,
   derivedTerms,
@@ -16,14 +17,14 @@ import {
   sharedRoots,
 } from "../src/site/usages";
 
-function section(hash: string, title: string, content: string): FullSection {
-  return { hash, title, content } as FullSection;
+function section(hash: string, title: string, content: string): ApiSection {
+  return { hash, title, content } as ApiSection;
 }
 
 function entry(
   hash: string,
-  sections: readonly FullSection[] = [],
-  meanings: readonly (readonly FullSection[])[] = [],
+  sections: readonly ApiSection[] = [],
+  meanings: readonly (readonly ApiSection[])[] = [],
 ): FullEntry {
   return { hash, sections, meanings: meanings.map((s) => ({ sections: s })) } as unknown as FullEntry;
 }
