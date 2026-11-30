@@ -1,4 +1,4 @@
-import { FullEntry, LangConfigData, useData } from "@rymiel/conlang-web-components";
+import { FullEntry, LangConfigData, PipelineInputs, useData } from "@rymiel/conlang-web-components";
 
 import { applyFromSeparatedRoot } from "lang/inflection";
 import { markStress, separateRoot } from "lang/paradigm";
@@ -43,8 +43,7 @@ function inflect(entries: readonly FullEntry[], config: LangConfigData): InflFor
 
 const cache = new WeakMap<readonly FullEntry[], InflForms>();
 
-export function useInflForms(): InflForms {
-  const { entries, config } = useData();
+function getInflForms(entries: readonly FullEntry[], config: LangConfigData): InflForms {
   let forms = cache.get(entries);
   if (forms === undefined) {
     forms = inflect(entries, config);
@@ -53,6 +52,26 @@ export function useInflForms(): InflForms {
   return forms;
 }
 
+export function useInflForms(): InflForms {
+  const { entries, config } = useData();
+  return getInflForms(entries, config);
+}
+
 export function useInflEntries(): readonly InflEntry[] {
   return useInflForms().all;
+}
+
+export function usePipelineInputs(): PipelineInputs {
+  const { entries, config } = useData();
+  return {
+    inflected: {
+      name: "Inflected",
+      get: () =>
+        getInflForms(entries, config).all.map((e) => ({
+          key: `"${e.original.hash}"-${e.form}-${e.old}`,
+          text: e.word,
+          entry: { lemma: e.word, part: e.original.part },
+        })),
+    },
+  };
 }

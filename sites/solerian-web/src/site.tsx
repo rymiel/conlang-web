@@ -3,6 +3,7 @@ import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-component
 import { languageConfig } from "lang/config";
 import { deriveFields } from "lang/dictionary";
 import { draftProblems, EntryContent, generatedFields, HeaderDetails, onPartChange, WordForm } from "lang/entry";
+import { usePipelineInputs } from "lang/inflEntries";
 import { transcriptionFlags } from "lang/paradigm";
 import { useReverseLookup } from "lang/reverse";
 import { STATS_SECTIONS } from "lang/stats";
@@ -49,4 +50,5 @@ export const SITE = defineSite({
   useReverseLookup,
   useValidationCandidates,
   validateLocal,
+  usePipelineInputs,
 });
