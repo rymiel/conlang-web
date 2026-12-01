@@ -7,7 +7,6 @@ import {
   H1,
   H2,
   Icon,
-  NonIdealState,
   Spinner,
   SpinnerSize,
 } from "@blueprintjs/core";
@@ -30,7 +29,7 @@ import { DataProvider } from "../providers/data";
 import { Login, Logout, User, UserProvider } from "../providers/user";
 import { buildInfo } from "./build";
 import { SiteContext, useData, useSite } from "./context";
-import { SHARED_ROUTES } from "./routes";
+import { PAGE_SPINNER, SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
 import { hasTranslations } from "./translations";
 import { PrivatePage, RouteHandle, Site } from "./types";
@@ -150,7 +149,7 @@ function App({ children }: PropsWithChildren) {
       <div className="header-user">{user.user ? <Logout /> : <Login />}</div>
     </header>
     <main id="main">
-      <Suspense fallback={<NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />}>
+      <Suspense fallback={PAGE_SPINNER}>
         {children ?? <Outlet />}
         {/* Inside the boundary, so it scrolls only once the page it scrolls in has loaded. */}
         <ScrollRestoration getKey={(location) => (location.pathname === "/" ? location.pathname : location.key)} />
