@@ -33,7 +33,6 @@ export function SectionContent({
     return <InterlinearGloss
       data={parseInterlinear(section.content)}
       link
-      indent
       extra={links ? <TranslationLinks entry={entry} section={section} /> : undefined}
     />;
   } else if (simple !== undefined) {

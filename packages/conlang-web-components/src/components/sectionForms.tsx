@@ -153,7 +153,7 @@ function TranslationForm({ value, onChange, on, hash }: ContentFormProps & { has
       </GlossSelect>
     </div>
     <div className="section-form-preview">
-      <InterlinearGloss data={lines} indent />
+      <InterlinearGloss data={lines} />
     </div>
   </>;
 }

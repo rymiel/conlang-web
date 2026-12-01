@@ -83,13 +83,11 @@ export function coalesceInterlinearData(lines: InterlinearLines): Readonly<{
 export function InterlinearGloss({
   data,
   link = false,
-  indent = false,
   highlight = true,
   extra,
 }: {
   data: InterlinearLines;
   link?: boolean;
-  indent?: boolean;
   highlight?: boolean;
   extra?: ReactNode;
 }) {
@@ -140,12 +138,8 @@ export function InterlinearGloss({
     {config.script !== undefined && <p className="interlinear-script fit-width" lang={tag}>
       {config.script(srcText)}
     </p>}
-    {indent ? (
-      <dl>
-        <dd>{body}</dd>
-      </dl>
-    ) : (
-      body
-    )}
+    <dl>
+      <dd>{body}</dd>
+    </dl>
   </div>;
 }

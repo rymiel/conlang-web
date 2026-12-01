@@ -42,7 +42,6 @@ export function GlossEmbed({ hash, language }: { hash: string; language: Languag
   return <InterlinearGloss
     data={parseInterlinear(section.content)}
     link
-    indent
     highlight={false}
     extra={<TranslationLinks entry={entry} section={section} />}
   />;

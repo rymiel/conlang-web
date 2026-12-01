@@ -39,7 +39,6 @@ function Example({ usage }: { usage: ExampleUsage }) {
         <InterlinearGloss
           data={markedExample(usage)}
           link
-          indent
           extra={
             <UserOnly>
               <span className="edit-link">

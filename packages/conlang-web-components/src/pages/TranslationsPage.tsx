@@ -21,7 +21,6 @@ function Translation({ entry, section, highlighted }: { entry: Entry; section: A
     <InterlinearGloss
       data={parseInterlinear(section.content)}
       link
-      indent
       extra={<TranslationLinks entry={entry} section={section} />}
     />
   </dd>;
