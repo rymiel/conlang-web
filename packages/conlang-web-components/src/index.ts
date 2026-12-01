@@ -7,12 +7,10 @@ export { RelatedWordField } from "./components/relatedWordField";
 export { default as UserOnly } from "./components/UserOnly";
 export type {
   LangEntryFields,
-  LangConfigFields,
   AnyEntry,
   Entry,
   Meaning,
   LangConfigData,
-  LanguageConfig,
   BasicWord,
   DerivedFields,
   WordFields,

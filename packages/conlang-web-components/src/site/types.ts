@@ -15,7 +15,7 @@ import {
 } from "../apiTypes";
 import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
-import { Flags, PipelineSet } from "../lang/pipeline";
+import { Flags, PipelineSet, WordTransform } from "../lang/pipeline";
 import { LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
 import { type SearchKeyword } from "./search";
@@ -26,8 +26,6 @@ export interface OptionalEntryFields {
 }
 
 export interface LangEntryFields extends OptionalEntryFields {}
-
-export interface LangConfigFields {}
 
 /** An entry of any language, without the current site's own fields. */
 export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
@@ -61,7 +59,7 @@ export interface LangData {
   readonly refresh: () => Promise<void>;
 }
 
-export interface LangConfigData extends LangConfigFields {
+export interface LangConfigData {
   config: ApiConfig;
   generation: GenerationInstance;
   abbreviations: KeyValue;
@@ -71,9 +69,9 @@ export interface LangConfigData extends LangConfigFields {
   phonemic: (sentence: string, flags?: Flags) => string;
   phonetic: (sentence: string, flags?: Flags) => string;
   script?: (sentence: string) => string;
+  /** One of the site's entry points (`entryPoints`), including `phonemic` and `phonetic`; throws for any other name. */
+  transform: (name: string) => WordTransform;
 }
-
-export type LanguageConfig = Pick<LangConfigData, "script"> & LangConfigFields;
 
 export type DerivedFields = Partial<Pick<Entry, "disp">> & LangEntryFields;
 
@@ -135,8 +133,6 @@ export interface RouteHandle {
   readonly title: string | ((params: Params) => string | undefined);
 }
 
-export type LanguageConfigFunction = (config: ApiConfig, pipelines: PipelineSet) => LanguageConfig;
-
 export interface RowInput {
   readonly key: string;
   readonly text: string;
@@ -150,7 +146,7 @@ export interface PipelineInput {
 
 export type PipelineInputs = Readonly<Record<string, PipelineInput>>;
 
-export interface BaseSiteDefinition {
+export interface SiteDefinition {
   readonly id: LanguageId;
   readonly deriveFields: (word: ApiWord) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
@@ -181,14 +177,11 @@ export interface BaseSiteDefinition {
   readonly usePipelineInputs?: () => PipelineInputs;
   /** Keywords the site adds to the search syntax, after the built-in ones. */
   readonly searchKeywords?: readonly SearchKeyword[];
+  /** The native script of a sentence, shown beside the romanization. */
+  readonly script?: (sentence: string) => string;
 }
 
-export type SiteDefinition = BaseSiteDefinition &
-  (Partial<LangConfigFields> extends LangConfigFields
-    ? { readonly languageConfig?: LanguageConfigFunction }
-    : { readonly languageConfig: LanguageConfigFunction });
-
-export interface Site extends Required<Omit<BaseSiteDefinition, "deriveFields" | "transcriptionFlags">> {
+export interface Site extends Required<Omit<SiteDefinition, "deriveFields" | "transcriptionFlags" | "script">> {
   readonly language: string;
   readonly tag: string;
   readonly api: ApiClient;

@@ -26,7 +26,7 @@ function NounTableEntry({ word, stress, old }: { word: DisplayWord; stress: bool
   const key = old ? "old" : "cur";
   const map = zip(
     POSS_FORMS[key],
-    POSS_SUFFIXES[key].map((suffix) => populate(config.normalize(`${word.form}${suffix}`), true)),
+    POSS_SUFFIXES[key].map((suffix) => populate(config.transform("normalize")(`${word.form}${suffix}`), true)),
   );
 
   return <td>
@@ -113,7 +113,7 @@ export function NounTable({ forms, stress, old }: { forms: readonly string[]; st
 
 export function NounInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms, stress] = formsFromEntry(entry, Paradigm.Noun, config.normalize);
+  const [forms, stress] = formsFromEntry(entry, Paradigm.Noun, config.transform("normalize"));
 
   return <>
     <NounTable forms={forms.cur} stress={stress} old={false} />

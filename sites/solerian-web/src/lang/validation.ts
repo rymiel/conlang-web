@@ -58,7 +58,7 @@ function normalizationFailure(entry: BasicWord, normalize: WordTransform, parts:
 export function validateLocal(candidates: readonly ValidationCandidate[], lang: LangConfigData): ValidationFailure[] {
   const fail: ValidationFailure[] = [];
   for (const c of candidates) {
-    const reason = c.entry && normalizationFailure(c.entry, lang.normalize, lang.parts);
+    const reason = c.entry && normalizationFailure(c.entry, lang.transform("normalize"), lang.parts);
     if (reason) {
       fail.push([c, reason]);
     }

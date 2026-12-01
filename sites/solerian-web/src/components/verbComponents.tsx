@@ -24,7 +24,7 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
   const { config } = useData();
   let forms;
   try {
-    forms = formsFromDirect(word.form, true, Paradigm.Noun, config.normalize);
+    forms = formsFromDirect(word.form, true, Paradigm.Noun, config.transform("normalize"));
   } catch (err) {
     console.error(err);
 
@@ -152,7 +152,7 @@ export function VerbTable({ forms, old }: { forms: readonly string[]; old: boole
 
 export function VerbInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms] = formsFromEntry(entry, Paradigm.Verb, config.normalize);
+  const [forms] = formsFromEntry(entry, Paradigm.Verb, config.transform("normalize"));
 
   return <>
     <VerbTable forms={forms.cur} old={false} />

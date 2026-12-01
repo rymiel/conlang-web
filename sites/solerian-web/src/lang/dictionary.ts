@@ -2,7 +2,6 @@ import { ApiWord, DerivedFields } from "@rymiel/conlang-web-components";
 
 import { Irregular } from "lang/inflection";
 import { AnyPattern, determinePattern, Paradigm, paradigmOf } from "lang/paradigm";
-import { scriptMultiUnicode } from "lang/script";
 
 declare module "@rymiel/conlang-web-components" {
   interface LangWordFields {
@@ -12,7 +11,6 @@ declare module "@rymiel/conlang-web-components" {
   interface LangEntryFields {
     paradigm: Paradigm | null;
     class: AnyPattern | null;
-    script: string;
   }
 }
 
@@ -22,6 +20,5 @@ export function deriveFields(word: ApiWord): DerivedFields {
   if (paradigm !== null) {
     cls = word.irregular !== undefined ? "X" : (determinePattern(word.lemma, paradigm) ?? "?");
   }
-  const script = scriptMultiUnicode(word.lemma);
-  return { paradigm, class: cls, script };
+  return { paradigm, class: cls };
 }

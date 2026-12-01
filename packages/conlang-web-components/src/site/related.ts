@@ -3,11 +3,10 @@ import { use } from "react";
 import { createApiClient } from "../api";
 import { AnyApiWord, ApiData, clientFields } from "../apiTypes";
 import { useData } from "./context";
-import { noLanguageConfig } from "./define";
 import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
 import { linkOf } from "./lineage";
 import { showError } from "./toast";
-import { createTransformConfig, transformEntries } from "./transform";
+import { createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import { AnyEntry, LangConfigData } from "./types";
 
 export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "docs" | "pipelines" | "phonemic" | "phonetic">;
@@ -20,7 +19,7 @@ export interface RelatedLanguage {
   readonly etag: string | undefined;
 }
 
-const transformConfig = createTransformConfig(noLanguageConfig);
+const transformConfig = createTransformConfig(KNOWN_PIPELINES);
 
 function fetchData(id: LanguageId): Promise<ApiData<AnyApiWord>> {
   return createApiClient(LANGUAGES[id].api).lang<ApiData<AnyApiWord>>("/data");

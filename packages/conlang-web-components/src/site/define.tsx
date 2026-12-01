@@ -7,15 +7,7 @@ import { uri } from "../util";
 import { useData } from "./context";
 import { LANGUAGES } from "./languages";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
-import {
-  Entry,
-  LanguageConfig,
-  ReverseLookup,
-  ReverseResult,
-  Site,
-  SiteDefinition,
-  ValidationCandidate,
-} from "./types";
+import { Entry, ReverseLookup, ReverseResult, Site, SiteDefinition, ValidationCandidate } from "./types";
 
 function Terminal({ entry }: { entry: Entry }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
@@ -56,18 +48,15 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
-export function noLanguageConfig(): LanguageConfig {
-  return {} as LanguageConfig;
-}
-
 export function defineSite({
-  languageConfig = noLanguageConfig,
   deriveFields,
   transcriptionFlags = () => ({}),
   entryPoints = [],
+  script,
   ...site
 }: SiteDefinition): Site {
   const language = LANGUAGES[site.id];
+  const declared = [...KNOWN_PIPELINES, ...entryPoints];
   const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
   return {
     routes: [],
@@ -85,11 +74,11 @@ export function defineSite({
     searchKeywords: [],
     usePipelineInputs: () => ({}),
     ...site,
-    entryPoints: [...KNOWN_PIPELINES, ...entryPoints],
+    entryPoints: declared,
     language: language.name,
     tag: language.tag,
     api: createApiClient(language.api),
-    transformConfig: createTransformConfig(languageConfig),
+    transformConfig: createTransformConfig(declared, script),
     deriveEntry,
     transformDictionary: (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word)),
   };

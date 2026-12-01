@@ -30,7 +30,7 @@ function meaning(meanings: Meaning[]): string {
 
 function useRomanize(): (ipa: string) => string {
   const { config } = useData();
-  return useMemo(() => romanizer(config.pipelines), [config.pipelines]);
+  return useMemo(() => romanizer(config.transform("romanize")), [config]);
 }
 
 function lexeme(word: string): string {

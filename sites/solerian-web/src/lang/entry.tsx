@@ -64,7 +64,7 @@ export function WordForm({ value, onChange }: WordFormProps) {
       const p = paradigmOf(d.part);
       return {
         ...d,
-        irregular: checked && p !== null ? regularForms(d.lemma, d.part, p, config.normalize) : undefined,
+        irregular: checked && p !== null ? regularForms(d.lemma, d.part, p, config.transform("normalize")) : undefined,
       };
     });
   const setForm = (key: keyof Irregular, index: number, form: string) =>

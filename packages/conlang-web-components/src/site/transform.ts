@@ -3,11 +3,11 @@ import { configOrEmpty, DEFAULT_KEY_VALUE } from "../config";
 import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
-import { DEFAULT_PIPELINES, Flags, PipelineSet } from "../lang/pipeline";
+import { DEFAULT_PIPELINES, Flags, PipelineSet, WordTransform } from "../lang/pipeline";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";
-import { BasicWord, DerivedFields, LangConfigData, LanguageConfigFunction, Meaning, Site } from "./types";
+import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
 export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
@@ -23,20 +23,28 @@ type BaseEntry<W extends AnyApiWord> = Omit<W, "meanings" | "sections"> & {
   sections: ApiSection[];
 };
 
-export function createTransformConfig(languageConfig: LanguageConfigFunction): (config: ApiConfig) => LangConfigData {
+export function createTransformConfig(
+  entryPoints: readonly string[],
+  script?: (sentence: string) => string,
+): (config: ApiConfig) => LangConfigData {
   return (config) => {
     const generation = new GenerationInstance(configOrEmpty(config.generation, DEFAULT_GENERATION));
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
     const pipelines = new PipelineSet(configOrEmpty(config.pipelines, DEFAULT_PIPELINES));
-    const lang = languageConfig(config, pipelines);
-    const phonemicWord = pipelines.transform("phonemic");
-    const phoneticWord = pipelines.transform("phonetic");
+    const transforms = new Map(entryPoints.map((name) => [name, pipelines.transform(name)]));
+    const transform = (name: string): WordTransform => {
+      const run = transforms.get(name);
+      if (run === undefined) throw new Error(`"${name}" isn't one of the site's entry points.`);
+      return run;
+    };
+    const phonemicWord = transform("phonemic");
+    const phoneticWord = transform("phonetic");
     const phonemic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonemicWord(w, flags));
     const phonetic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phoneticWord(w, flags));
 
-    return { ...lang, generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, config };
+    return { generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, script, transform, config };
   };
 }
 
@@ -78,6 +86,13 @@ export function createDeriveEntry(
     const phonemic = lang.phonemic(word.lemma, flags);
     const phonetic = lang.phonetic(word.lemma, flags);
     const { disp = word.lemma, ...derived } = deriveFields(word);
-    return { ...derived, disp: displayLemma(language, disp), phonemic, phonetic };
+    const script = lang.script?.(word.lemma);
+    return {
+      ...derived,
+      disp: displayLemma(language, disp),
+      phonemic,
+      phonetic,
+      ...(script !== undefined && { script }),
+    };
   };
 }

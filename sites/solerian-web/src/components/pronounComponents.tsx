@@ -48,7 +48,7 @@ function PronounTable({ forms }: { forms: readonly string[] }) {
 
 export function PronounInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms] = formsFromEntry(entry, Paradigm.Pronoun, config.normalize);
+  const [forms] = formsFromEntry(entry, Paradigm.Pronoun, config.transform("normalize"));
 
   return <>
     <PronounTable forms={forms.cur} />

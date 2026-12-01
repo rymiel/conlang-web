@@ -1,7 +1,6 @@
-import { PipelineSet } from "@rymiel/conlang-web-components";
+import { WordTransform } from "@rymiel/conlang-web-components";
 
-export function romanizer(pipelines: PipelineSet): (ipa: string) => string {
-  const romanizeWord = pipelines.transform("romanize");
+export function romanizer(romanizeWord: WordTransform): (ipa: string) => string {
   return (ipa) =>
     ipa
       .split(" ")

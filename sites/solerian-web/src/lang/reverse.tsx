@@ -155,7 +155,7 @@ export function useReverseLookup(entries: readonly Entry[]): ReverseLookup {
   const infl = useInflForms();
   const { config } = useData();
   const lookup = useMemo(
-    () => (query: string) => solerianLookup(infl, entries, includeOld, config.normalize, query),
+    () => (query: string) => solerianLookup(infl, entries, includeOld, config.transform("normalize"), query),
     [entries, infl, includeOld, config],
   );
   const controls = <Button
