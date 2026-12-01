@@ -43,7 +43,6 @@ export function GlossEmbed({ hash, language }: { hash: string; language: Languag
     data={parseInterlinear(section.content)}
     link
     indent
-    script
     highlight={false}
     extra={<TranslationLinks entry={entry} section={section} />}
   />;

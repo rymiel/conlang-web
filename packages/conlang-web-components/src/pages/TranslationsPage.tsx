@@ -22,7 +22,6 @@ function Translation({ entry, section, highlighted }: { entry: Entry; section: A
       data={parseInterlinear(section.content)}
       link
       indent
-      script
       extra={<TranslationLinks entry={entry} section={section} />}
     />
   </dd>;

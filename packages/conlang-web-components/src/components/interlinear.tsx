@@ -84,14 +84,12 @@ export function InterlinearGloss({
   data,
   link = false,
   indent = false,
-  script = false,
   highlight = true,
   extra,
 }: {
   data: InterlinearLines;
   link?: boolean;
   indent?: boolean;
-  script?: boolean;
   highlight?: boolean;
   extra?: ReactNode;
 }) {
@@ -139,7 +137,7 @@ export function InterlinearGloss({
       {src}
       {extra}
     </p>
-    {script && config.script !== undefined && <p className="interlinear-script fit-width" lang={tag}>
+    {config.script !== undefined && <p className="interlinear-script fit-width" lang={tag}>
       {config.script(srcText)}
     </p>}
     {indent ? (
