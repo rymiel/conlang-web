@@ -3,13 +3,13 @@
 @import "../lang/stats.css";
 
 @font-face {
-  font-family: "Solera";
-  src: url("./soleraOrigin3.ttf") format("truetype");
+  font-family: "Solera Morph";
+  src: url("./Solera Morph.ttf") format("truetype");
   font-display: swap;
 }
 
 [lang="x-sol"] {
-  font-family: "Solera", "Lemma", sans-serif;
+  font-family: "Solera Morph", "Lemma", sans-serif;
   text-align: right;
   font-size: 20px;
 }
