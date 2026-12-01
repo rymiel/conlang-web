@@ -6,8 +6,8 @@ import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../compone
 import { RichText } from "../components/richText";
 import UserOnly from "../components/UserOnly";
 import { SectionHeading } from "../components/wordView";
+import { shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
-import { shortPartName } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { useRelated } from "../site/related";
 import { SIMPLE_SECTIONS } from "../site/sections";

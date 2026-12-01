@@ -1,14 +1,15 @@
 import { H3, NonIdealState, Tag } from "@blueprintjs/core";
 import { useEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
 import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
 import { MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
+import { partName, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
-import { partName, shortPartName, StatusTags } from "../site/display";
+import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { Entry } from "../site/types";
 import { uri } from "../util";
@@ -30,7 +31,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
-    <H3 className="word-meaning" ref={ref}>
+    <H3 className="word-meaning" id={entry.anchor} ref={ref}>
       {highlighted ? <mark>{partHeader}</mark> : partHeader}
       <UserOnly>
         <span className="edit-link">
@@ -68,6 +69,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
 export default function WordPage() {
   const { entries, config: lang } = useData();
   const { word, num } = useParams() as { word: string; num?: string };
+  const { hash } = useLocation();
 
   const matching = entries.filter((e) => e.lemma === word);
 
@@ -75,18 +77,22 @@ export default function WordPage() {
     return <NonIdealState icon="error" title="Unknown word" description={word} />; // TODO
   }
 
-  const parts = matching.map((i) => shortPartName(lang.parts, i.part));
+  if (num !== undefined) {
+    return <Navigate to={matching[Number(num) - 1]?.link ?? uri`/w/${word}`} replace />;
+  }
+
+  const target = decodeURIComponent(hash.slice(1));
   return <div className="page-content word-page">
     <nav className="word-page-toc">
       <ol>
-        {parts.map((i, j) => <li key={j}>
-          <Link to={uri`/w/${word}/${j + 1}`}>{i}</Link>
+        {matching.map((m) => <li key={m.hash}>
+          <Link to={uri`#${m.anchor}`}>{shortPartName(lang.parts, m.part)}</Link>
         </li>)}
       </ol>
     </nav>
     <div className="content">
       <WordPageHeader entry={matching[0]} /> {/* TODO: Be smarter about this? */}
-      {matching.map((m, i) => <WordPageContent key={m.hash} entry={m} highlighted={String(i + 1) == num} />)}
+      {matching.map((m) => <WordPageContent key={m.hash} entry={m} highlighted={m.anchor === target} />)}
     </div>
   </div>;
 }

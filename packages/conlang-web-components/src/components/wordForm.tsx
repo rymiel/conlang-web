@@ -2,8 +2,9 @@ import { Checkbox, HTMLSelect, InputGroup, Tag } from "@blueprintjs/core";
 import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
+import { partName } from "../config";
 import { useData, useSite } from "../site/context";
-import { partName, StatusTags, WordLinks } from "../site/display";
+import { StatusTags, WordLinks } from "../site/display";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
 import { Validity } from "./validity";
@@ -30,6 +31,7 @@ function previewEntry(site: Site, lang: LangConfigData, draft: WordFields, entry
     ...stored,
     ...site.deriveEntry(lang, stored),
     link: entry?.link ?? "",
+    anchor: entry?.anchor ?? "",
     index: entry?.index ?? 0,
     stored,
     meanings: entry?.meanings ?? [],

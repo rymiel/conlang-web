@@ -1,5 +1,5 @@
 import { AnyApiWord, ApiConfig, ApiData, ApiSection, ApiWord } from "../apiTypes";
-import { configOrEmpty, DEFAULT_KEY_VALUE } from "../config";
+import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue, shortPartName } from "../config";
 import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
@@ -17,6 +17,7 @@ type ApiDictionary<W extends AnyApiWord> = Pick<ApiData<W>, "words" | "meanings"
 /** An entry before the language's derived fields. */
 type BaseEntry<W extends AnyApiWord> = Omit<W, "meanings" | "sections"> & {
   link: string;
+  anchor: string;
   index: number;
   stored: W;
   meanings: Meaning[];
@@ -48,8 +49,24 @@ export function createTransformConfig(
   };
 }
 
+/**
+ * The ids of the part headings on each lemma's word page, in page order: the short part name, with `_2`, `_3` and so on
+ * after the lemma's first entry of that part, as Wiktionary does.
+ */
+export function partAnchors(words: readonly BasicWord[], parts: KeyValue): string[] {
+  const seen = new Map<string, number>();
+  return words.map((word) => {
+    const name = shortPartName(parts, word.part).replaceAll(" ", "_");
+    const key = `${word.lemma}\0${name}`;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? name : `${name}_${n}`;
+  });
+}
+
 export function transformEntries<W extends AnyApiWord, T extends object>(
   d: ApiDictionary<W>,
+  parts: KeyValue,
   derive: (word: W) => T,
 ): (BaseEntry<W> & T)[] {
   const sections = new Map(d.sections.map((s) => [s.hash, s]));
@@ -67,12 +84,11 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
     .sort(entrySort);
   const homonyms = new Map<string, number>();
   for (const word of words) homonyms.set(word.lemma, (homonyms.get(word.lemma) ?? 0) + 1);
-  const numbered = new Map<string, number>();
+  const anchors = partAnchors(words, parts);
   return words.map((word, idx) => {
-    const n = (numbered.get(word.lemma) ?? 0) + 1;
-    numbered.set(word.lemma, n);
-    const link = homonyms.get(word.lemma) === 1 ? uri`/w/${word.lemma}` : uri`/w/${word.lemma}/${n}`;
-    return { ...word, link, index: idx + 1 };
+    const anchor = anchors[idx]!;
+    const link = homonyms.get(word.lemma) === 1 ? uri`/w/${word.lemma}` : uri`/w/${word.lemma}#${anchor}`;
+    return { ...word, link, anchor, index: idx + 1 };
   });
 }
 

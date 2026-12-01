@@ -28,7 +28,7 @@ function fetchData(id: LanguageId): Promise<ApiData<AnyApiWord>> {
 function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLanguage {
   const language = LANGUAGES[id];
   const config = transformConfig(data.config ?? {});
-  const entries = transformEntries(data, (word) => ({
+  const entries = transformEntries(data, config.parts, (word) => ({
     disp: displayLemma(language, word.lemma),
     phonemic: config.phonemic(word.lemma),
     phonetic: config.phonetic(word.lemma),

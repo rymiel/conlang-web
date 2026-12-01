@@ -82,6 +82,6 @@ export function defineSite({
     api: createApiClient(language.api),
     transformConfig: createTransformConfig(declared, script),
     deriveEntry,
-    transformDictionary: (lang, d) => transformEntries(d, (word) => deriveEntry(lang, word)),
+    transformDictionary: (lang, d) => transformEntries(d, lang.parts, (word) => deriveEntry(lang, word)),
   };
 }

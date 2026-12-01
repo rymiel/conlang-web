@@ -2,17 +2,8 @@ import { Icon, Tag } from "@blueprintjs/core";
 import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { KeyValue } from "../config";
 import { useSite } from "./context";
 import { Entry } from "./types";
-
-export function partName(parts: KeyValue, part: string, cls: string | null | undefined): string {
-  return (parts[part] ?? part).replace("%", cls ?? "?");
-}
-
-export function shortPartName(parts: KeyValue, part: string): string {
-  return (parts[part] ?? part).replace(/ \(.*\)$/, "");
-}
 
 /** A comma-separated list of links to words. */
 export function WordLinks<E extends { readonly hash: string; readonly disp: string; readonly link: string }>({

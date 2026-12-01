@@ -30,6 +30,8 @@ export interface LangEntryFields extends OptionalEntryFields {}
 /** An entry of any language, without the current site's own fields. */
 export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   link: string;
+  /** The id of the entry's part heading on its word page. */
+  anchor: string;
   index: number;
   stored: AnyApiWord;
 
