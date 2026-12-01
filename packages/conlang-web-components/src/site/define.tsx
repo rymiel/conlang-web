@@ -71,7 +71,6 @@ export function defineSite({
   const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
   return {
     routes: [],
-    generatedFields: () => [],
     WordForm: () => null,
     wordFormKeys: [],
     draftProblems: () => [],

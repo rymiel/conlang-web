@@ -69,7 +69,7 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
 }
 
 export function createDeriveEntry(
-  deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields,
+  deriveFields: (word: ApiWord) => DerivedFields,
   transcriptionFlags: (word: BasicWord) => Flags,
   language: LanguageInfo,
 ): Site["deriveEntry"] {
@@ -77,7 +77,7 @@ export function createDeriveEntry(
     const flags = transcriptionFlags(word);
     const phonemic = lang.phonemic(word.lemma, flags);
     const phonetic = lang.phonetic(word.lemma, flags);
-    const { disp = word.lemma, ...derived } = deriveFields(word, lang);
+    const { disp = word.lemma, ...derived } = deriveFields(word);
     return { ...derived, disp: displayLemma(language, disp), phonemic, phonetic };
   };
 }

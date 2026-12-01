@@ -24,7 +24,7 @@ function terminal(entry: Entry) {
 function inflNode(entry: InflEntry) {
   const paradigm = entry.original.paradigm!;
   const formName = FORM_NAMES[paradigm][entry.form].replaceAll("_", " ").toUpperCase();
-  const partName = Paradigm[paradigm].toLowerCase();
+  const partName = paradigm.toLowerCase();
   const pattern = entry.original.class!;
   const names = patternNames(paradigm, pattern);
   const className = entry.old ? `old class ${names[1]}` : `pattern ${names[0]}`;

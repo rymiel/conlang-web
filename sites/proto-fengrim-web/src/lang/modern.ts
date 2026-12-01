@@ -3,9 +3,9 @@ import { LANGUAGES, type SearchKeyword } from "@rymiel/conlang-web-components";
 export const MODERN = LANGUAGES.fengrim.url;
 
 export enum Modern {
-  NO,
-  YES,
-  UNKNOWN,
+  NO = "NO",
+  YES = "YES",
+  UNKNOWN = "UNKNOWN",
 }
 
 export const SEARCH_KEYWORDS: readonly SearchKeyword[] = [

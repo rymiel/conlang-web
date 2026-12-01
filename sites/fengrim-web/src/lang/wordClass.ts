@@ -1,7 +1,7 @@
 export enum WordClass {
-  Noun,
-  Verb,
-  Adjective,
+  Noun = "Noun",
+  Verb = "Verb",
+  Adjective = "Adjective",
 }
 
 export function wordClassOf(part: string): WordClass | null {

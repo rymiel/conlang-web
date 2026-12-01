@@ -297,8 +297,12 @@ function Meanings({ entry }: { entry: Entry }) {
   </div>;
 }
 
+const SHOWN_DERIVED: ReadonlySet<string> = new Set(["disp", "phonemic", "phonetic", "script", "class"]);
+
 function Details({ entry }: { entry: Entry }) {
-  const { generatedFields, wordFormKeys } = useSite();
+  const { deriveEntry, wordFormKeys } = useSite();
+  const { config } = useData();
+  const derived = Object.entries(deriveEntry(config, entry.stored)).filter(([key]) => !SHOWN_DERIVED.has(key));
   const edited: readonly string[] = [...WORD_FORM_KEYS, ...wordFormKeys];
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
 
@@ -322,9 +326,9 @@ function Details({ entry }: { entry: Entry }) {
           <Time time={entry.updated_at} />
         </td>
       </tr>
-      {generatedFields(entry).map(([name, value]) => <tr key={name}>
+      {derived.map(([name, value]) => <tr key={name}>
         <th>{name}</th>
-        <td>{value ?? <i>none</i>}</td>
+        <td>{value === null ? <i>none</i> : showStored(value)}</td>
       </tr>)}
       {stored.map(([key, value]) => <tr key={key}>
         <th>{key}</th>

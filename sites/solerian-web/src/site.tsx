@@ -2,7 +2,7 @@ import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-component
 
 import { languageConfig } from "lang/config";
 import { deriveFields } from "lang/dictionary";
-import { draftProblems, EntryContent, generatedFields, HeaderDetails, onPartChange, WordForm } from "lang/entry";
+import { draftProblems, EntryContent, HeaderDetails, onPartChange, WordForm } from "lang/entry";
 import { usePipelineInputs } from "lang/inflEntries";
 import { transcriptionFlags } from "lang/paradigm";
 import { useReverseLookup } from "lang/reverse";
@@ -40,7 +40,6 @@ export const SITE = defineSite({
     },
   ],
   statsSections: STATS_SECTIONS,
-  generatedFields,
   EntryContent,
   WordForm,
   wordFormKeys: ["irregular"],

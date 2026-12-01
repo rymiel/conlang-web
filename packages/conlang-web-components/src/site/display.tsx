@@ -1,4 +1,4 @@
-import { AnchorButton, Icon, Tag } from "@blueprintjs/core";
+import { Icon, Tag } from "@blueprintjs/core";
 import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -50,13 +50,7 @@ export function StatusIcons({ entry }: { entry: Entry }) {
 
 export function StatusTags({ entry }: { entry: Entry }) {
   const { entryStatus } = useSite();
-  return entryStatus(entry).map((s) =>
-    s.href !== undefined ? (
-      <AnchorButton key={s.label} href={s.href} text={s.label} intent="primary" />
-    ) : (
-      <Tag key={s.label} size="large" intent={s.intent}>
-        {s.label}
-      </Tag>
-    ),
-  );
+  return entryStatus(entry).map((s) => <Tag key={s.label} size="large" intent={s.intent}>
+    {s.label}
+  </Tag>);
 }

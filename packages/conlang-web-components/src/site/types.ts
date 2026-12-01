@@ -93,8 +93,6 @@ export interface WordFormProps {
 
 export type BasicWord = Pick<ApiWord, "lemma" | "part">;
 
-export type GeneratedField = readonly [name: string, value: ReactNode];
-
 export interface ReverseResult {
   readonly items: readonly ReactNode[];
   readonly entries: readonly Entry[];
@@ -111,7 +109,6 @@ export interface EntryStatus {
   readonly intent: Intent;
   readonly title: string;
   readonly label: string;
-  readonly href?: string;
 }
 
 export interface ValidationCandidate {
@@ -155,12 +152,11 @@ export type PipelineInputs = Readonly<Record<string, PipelineInput>>;
 
 export interface BaseSiteDefinition {
   readonly id: LanguageId;
-  readonly deriveFields: (word: ApiWord, lang: LangConfigData) => DerivedFields;
+  readonly deriveFields: (word: ApiWord) => DerivedFields;
   readonly menuLinks: readonly MenuLink[];
   readonly privateMenuLinks: readonly MenuLink[];
   readonly routes?: readonly RouteObject[];
   readonly statsSections: readonly FC[];
-  readonly generatedFields?: (entry: Entry) => readonly GeneratedField[];
   /** The site's inputs for its own stored fields, in the word form. */
   readonly WordForm?: FC<WordFormProps>;
   /** The stored keys `WordForm` edits, which Details leaves out. */

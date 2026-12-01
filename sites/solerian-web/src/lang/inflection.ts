@@ -204,7 +204,7 @@ export function formsFromEntry(
   normalize: WordTransform,
 ): [forms: GenericForms, stress: boolean] {
   if (entry.paradigm !== paradigm) {
-    throw new Error(`Passed entry is not a ${Paradigm[paradigm]}`);
+    throw new Error(`Passed entry is not a ${paradigm}`);
   }
   const stress = markStress(entry);
   let forms;
@@ -225,7 +225,7 @@ export function formsFromDirect(
 ): GenericForms {
   const s = separateRoot(word, paradigm);
   if (s === null) {
-    throw new Error(`${Paradigm[paradigm]} failed to separate root`);
+    throw new Error(`${paradigm} failed to separate root`);
   }
 
   return applyFromSeparatedRoot(s, stress, normalize);

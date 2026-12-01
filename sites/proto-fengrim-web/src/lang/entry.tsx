@@ -2,17 +2,12 @@ import {
   Entry,
   EntryStatus,
   FormRow,
-  GeneratedField,
   LangWordFields,
   RelatedWordField,
   WordFormProps,
 } from "@rymiel/conlang-web-components";
 
 import { Modern } from "./modern";
-
-export function generatedFields(entry: Entry): readonly GeneratedField[] {
-  return [["mod", Modern[entry.mod]]];
-}
 
 export function WordForm({ value, onChange, entry }: WordFormProps) {
   return <FormRow label="Fengrim word">

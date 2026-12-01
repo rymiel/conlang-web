@@ -1,9 +1,9 @@
 import { Flags } from "@rymiel/conlang-web-components";
 
 export enum Paradigm {
-  Noun,
-  Verb,
-  Pronoun,
+  Noun = "Noun",
+  Verb = "Verb",
+  Pronoun = "Pronoun",
 }
 
 const SUFFIXES = {

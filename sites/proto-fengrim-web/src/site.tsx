@@ -1,7 +1,7 @@
 import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
 
 import { deriveFields } from "lang/dictionary";
-import { entryStatus, generatedFields, queryFields, WordForm } from "lang/entry";
+import { entryStatus, queryFields, WordForm } from "lang/entry";
 import { SEARCH_KEYWORDS } from "lang/modern";
 import { STATS_SECTIONS } from "lang/stats";
 import CorrespondencePage from "page/CorrespondencePage";
@@ -31,7 +31,6 @@ export const SITE = defineSite({
     },
   ],
   statsSections: STATS_SECTIONS,
-  generatedFields,
   WordForm,
   wordFormKeys: ["modern"],
   queryFields,

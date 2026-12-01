@@ -1,13 +1,5 @@
 import { Checkbox, FormGroup, H4, InputGroup, Tag } from "@blueprintjs/core";
-import {
-  Entry,
-  FormRow,
-  GeneratedField,
-  useData,
-  WordFields,
-  WordFormProps,
-  WordTransform,
-} from "@rymiel/conlang-web-components";
+import { Entry, FormRow, useData, WordFields, WordFormProps, WordTransform } from "@rymiel/conlang-web-components";
 import { useId } from "react";
 
 import { NounInfo } from "components/nounComponents";
@@ -16,10 +8,6 @@ import { VerbInfo } from "components/verbComponents";
 
 import { FORM_NAMES, formsFromDirect, Irregular } from "./inflection";
 import { markStress, Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
-
-export function generatedFields(entry: Entry): readonly GeneratedField[] {
-  return [["paradigm", entry.paradigm === null ? null : Paradigm[entry.paradigm]]];
-}
 
 export function EntryContent({ entry }: { entry: Entry }) {
   let table;
@@ -46,7 +34,7 @@ export function EntryContent({ entry }: { entry: Entry }) {
 export function HeaderDetails({ entry }: { entry: Entry }) {
   const names = patternNames(entry.paradigm, entry.class);
   if (names === null || entry.paradigm === null) return null;
-  const paradigm = Paradigm[entry.paradigm].toLowerCase();
+  const paradigm = entry.paradigm.toLowerCase();
   return <p>
     Pattern {names[0]} {paradigm}
     <br />
