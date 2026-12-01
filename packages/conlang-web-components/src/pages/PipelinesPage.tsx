@@ -1130,10 +1130,17 @@ interface Comparison {
   readonly total: number;
 }
 
-function compareRows(rows: readonly ResultRow[], savedRows: readonly ResultRow[], step: boolean): Comparison {
+function compareRows(
+  rows: readonly ResultRow[],
+  savedRows: readonly ResultRow[],
+  step: boolean,
+  resultsOnly: boolean,
+): Comparison {
+  const key = resultsOnly ? rowResult : rowKey;
   const pairs = rows.map((draft, i) => ({ draft, saved: savedRows[i] }));
-  const differing = pairs.filter(({ draft, saved }) => rowKey(draft) !== rowKey(saved));
-  const count = ({ draft, saved }: RowPair) => (step ? Math.max(callCount(draft), callCount(saved)) : 1);
+  const differing = pairs.filter(({ draft, saved }) => key(draft) !== key(saved));
+  const count = ({ draft, saved }: RowPair) =>
+    step && !resultsOnly ? Math.max(callCount(draft), callCount(saved)) : 1;
   const sum = (list: readonly RowPair[]) => list.reduce((n, p) => n + count(p), 0);
   return { differing, changed: sum(differing), total: sum(pairs) };
 }
@@ -1143,16 +1150,22 @@ function comparisonText(changed: number, total: number, unit: string, how: strin
   return changed === 0 ? `None of the ${counted} differ` : `${changed} of ${counted} differ`;
 }
 
-function comparisonSummary(comparisons: ReadonlyMap<string | null, Comparison | null>, caller: string | null): string {
+function comparisonSummary(
+  comparisons: ReadonlyMap<string | null, Comparison | null>,
+  caller: string | null,
+  resultsOnly: boolean,
+): string {
   const how = (c: string | null) => (c === null ? "" : ` through ${c}`);
+  const unit = resultsOnly ? "result" : "input";
   const counted = [...comparisons.values()].filter((c) => c !== null);
   const chosen = comparisons.get(caller);
   if (comparisons.size === 1 && chosen != null) {
-    return `${comparisonText(chosen.changed, chosen.total, caller === null ? "word" : "input", how(caller))} from the saved pipelines.`;
+    const chosenUnit = caller === null && !resultsOnly ? "word" : unit;
+    return `${comparisonText(chosen.changed, chosen.total, chosenUnit, how(caller))} from the saved pipelines.`;
   }
   const changed = counted.reduce((n, c) => n + c.changed, 0);
   const total = counted.reduce((n, c) => n + c.total, 0);
-  const all = `${comparisonText(changed, total, "input", "")} from the saved pipelines`;
+  const all = `${comparisonText(changed, total, unit, "")} from the saved pipelines`;
   if (chosen == null) return `${all}.`;
   const part = caller === null ? "directly" : `through ${caller}`;
   return `${all}, ${chosen.changed} of ${chosen.total} ${part}.`;
@@ -1160,6 +1173,12 @@ function comparisonSummary(comparisons: ReadonlyMap<string | null, Comparison | 
 
 function rowKey(row: ResultRow): string {
   return JSON.stringify([row.subs.map((s) => [s.kind, s.kind === "notCalled" ? "" : phraseKey(s.run)]), row.end]);
+}
+
+function rowResult(row: ResultRow): string | null {
+  if (row.end !== undefined) return row.end;
+  const [sub] = row.subs;
+  return sub.kind === "run" ? sub.run.end : null;
 }
 
 function callCount(row: ResultRow): number {
@@ -1330,10 +1349,13 @@ interface ResultsTableProps {
   setCaller: (value: string) => void;
   flags: Flags;
   note: string | null;
+  resultsOnly: boolean;
+  setResultsOnly: (value: boolean) => void;
   onCall: (name: string) => void;
 }
 const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
-  const { inputs, set, savedSet, name, caller, callers, setCaller, flags, note, onCall } = props;
+  const { inputs, set, savedSet, name, caller, callers, setCaller, flags, note, resultsOnly, setResultsOnly, onCall } =
+    props;
   const step = caller !== null;
   const [ignoreNoChanges, setIgnoreNoChanges] = useState(false);
   const [limit, setLimit] = useState(PAGE_ROWS);
@@ -1350,10 +1372,10 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
     return new Map(
       callers.map((c) => {
         const saved = savedRowsFor(c);
-        return [c, saved === null ? null : compareRows(rowsFor(c)!, saved, c !== null)];
+        return [c, saved === null ? null : compareRows(rowsFor(c)!, saved, c !== null, resultsOnly)];
       }),
     );
-  }, [savedSet, callers, rowsFor, savedRowsFor]);
+  }, [savedSet, callers, rowsFor, savedRowsFor, resultsOnly]);
   const rows = rowsFor(caller)!;
   const comparison = comparisons?.get(caller) ?? null;
 
@@ -1385,9 +1407,17 @@ const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
         }
         onChange={(e) => setIgnoreNoChanges(e.currentTarget.checked)}
       />}
+      {comparisons !== null && <Checkbox
+        inline
+        checked={resultsOnly}
+        label="Compare results only"
+        onChange={(e) => setResultsOnly(e.currentTarget.checked)}
+      />}
     </div>
     {note !== null && <p className={Classes.TEXT_MUTED}>{note}</p>}
-    {comparisons !== null && <p className="pipeline-results-mode">{comparisonSummary(comparisons, caller)}</p>}
+    {comparisons !== null && <p className="pipeline-results-mode">
+      {comparisonSummary(comparisons, caller, resultsOnly)}
+    </p>}
     <div className="pipeline-results-scroll">
       <HTMLTable compact className="pipeline-results-table">
         <thead>
@@ -1472,6 +1502,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const [flags, setFlags] = useState<Flags>({});
   const [pageInput, setPageInput] = useState<string>("dictionary");
   const [chosenCallers, setChosenCallers] = useState<Named<string | null>>({});
+  const [resultsOnly, setResultsOnly] = useState(false);
   const [saving, runSave] = useAction();
   const { refresh, entries } = useData();
   const { api, entryPoints: declared, usePipelineInputs } = useSite();
@@ -1735,6 +1766,8 @@ function Content({ saved }: { saved: PipelinesConfig }) {
                 setCaller={setCaller}
                 flags={flags}
                 note={comparison.note}
+                resultsOnly={resultsOnly}
+                setResultsOnly={setResultsOnly}
                 onCall={selectPipeline}
               />}
             </div>
