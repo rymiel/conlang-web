@@ -4,7 +4,6 @@ export { Abbr } from "./components/interlinear";
 export { Phonetic } from "./components/transcription";
 export { FormRow } from "./components/wordForm";
 export { RelatedWordField } from "./components/relatedWordField";
-export { default as UserOnly } from "./components/UserOnly";
 export type {
   LangEntryFields,
   AnyEntry,
@@ -23,7 +22,6 @@ export type {
   SlotValues,
   SyllableSlot,
   PipelineInputs,
-  RouteHandle,
 } from "./site/types";
 export { useData } from "./site/context";
 export { defineSite } from "./site/define";

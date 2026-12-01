@@ -1,6 +1,6 @@
 import { IconName, Intent } from "@blueprintjs/core";
 import { Dispatch, FC, ReactElement, ReactNode, SetStateAction } from "react";
-import { Params, RouteObject } from "react-router-dom";
+import { Params } from "react-router-dom";
 
 import { ApiClient } from "../api";
 import {
@@ -127,7 +127,12 @@ export interface SyllableSlot {
   readonly size: number;
 }
 
-export type MenuLink = readonly [slug: string, name: string];
+/** A site-only page for logged-in users, listed in the private menu. */
+export interface PrivatePage {
+  readonly path: string;
+  readonly title: string;
+  readonly element: ReactElement;
+}
 
 export interface RouteHandle {
   readonly title: string | ((params: Params) => string | undefined);
@@ -149,9 +154,7 @@ export type PipelineInputs = Readonly<Record<string, PipelineInput>>;
 export interface SiteDefinition {
   readonly id: LanguageId;
   readonly deriveFields: (word: ApiWord) => DerivedFields;
-  readonly menuLinks: readonly MenuLink[];
-  readonly privateMenuLinks: readonly MenuLink[];
-  readonly routes?: readonly RouteObject[];
+  readonly privatePages?: readonly PrivatePage[];
   readonly statsSections: readonly FC[];
   /** The site's inputs for its own stored fields, in the word form. */
   readonly WordForm?: FC<WordFormProps>;
@@ -184,6 +187,7 @@ export interface SiteDefinition {
 export interface Site extends Required<Omit<SiteDefinition, "deriveFields" | "transcriptionFlags" | "script">> {
   readonly language: string;
   readonly tag: string;
+  readonly hasReverseLookup: boolean;
   readonly api: ApiClient;
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
   readonly deriveEntry: (

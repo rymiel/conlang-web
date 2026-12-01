@@ -59,7 +59,7 @@ export function defineSite({
   const declared = [...KNOWN_PIPELINES, ...entryPoints];
   const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
   return {
-    routes: [],
+    privatePages: [],
     WordForm: () => null,
     wordFormKeys: [],
     draftProblems: () => [],
@@ -76,6 +76,7 @@ export function defineSite({
     ...site,
     entryPoints: declared,
     language: language.name,
+    hasReverseLookup: site.useReverseLookup !== undefined,
     tag: language.tag,
     api: createApiClient(language.api),
     transformConfig: createTransformConfig(declared, script),

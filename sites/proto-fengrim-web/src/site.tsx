@@ -1,4 +1,4 @@
-import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
+import { defineSite } from "@rymiel/conlang-web-components";
 
 import { deriveFields } from "lang/dictionary";
 import { entryStatus, queryFields, WordForm } from "lang/entry";
@@ -9,27 +9,7 @@ import CorrespondencePage from "page/CorrespondencePage";
 export const SITE = defineSite({
   id: "proto-fengrim",
   deriveFields,
-  menuLinks: [
-    ["/", "Home"],
-    ["/stats", "Stats"],
-    ["/docs", "Docs"],
-  ],
-  privateMenuLinks: [
-    ["/validate", "Validate"],
-    ["/correspondence", "Correspondence"],
-    ["/pipelines", "Pipelines"],
-    ["/generate", "Generate"],
-    ["/config", "Config"],
-  ],
-  routes: [
-    {
-      path: "/correspondence",
-      handle: { title: "Correspondence" } satisfies RouteHandle,
-      element: <UserOnly error>
-        <CorrespondencePage />
-      </UserOnly>,
-    },
-  ],
+  privatePages: [{ path: "/correspondence", title: "Correspondence", element: <CorrespondencePage /> }],
   statsSections: STATS_SECTIONS,
   WordForm,
   wordFormKeys: ["modern"],

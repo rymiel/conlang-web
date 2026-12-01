@@ -1,4 +1,4 @@
-import { defineSite, RouteHandle, UserOnly } from "@rymiel/conlang-web-components";
+import { defineSite } from "@rymiel/conlang-web-components";
 
 import { deriveFields } from "lang/dictionary";
 import { draftProblems, EntryContent, HeaderDetails, onPartChange, WordForm } from "lang/entry";
@@ -16,29 +16,7 @@ export const SITE = defineSite({
   deriveFields,
   transcriptionFlags,
   entryPoints: ["normalize"],
-  menuLinks: [
-    ["/", "Home"],
-    ["/reverse", "Reverse"],
-    ["/stats", "Stats"],
-    ["/docs", "Docs"],
-    ["/translations", "Translations"],
-  ],
-  privateMenuLinks: [
-    ["/validate", "Validate"],
-    ["/numbers", "Numbers"],
-    ["/pipelines", "Pipelines"],
-    ["/generate", "Generate"],
-    ["/config", "Config"],
-  ],
-  routes: [
-    {
-      path: "/numbers",
-      handle: { title: "Numbers" } satisfies RouteHandle,
-      element: <UserOnly error>
-        <NumbersPage />
-      </UserOnly>,
-    },
-  ],
+  privatePages: [{ path: "/numbers", title: "Numbers", element: <NumbersPage /> }],
   statsSections: STATS_SECTIONS,
   EntryContent,
   WordForm,

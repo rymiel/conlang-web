@@ -7,19 +7,6 @@ import { STATS_SECTIONS } from "lang/stats";
 export const SITE = defineSite({
   id: "fengrim",
   deriveFields,
-  menuLinks: [
-    ["/", "Home"],
-    ["/reverse", "Reverse"],
-    ["/stats", "Stats"],
-    ["/docs", "Docs"],
-    ["/translations", "Translations"],
-  ],
-  privateMenuLinks: [
-    ["/validate", "Validate"],
-    ["/pipelines", "Pipelines"],
-    ["/generate", "Generate"],
-    ["/config", "Config"],
-  ],
   statsSections: STATS_SECTIONS,
   useReverseLookup,
 });

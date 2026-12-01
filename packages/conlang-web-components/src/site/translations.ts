@@ -21,6 +21,10 @@ export function useExamples(entries: readonly Entry[]): readonly Example[] {
   );
 }
 
+export function hasTranslations(entries: readonly Entry[]): boolean {
+  return entries.some((e) => e.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)));
+}
+
 export interface Translation {
   readonly entry: Entry;
   readonly section: ApiSection;

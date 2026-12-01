@@ -13,7 +13,15 @@ import {
 } from "@blueprintjs/core";
 import { PropsWithChildren, StrictMode, Suspense, useContext, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Link, Outlet, RouterProvider, ScrollRestoration, useMatches } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Link,
+  Outlet,
+  RouteObject,
+  RouterProvider,
+  ScrollRestoration,
+  useMatches,
+} from "react-router-dom";
 
 import { isLocal } from "../api";
 import UserOnly from "../components/UserOnly";
@@ -21,39 +29,77 @@ import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
 import { Login, Logout, User, UserProvider } from "../providers/user";
 import { buildInfo } from "./build";
-import { SiteContext, useSite } from "./context";
+import { SiteContext, useData, useSite } from "./context";
 import { SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
-import { RouteHandle, Site } from "./types";
+import { hasTranslations } from "./translations";
+import { PrivatePage, RouteHandle, Site } from "./types";
+
+type MenuLink = readonly [slug: string, name: string];
+
+function MenuLinks({ links, close }: { links: readonly (MenuLink | false)[]; close: () => void }) {
+  return <ul>
+    {links
+      .filter((link) => link !== false)
+      .map(([slug, name]) => <li key={slug}>
+        <Link to={slug} onClick={close}>
+          {name}
+        </Link>
+      </li>)}
+  </ul>;
+}
+
+function PublicLinks({ close }: { close: () => void }) {
+  const { hasReverseLookup } = useSite();
+  const { entries, config } = useData();
+  const links: readonly (MenuLink | false)[] = [
+    ["/", "Home"],
+    hasReverseLookup && ["/reverse", "Reverse"],
+    ["/stats", "Stats"],
+    config.docs !== "" && ["/docs", "Docs"],
+    hasTranslations(entries) && ["/translations", "Translations"],
+  ];
+  return <MenuLinks links={links} close={close} />;
+}
+
+function PrivateLinks({ close }: { close: () => void }) {
+  const { privatePages } = useSite();
+  const links: MenuLink[] = [
+    ["/validate", "Validate"],
+    ...privatePages.map(({ path, title }) => [path, title] as const),
+    ["/pipelines", "Pipelines"],
+    ["/generate", "Generate"],
+    ["/config", "Config"],
+  ];
+  return <MenuLinks links={links} close={close} />;
+}
 
 function Menu() {
-  const { menuLinks, privateMenuLinks } = useSite();
   const [isOpen, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   return <>
     <Icon className="header-menu" icon="menu" size={36} onClick={() => setOpen(true)} />
-    <Drawer isOpen={isOpen} onClose={() => setOpen(false)} position="left" size={DrawerSize.SMALL}>
+    <Drawer isOpen={isOpen} onClose={close} position="left" size={DrawerSize.SMALL}>
       <nav>
-        <ul>
-          {menuLinks.map(([slug, name]) => <li key={slug}>
-            <Link to={slug} onClick={() => setOpen(false)}>
-              {name}
-            </Link>
-          </li>)}
-        </ul>
+        <Suspense fallback={<Spinner size={SpinnerSize.SMALL} />}>
+          <PublicLinks close={close} />
+        </Suspense>
         <UserOnly>
           <Divider />
-          <ul>
-            {privateMenuLinks.map(([slug, name]) => <li key={slug}>
-              <Link to={slug} onClick={() => setOpen(false)}>
-                {name}
-              </Link>
-            </li>)}
-          </ul>
+          <PrivateLinks close={close} />
         </UserOnly>
       </nav>
     </Drawer>
   </>;
+}
+
+function privateRoute({ path, title, element }: PrivatePage): RouteObject {
+  return {
+    path,
+    handle: { title } satisfies RouteHandle,
+    element: <UserOnly error>{element}</UserOnly>,
+  };
 }
 
 function usePageTitle(): string | undefined {
@@ -128,7 +174,7 @@ export function renderSite(site: Site) {
       errorElement: <App>
         <ErrorPage />
       </App>,
-      children: [...SHARED_ROUTES, ...site.routes],
+      children: [...SHARED_ROUTES, ...site.privatePages.map(privateRoute)],
     },
   ]);
 
