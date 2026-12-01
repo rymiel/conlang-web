@@ -8,7 +8,6 @@ import EditPage from "../pages/EditPage";
 import GeneratePage from "../pages/GeneratePage";
 import IdPage from "../pages/IdPage";
 import NewPage from "../pages/NewPage";
-import PipelinesPage from "../pages/PipelinesPage";
 import ReversePage from "../pages/ReversePage";
 import StatsPage from "../pages/StatsPage";
 import TranslationsPage from "../pages/TranslationsPage";
@@ -18,6 +17,7 @@ import WordPage from "../pages/WordPage";
 import { RouteHandle } from "./types";
 
 const ConfigPage = lazy(() => import("../pages/ConfigPage"));
+const PipelinesPage = lazy(() => import("../pages/PipelinesPage"));
 
 export const SHARED_ROUTES: readonly RouteObject[] = [
   {

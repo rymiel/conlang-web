@@ -36,16 +36,18 @@ export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipe
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
 export const FLAG_NAME = /^[A-Za-z0-9_]+$/;
-const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
-const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
-const COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}/;
-const WHOLE_COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}$/;
+export const GROUP_REFERENCE = /^\{([A-Za-z_]+)\}/;
+export const WHOLE_GROUP_REFERENCE = /^\{([A-Za-z_]+)\}$/;
+export const COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}/;
+export const WHOLE_COLUMN_REFERENCE = /^\{([A-Za-z_]+)\.([A-Za-z_]+)\}$/;
 const ESCAPE = /\\u([0-9A-Fa-f]{4})/g;
 const BAD_ESCAPE = /\\u(?![0-9A-Fa-f]{4})/;
 const MAX_DEPTH = 20;
 export const MAX_STEPS = 10_000;
 export const MAX_CALL_DEPTH = 1_000;
-const EMPTY = "∅";
+export const EMPTY = "∅";
+export const DIRECTIVE = /^@(\S*)(?:\s+(.*))?$/;
+export const CONTEXT_FOCUS = /(?<=^| )_(?= |$)/g;
 
 export const UNICODE_FORMS = ["NFC", "NFD", "NFKC", "NFKD"] as const;
 export type UnicodeForm = (typeof UNICODE_FORMS)[number];
@@ -136,6 +138,7 @@ export type PipelineLine = { readonly line: number } & (
 );
 
 export interface ParsedPipeline {
+  readonly source: readonly string[];
   readonly lines: readonly PipelineLine[];
   readonly steps: readonly Step[];
 }
@@ -302,7 +305,7 @@ function splitRule(text: string): RuleSplit {
   if (slash >= 0) {
     const context = to.slice(slash + 3);
     to = to.slice(0, slash);
-    const underscores = [...context.matchAll(/(?<=^| )_(?= |$)/g)];
+    const underscores = [...context.matchAll(CONTEXT_FOCUS)];
     if (underscores.length === 0)
       return { error: 'The context needs a "_" with a space or the line\'s edge on each side.' };
     if (underscores.length > 1) return { error: 'The context has more than one "_".' };
@@ -314,7 +317,11 @@ function splitRule(text: string): RuleSplit {
   return { rule: { from: from === EMPTY ? "" : from, to: to === EMPTY ? "" : to, left, right } };
 }
 
-const MODIFIERS: readonly string[] = ["first", "last", "if", "unless", "flag"] satisfies ModifierName[];
+export const MODIFIERS: readonly string[] = ["first", "last", "if", "unless", "flag"] satisfies ModifierName[];
+export const STEPS: readonly string[] = ["call", "unicode", "lowercase", "syllabify"] satisfies Exclude<
+  Action["kind"],
+  "rule" | "table"
+>[];
 
 interface PendingModifier {
   readonly line: number;
@@ -410,7 +417,7 @@ class PipelineParser {
   }
 
   #parseDirective(line: number, text: string) {
-    const match = /^@(\S*)(?:\s+(.*))?$/.exec(text)!;
+    const match = DIRECTIVE.exec(text)!;
     const name = match[1];
     const value = match[2] ?? null;
     if (MODIFIERS.includes(name)) {
@@ -531,7 +538,8 @@ class PipelineParser {
   }
 
   public parse(source: string): { parsed: ParsedPipeline; errors: readonly PipelineError[] } {
-    source.split("\n").forEach((raw, i) => {
+    const lines = source.split("\n");
+    lines.forEach((raw, i) => {
       const line = i + 1;
       const text = raw.trim();
       if (text === "") {
@@ -547,7 +555,7 @@ class PipelineParser {
       }
     });
     this.#flushPending("the pipeline ends first");
-    return { parsed: { lines: this.#lines, steps: this.#steps }, errors: this.#errors };
+    return { parsed: { source: lines, lines: this.#lines, steps: this.#steps }, errors: this.#errors };
   }
 }
 

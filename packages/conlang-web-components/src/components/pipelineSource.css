@@ -1,0 +1,171 @@
+:root {
+  --ps-background: rgb(17 20 24 / 0.3);
+  --ps-border: rgb(255 255 255 / 0.2);
+  --ps-focus: #8abbff;
+  --ps-gutter: #abb3bf;
+  --ps-active-line: rgb(143 153 168 / 0.08);
+  --ps-error-line: rgb(231 106 110 / 0.12);
+  --ps-comment: #8f99a8;
+  --ps-delimiter: #bdadff;
+  --ps-modifier: #fbb360;
+  --ps-step: #72ca9b;
+  --ps-reference: #8abbff;
+  --ps-reference-background: rgb(76 144 240 / 0.15);
+  --ps-escape: #fbd065;
+  --ps-class: #68c1ee;
+  --ps-group: #d69fd6;
+  --ps-operator: #7ae1d8;
+  --ps-empty: #fa999c;
+}
+
+.pipeline-source .cm-editor {
+  min-height: 12rem;
+  border-radius: 2px;
+  background: var(--ps-background);
+  box-shadow: inset 0 0 0 1px var(--ps-border);
+}
+
+.pipeline-source .cm-editor.cm-focused {
+  outline: 2px solid var(--ps-focus);
+  outline-offset: -1px;
+}
+
+.pipeline-source .cm-editor .cm-scroller {
+  line-height: 1.5;
+}
+
+.pipeline-source .cm-editor .cm-gutters {
+  border-right: 1px solid var(--ps-border);
+  background: transparent;
+  color: var(--ps-gutter);
+}
+
+.pipeline-source .cm-editor .cm-activeLine,
+.pipeline-source .cm-editor .cm-activeLineGutter {
+  background: transparent;
+}
+
+.pipeline-source .cm-editor.cm-focused .cm-activeLine,
+.pipeline-source .cm-editor.cm-focused .cm-activeLineGutter {
+  background: var(--ps-active-line);
+}
+
+.pipeline-source .cm-editor .cm-content {
+  caret-color: currentColor;
+}
+
+.pipeline-source .cm-editor .cm-line.pipeline-source-failed {
+  background: var(--ps-error-line);
+}
+
+.pipeline-source .cm-editor .cm-gutterElement.pipeline-source-failed {
+  color: var(--pipeline-error-color);
+  font-weight: bold;
+}
+
+.pipeline-highlighted {
+  font-family: monospace;
+  white-space: pre-wrap;
+}
+
+.pipeline-source-error {
+  margin-left: 2ch;
+  color: var(--pipeline-error-color);
+  font-family: var(--bp-typography-family-default);
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.pipeline-tok-comment {
+  color: var(--ps-comment);
+  font-style: italic;
+}
+
+.pipeline-tok-arrow,
+.pipeline-tok-slash,
+.pipeline-tok-focus {
+  color: var(--ps-delimiter);
+  font-weight: bold;
+}
+
+.pipeline-tok-modifier,
+.pipeline-tok-flag {
+  color: var(--ps-modifier);
+}
+
+.pipeline-tok-step,
+.pipeline-tok-pipeline,
+.pipeline-tok-check {
+  color: var(--ps-step);
+}
+
+.pipeline-tok-modifier,
+.pipeline-tok-step,
+.pipeline-tok-negation {
+  font-weight: bold;
+}
+
+.pipeline-tok-pipeline {
+  text-decoration: underline dotted;
+}
+
+.pipeline-tok-pipeline:hover {
+  text-decoration-style: solid;
+}
+
+.pipeline-tok-unknown-directive,
+.pipeline-tok-bad-escape {
+  color: var(--pipeline-error-color);
+  text-decoration: underline wavy;
+}
+
+.pipeline-tok-negation,
+.pipeline-tok-empty {
+  color: var(--ps-empty);
+}
+
+.pipeline-tok-form,
+.pipeline-tok-quantifier,
+.pipeline-tok-alternation,
+.pipeline-tok-anchor {
+  color: var(--ps-operator);
+}
+
+.pipeline-tok-quantifier,
+.pipeline-tok-alternation {
+  font-weight: bold;
+}
+
+.pipeline-tok-reference {
+  border-radius: 3px;
+  padding-inline: 1px;
+  background: var(--ps-reference-background);
+  color: var(--ps-reference);
+}
+
+.pipeline-tok-brace,
+.pipeline-tok-dot {
+  opacity: 0.6;
+}
+
+.pipeline-tok-table {
+  font-style: italic;
+}
+
+.pipeline-tok-escape {
+  color: var(--ps-escape);
+}
+
+.pipeline-tok-class {
+  color: var(--ps-class);
+  font-weight: bold;
+}
+
+.pipeline-tok-paren,
+.pipeline-tok-substitution {
+  color: var(--ps-group);
+}
+
+.pipeline-tok-paren {
+  font-weight: bold;
+}

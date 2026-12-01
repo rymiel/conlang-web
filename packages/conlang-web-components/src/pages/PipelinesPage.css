@@ -51,12 +51,6 @@
   margin: 0;
 }
 
-.pipeline-source {
-  white-space: pre;
-  overflow-x: auto;
-  resize: vertical;
-}
-
 .pipeline-groups-scroll {
   overflow-x: auto;
   margin-bottom: 1rem;
@@ -95,16 +89,11 @@
 }
 
 .pipelines-save-blocked,
-.pipeline-error,
-.pipeline-line-number.pipeline-line-failed {
+.pipeline-error {
   color: var(--pipeline-error-color);
 }
 
-.pipelines {
-  --pipeline-error-color: #ac2f33;
-}
-
-.bp6-dark .pipelines {
+:root {
   --pipeline-error-color: #fa999c;
 }
 
@@ -117,33 +106,10 @@
   padding-left: 1.25rem;
 }
 
-.pipeline-lines {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 1rem;
-  row-gap: 0.25rem;
-  align-items: baseline;
-}
-
 .pipeline-line-number {
   font-family: monospace;
   text-align: right;
   opacity: 0.6;
-}
-
-.pipeline-line-number.pipeline-line-failed {
-  opacity: 1;
-  font-weight: bold;
-}
-
-.pipeline-line {
-  min-height: 1lh;
-  overflow-wrap: anywhere;
-}
-
-.pipeline-comment {
-  font-style: italic;
-  opacity: 0.7;
 }
 
 .pipeline-error {
@@ -165,6 +131,15 @@
 .pipeline-output {
   flex: 1 1 24rem;
   min-width: 0;
+  transition: opacity 0.2s;
+}
+
+.pipeline-output-pending {
+  opacity: 0.6;
+}
+
+.pipeline-output-outdated {
+  margin-bottom: 0.75rem;
 }
 
 .pipeline-flags {
@@ -204,7 +179,7 @@
 
 .pipeline-trace {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr);
   column-gap: 1rem;
   row-gap: 0.25rem;
   align-items: baseline;
@@ -377,10 +352,6 @@
 }
 
 .pipeline-results-odd td {
-  background: color-mix(in srgb, var(--bp-palette-gray-3) 15%, transparent);
-}
-
-.bp6-dark .pipeline-results-odd td {
   background: color-mix(in srgb, var(--bp-palette-gray-1) 15%, transparent);
 }
 

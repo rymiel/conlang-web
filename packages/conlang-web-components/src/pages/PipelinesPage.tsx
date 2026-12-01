@@ -20,11 +20,21 @@ import {
   Tag,
   TextArea,
 } from "@blueprintjs/core";
-import { Fragment, memo, PropsWithChildren, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  memo,
+  PropsWithChildren,
+  ReactNode,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Link, useBlocker } from "react-router-dom";
-import reactStringReplace from "react-string-replace";
 
 import PendingFieldset from "../components/PendingFieldset";
+import PipelineSource, { HighlightedLine } from "../components/pipelineSource";
 import { configOrEmpty } from "../config";
 import {
   CallRecord,
@@ -34,13 +44,10 @@ import {
   entryPoints,
   Flags,
   GROUP_NAME,
-  ParsedPipeline,
-  ParsedRule,
   PIPELINE_NAME,
   PipelineCheck,
   PipelineError,
   PipelineGroup,
-  PipelineLine,
   PipelineRunError,
   PipelinesConfig,
   PipelineSet,
@@ -642,78 +649,6 @@ function ChecksPanel({ set }: { set: PipelineSet }) {
   </div>;
 }
 
-function tags(s: string): ReactNode {
-  if (s === "") {
-    return <Tag intent="danger" minimal>
-      ∅
-    </Tag>;
-  }
-  return reactStringReplace(s, /(\{[A-Za-z_]+(?:\.[A-Za-z_]+)?\})/, (m, i) => <Tag key={i} intent="primary" minimal>
-    {m.slice(1, -1)}
-  </Tag>);
-}
-
-function RuleView({ rule: { from, to, left, right }, table }: { rule: ParsedRule; table: boolean }) {
-  return <>
-    <Code>{tags(from)}</Code> <span title={table ? "Table" : undefined}>{table ? "⇒" : "→"}</span>{" "}
-    <Code>{tags(to)}</Code>
-    {(left !== null || right !== null) && <>
-      {" "}
-      / {left !== null && <Code>{tags(left)}</Code>} _ {right !== null && <Code>{tags(right)}</Code>}
-    </>}
-  </>;
-}
-
-function LineContent({ line, onCall }: { line: PipelineLine; onCall: (name: string) => void }) {
-  switch (line.kind) {
-    case "blank":
-      return null;
-    case "comment":
-      return <span className="pipeline-comment">{line.text}</span>;
-    case "modifier":
-      return <>
-        <Tag minimal intent="warning">
-          @{line.name}
-        </Tag>
-        {line.value !== null && <>
-          {" "}
-          <Code>{line.name === "flag" ? line.value : tags(line.value)}</Code>
-        </>}
-      </>;
-    case "rule":
-      return <RuleView rule={line.rule} table={line.table} />;
-    case "call":
-      return <>
-        <Tag minimal intent="success">
-          @call
-        </Tag>{" "}
-        <a onClick={() => onCall(line.name)}>{line.name}</a>
-      </>;
-    case "unicode":
-      return <>
-        <Tag minimal intent="success">
-          @unicode
-        </Tag>{" "}
-        <Code>{line.form}</Code>
-      </>;
-    case "lowercase":
-      return <>
-        <Tag minimal intent="success">
-          @lowercase
-        </Tag>
-      </>;
-    case "syllabify":
-      return <>
-        <Tag minimal intent="success">
-          @syllabify
-        </Tag>{" "}
-        <Code>{line.check}</Code>
-      </>;
-    case "invalid":
-      return <Code>{line.text}</Code>;
-  }
-}
-
 function ErrorList({ errors }: { errors: readonly PipelineError[] }) {
   return <Callout intent="danger" icon="error" title={plural(errors.length, "error")} className="pipeline-errors">
     <ul>
@@ -725,90 +660,28 @@ function ErrorList({ errors }: { errors: readonly PipelineError[] }) {
   </Callout>;
 }
 
-interface PipelineViewProps {
-  parsed: ParsedPipeline;
-  errors: readonly PipelineError[];
-  onCall: (name: string) => void;
-}
-function PipelineView({ parsed, errors, onCall }: PipelineViewProps) {
-  const general = errors.filter((e) => e.line === undefined);
-  if (parsed.lines.every((l) => l.kind === "blank")) {
-    return <p className={Classes.TEXT_MUTED}>This pipeline is empty.</p>;
-  }
-  return <div className="pipeline-view">
-    {general.length > 0 && <ErrorList errors={general} />}
-    <div className="pipeline-lines">
-      {parsed.lines.map((line) => {
-        const lineErrors = errors.filter((e) => e.line === line.line);
-        const failed = lineErrors.length > 0 ? " pipeline-line-failed" : "";
-        return <Fragment key={line.line}>
-          <span className={`pipeline-line-number${failed}`}>{line.line}</span>
-          <div className={`pipeline-line${failed}`}>
-            <LineContent line={line} onCall={onCall} />
-            {lineErrors.map((e, i) => <div key={i} className="pipeline-error">
-              {e.message}
-            </div>)}
-          </div>
-        </Fragment>;
-      })}
-    </div>
-  </div>;
-}
-
 interface PipelineEditorProps {
   name: string;
   source: string;
-  parsed: ParsedPipeline | undefined;
   errors: readonly PipelineError[];
-  editing: boolean;
   check: NameCheck;
-  setEditing: (editing: boolean) => void;
   setSource: (source: string) => void;
   onRename: (name: string) => void;
   onDelete: () => void;
   onCall: (name: string) => void;
 }
 function PipelineEditor(props: PipelineEditorProps) {
-  const { name, source, parsed, errors, editing, check, setEditing, setSource, onRename, onDelete, onCall } = props;
+  const { name, source, errors, check, setSource, onRename, onDelete, onCall } = props;
   const [confirming, setConfirming] = useState(false);
-  const [showErrors, setShowErrors] = useState(false);
-
-  const validate = () => {
-    if (errors.length > 0) {
-      setShowErrors(true);
-    } else {
-      setShowErrors(false);
-      setEditing(false);
-    }
-  };
+  const general = errors.filter((e) => e.line === undefined);
 
   return <div className="pipeline-editor">
     <div className="pipeline-editor-header">
       <NameInput key={name} name={name} check={check} onRename={onRename} />
-      {editing ? (
-        <Button icon="tick" intent="success" text="Validate" onClick={validate} />
-      ) : (
-        <Button icon="edit" text="Edit" onClick={() => setEditing(true)} />
-      )}
       <Button icon="trash" intent="danger" text="Delete pipeline" onClick={() => setConfirming(true)} />
     </div>
-    {editing ? (
-      <>
-        {showErrors && errors.length > 0 && <ErrorList errors={errors} />}
-        <TextArea
-          className="pipeline-code pipeline-source"
-          value={source}
-          fill
-          wrap="off"
-          spellCheck={false}
-          autoFocus
-          rows={Math.max(source.split("\n").length + 2, 10)}
-          onChange={(e) => setSource(e.currentTarget.value)}
-        />
-      </>
-    ) : (
-      parsed !== undefined && <PipelineView parsed={parsed} errors={errors} onCall={onCall} />
-    )}
+    {general.length > 0 && <ErrorList errors={general} />}
+    <PipelineSource value={source} errors={errors} onChange={setSource} onCall={onCall} />
     <Alert
       isOpen={confirming}
       intent="danger"
@@ -898,14 +771,14 @@ interface TraceRowsProps {
 }
 function TraceRows({ steps, set, depth, onCall }: TraceRowsProps) {
   return steps.map((step, i) => {
-    const line = set.get(step.pipeline)?.lines[step.line - 1];
+    const line = set.get(step.pipeline)?.source[step.line - 1];
     return <Fragment key={i}>
       <span className="pipeline-line-number">
         {depth > 0 && <span className="pipeline-trace-pipeline">{step.pipeline}:</span>}
         {step.line}
       </span>
       <div className="pipeline-trace-line" style={{ paddingLeft: `${depth}rem` }}>
-        {line !== undefined && <LineContent line={line} onCall={onCall} />}
+        {line !== undefined && <HighlightedLine line={line} onCall={onCall} />}
       </div>
       <span className="pipeline-trace-result">{step.calls === undefined && step.result}</span>
       {step.calls !== undefined && <TraceRows steps={step.calls} set={set} depth={depth + 1} onCall={onCall} />}
@@ -1005,15 +878,16 @@ interface TryPanelProps {
   set: PipelineSet;
   name: string;
   savedSet: PipelineSet | null;
+  runnable: boolean;
   blocked: string | null;
   input: string;
   setInput: (input: string) => void;
   flags: Flags;
   onCall: (name: string) => void;
 }
-function TryPanel(props: TryPanelProps) {
-  const { set, savedSet, name, blocked, input, setInput, flags, onCall } = props;
-  const phrase = blocked === null ? runPhrase(set, name, input, flags) : null;
+const TryPanel = memo(function TryPanel(props: TryPanelProps) {
+  const { set, savedSet, name, runnable, blocked, input, setInput, flags, onCall } = props;
+  const phrase = runnable ? runPhrase(set, name, input, flags) : null;
   const saved = phrase === null || savedSet === null ? null : runPhrase(savedSet, name, input, flags);
   const runs = phrase?.runs ?? [];
   const end = runs.map((r) => r.end ?? "?").join(" ");
@@ -1056,7 +930,7 @@ function TryPanel(props: TryPanelProps) {
     </p>}
     {phrase !== null && traces(phrase)}
   </div>;
-}
+});
 
 function buildDefaultPipelineInputs(entries: readonly Entry[]): PipelineInputs {
   return {
@@ -1492,11 +1366,21 @@ function Status({ modified, errors }: { modified: boolean; errors: number }) {
   </span>;
 }
 
+const PREVIEW_DELAY = 300;
+
+function useSettled<T>(value: T, delay: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timeout = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timeout);
+  }, [value, delay]);
+  return settled;
+}
+
 function Content({ saved }: { saved: PipelinesConfig }) {
   const [draft, setDraft] = useState(saved);
   const [generation, setGeneration] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
-  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
@@ -1522,6 +1406,10 @@ function Content({ saved }: { saved: PipelinesConfig }) {
 
   const set = useMemo(() => new PipelineSet(draft), [draft]);
   const savedSet = useMemo(() => new PipelineSet(saved), [saved]);
+  const [lastGood, setLastGood] = useState({ draft, set });
+  if (lastGood.set !== set && set.errors.length === 0) setLastGood({ draft, set });
+  const preview = useDeferredValue(useSettled(lastGood, PREVIEW_DELAY));
+  const previewSet = preview.set;
   const errorsFor = (name: string) => set.errors.filter((e) => e.pipeline === name);
   const groupErrors = set.errors.filter(
     (e) => e.pipeline === undefined && e.check === undefined && e.table === undefined,
@@ -1530,8 +1418,12 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   const checkErrors = set.errors.filter((e) => e.check !== undefined);
   const names = Object.keys(draft.pipelines);
   const current = selected !== null && selected in draft.pipelines ? selected : null;
+  const currentErrors = useMemo(
+    () => (current === null ? [] : set.errors.filter((e) => e.pipeline === current)),
+    [set, current],
+  );
   const pipelineCheck = nameCheck(PIPELINE_NAME, "letters, digits and _", names);
-  const points = useMemo(() => entryPoints(set, declared), [set, declared]);
+  const points = useMemo(() => entryPoints(previewSet, declared), [previewSet, declared]);
   const callers = useMemo((): readonly (string | null)[] => {
     if (current === null) return [];
     const direct = points.some((p) => p.name === current) ? [null] : [];
@@ -1548,16 +1440,13 @@ function Content({ saved }: { saved: PipelinesConfig }) {
     [entries, sitePipelineInputs],
   );
   const rowInputs = useMemo(() => pipelineInputs[pageInput].get(), [pageInput, pipelineInputs]);
+  const runnable = current !== null && previewSet.errors.length === 0 && previewSet.has(current);
   const blocked =
-    current === null
-      ? null
-      : editing.has(current)
-        ? "Validate the pipeline to try it."
-        : set.errors.length > 0
-          ? `Fix ${plural(set.errors.length, "error")} to try the pipeline.`
-          : null;
+    current !== null && !runnable && set.errors.length > 0
+      ? `Fix ${plural(set.errors.length, "error")} to try the pipeline.`
+      : null;
 
-  const selectPipeline = useCallback((name: string) => set.has(name) && setSelected(name), [set]);
+  const selectPipeline = useCallback((name: string) => previewSet.has(name) && setSelected(name), [previewSet]);
   const setCaller = useCallback(
     (value: string) =>
       current !== null && setChosenCallers((all) => ({ ...all, [current]: value === "" ? null : value })),
@@ -1565,7 +1454,7 @@ function Content({ saved }: { saved: PipelinesConfig }) {
   );
 
   const comparison = ((): { savedSet: PipelineSet | null; note: string | null } => {
-    if (current === null || sameSource(saved, draft)) return { savedSet: null, note: null };
+    if (current === null || sameSource(saved, preview.draft)) return { savedSet: null, note: null };
     const missing = [current, ...(caller === null ? [] : [caller])].find((n) => !savedSet.has(n));
     if (missing !== undefined) {
       return { savedSet: null, note: `Not comparing with the saved pipelines, which have no ${missing}.` };
@@ -1578,12 +1467,8 @@ function Content({ saved }: { saved: PipelinesConfig }) {
 
   const isModified = (name: string) => saved.pipelines[name] !== draft.pipelines[name];
 
-  const setPipelineEditing = (name: string, on: boolean) =>
-    setEditing((e) => new Set(on ? [...e, name] : [...e].filter((i) => i !== name)));
-
   const createPipeline = (name: string) => {
     setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [name]: "" } }));
-    setPipelineEditing(name, true);
     setSelected(name);
   };
 
@@ -1595,7 +1480,6 @@ function Content({ saved }: { saved: PipelinesConfig }) {
         Object.entries(checksOf(d)).map(([k, c]) => [k, c.input === from ? { ...c, input: to } : c]),
       ),
     }));
-    setEditing((e) => new Set([...e].map((i) => (i === from ? to : i))));
     setChosenCallers((s) =>
       Object.fromEntries(Object.entries(s).map(([k, v]) => [k === from ? to : k, v === from ? to : v])),
     );
@@ -1604,14 +1488,12 @@ function Content({ saved }: { saved: PipelinesConfig }) {
 
   const deletePipeline = (name: string) => {
     setDraft((d) => ({ ...d, pipelines: withoutKey(d.pipelines, name) }));
-    setPipelineEditing(name, false);
     setSelected(null);
   };
 
   const forget = () => {
     setConfirmForget(false);
     setDraft(saved);
-    setEditing(new Set());
     setGeneration((g) => g + 1);
   };
 
@@ -1720,17 +1602,14 @@ function Content({ saved }: { saved: PipelinesConfig }) {
               key={`${generation}:${current}`}
               name={current}
               source={draft.pipelines[current]}
-              parsed={set.get(current)}
-              errors={errorsFor(current)}
-              editing={editing.has(current)}
+              errors={currentErrors}
               check={pipelineCheck}
-              setEditing={(on) => setPipelineEditing(current, on)}
               setSource={(source) => setDraft((d) => ({ ...d, pipelines: { ...d.pipelines, [current]: source } }))}
               onRename={(to) => renamePipeline(current, to)}
               onDelete={() => deletePipeline(current)}
               onCall={(name) => set.has(name) && setSelected(name)}
             />
-            <div className="pipeline-output">
+            <div className={`pipeline-output${preview === lastGood ? "" : " pipeline-output-pending"}`}>
               <div className="pipeline-output-header">
                 <FormGroup inline label="Input" className="pipeline-page-input">
                   <HTMLSelect value={pageInput} onChange={(e) => setPageInput(e.currentTarget.value)}>
@@ -1741,24 +1620,32 @@ function Content({ saved }: { saved: PipelinesConfig }) {
                 </FormGroup>
                 <FlagsBar
                   flags={flags}
-                  flagNames={set.flags}
+                  flagNames={previewSet.flags}
                   setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
                 />
               </div>
+              {runnable && lastGood.set !== set && <Callout
+                intent="warning"
+                icon="history"
+                className="pipeline-output-outdated"
+              >
+                Showing the last version without errors.
+              </Callout>}
               <TryPanel
-                set={set}
+                set={previewSet}
                 savedSet={comparison.savedSet}
                 name={current}
+                runnable={runnable}
                 blocked={blocked}
                 input={tryInput}
                 setInput={setTryInput}
                 flags={flags}
-                onCall={(name) => set.has(name) && setSelected(name)}
+                onCall={selectPipeline}
               />
               <Divider className="pipeline-output-divider" />
-              {blocked === null && <ResultsTable
+              {runnable && <ResultsTable
                 inputs={rowInputs}
-                set={set}
+                set={previewSet}
                 savedSet={comparison.savedSet}
                 name={current}
                 caller={caller}
