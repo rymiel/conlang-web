@@ -7,7 +7,17 @@ import { uri } from "../util";
 import { useData } from "./context";
 import { LANGUAGES } from "./languages";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
-import { Entry, ReverseLookup, ReverseResult, Site, SiteDefinition, ValidationCandidate } from "./types";
+import {
+  Entry,
+  PipelineInputs,
+  ReverseLookup,
+  ReverseResult,
+  Site,
+  SiteDefinition,
+  ValidationCandidate,
+} from "./types";
+
+const NO_PIPELINE_INPUTS: PipelineInputs = {};
 
 function Terminal({ entry }: { entry: Entry }) {
   const meaning = entry.meanings.map((m) => m.eng).join("; ");
@@ -73,7 +83,7 @@ export function defineSite({
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
     searchKeywords: [],
-    usePipelineInputs: () => ({}),
+    usePipelineInputs: () => NO_PIPELINE_INPUTS,
     ...site,
     entryPoints: declared,
     language: language.name,

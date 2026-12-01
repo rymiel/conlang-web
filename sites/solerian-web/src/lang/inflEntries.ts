@@ -1,4 +1,5 @@
 import { Entry, LangConfigData, PipelineInputs, useData } from "@rymiel/conlang-web-components";
+import { useMemo } from "react";
 
 import { applyFromSeparatedRoot } from "lang/inflection";
 import { markStress, separateRoot } from "lang/paradigm";
@@ -64,15 +65,18 @@ export function useInflEntries(): readonly InflEntry[] {
 
 export function usePipelineInputs(): PipelineInputs {
   const { entries, config } = useData();
-  return {
-    inflected: {
-      name: "Inflected",
-      get: () =>
-        getInflForms(entries, config).all.map((e) => ({
-          key: `"${e.original.hash}"-${e.form}-${e.old}`,
-          text: e.word,
-          entry: { lemma: e.word, part: e.original.part },
-        })),
-    },
-  };
+  return useMemo(
+    () => ({
+      inflected: {
+        name: "Inflected",
+        get: () =>
+          getInflForms(entries, config).all.map((e) => ({
+            key: `"${e.original.hash}"-${e.form}-${e.old}`,
+            text: e.word,
+            entry: { lemma: e.word, part: e.original.part },
+          })),
+      },
+    }),
+    [entries, config],
+  );
 }
