@@ -51,3 +51,16 @@ export function sameFields(a: unknown, b: unknown): boolean {
 export function plural(n: number, word: string, many = `${word}s`): string {
   return `${n} ${n === 1 ? word : many}`;
 }
+
+/** Ref callbacks that keep a sticky element clear of the sticky header or footer, plus a gap. */
+export const stickBelowHeader =
+  (gap = 0) =>
+  (el: HTMLElement | null) => {
+    if (el) el.style.top = `${(document.querySelector("header")?.getBoundingClientRect().height ?? 0) + gap}px`;
+  };
+
+export const stickAboveFooter =
+  (gap = 0) =>
+  (el: HTMLElement | null) => {
+    if (el) el.style.bottom = `${(document.querySelector("footer")?.getBoundingClientRect().height ?? 0) + gap}px`;
+  };

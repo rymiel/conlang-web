@@ -14,7 +14,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useData, useSite } from "../site/context";
 import { useSearch, useSearchKeywords } from "../site/search";
 import { Entry, Meaning } from "../site/types";
-import { plural } from "../util";
+import { plural, stickAboveFooter, stickBelowHeader } from "../util";
 import { AnchorButton } from "./button";
 import { SearchHelp } from "./searchHelp";
 import { Phonetic } from "./transcription";
@@ -119,6 +119,8 @@ function DictionaryRow({ entry, index, eng, trans, part, phonetic }: DictionaryR
 }
 
 const RESULT_ROWS = 50;
+const BELOW_HEADER = stickBelowHeader();
+const ABOVE_FOOTER = stickAboveFooter();
 
 function DictionaryHead() {
   const { language } = useSite();
@@ -190,18 +192,8 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
     [setParams],
   );
 
-  const handleSearchContainer = useCallback((ref: HTMLDivElement | null) => {
-    if (ref === null) return;
-    ref.style.top = document.querySelector("header")?.getBoundingClientRect().height + "px";
-  }, []);
-
-  const handleAddButton = useCallback((ref: HTMLDivElement | null) => {
-    if (ref === null) return;
-    ref.style.bottom = document.querySelector("footer")?.getBoundingClientRect().height + "px";
-  }, []);
-
   return <>
-    <div className="dictionary-sticky" ref={handleSearchContainer}>
+    <div className="dictionary-sticky" ref={BELOW_HEADER}>
       <InputGroup
         className="dictionary-search"
         type="search"
@@ -254,7 +246,7 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
     </>}
 
     <UserOnly>
-      <div className="dictionary-sticky" ref={handleAddButton}>
+      <div className="dictionary-sticky" ref={ABOVE_FOOTER}>
         <AnchorButton to="/new" intent="success" icon="plus" fill>
           Add new entry
         </AnchorButton>
