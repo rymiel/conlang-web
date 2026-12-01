@@ -1,5 +1,4 @@
 import { H3, NonIdealState, Tag } from "@blueprintjs/core";
-import { useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
@@ -19,19 +18,11 @@ const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
 function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlighted?: boolean }) {
   const { config: lang } = useData();
   const { EntryContent } = useSite();
-  const ref = useRef<HTMLHeadingElement | null>(null);
-
-  useEffect(() => {
-    if (highlighted) {
-      ref.current?.scrollIntoView();
-    }
-  }, [highlighted]);
-
   const partHeader = partName(lang.parts, entry.part, entry.class);
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
-    <H3 className="word-meaning" id={entry.anchor} ref={ref}>
+    <H3 className="word-meaning" id={entry.anchor}>
       {highlighted ? <mark>{partHeader}</mark> : partHeader}
       <UserOnly>
         <span className="edit-link">

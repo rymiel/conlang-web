@@ -138,7 +138,6 @@ function App({ children }: PropsWithChildren) {
 
   return <>
     <title>{title ? `${language} | ${title}` : language}</title>
-    <ScrollRestoration getKey={(location) => (location.pathname === "/" ? location.pathname : location.key)} />
     <header className={Classes.DARK}>
       <Menu />
       <H1 className="small-caps">
@@ -153,6 +152,8 @@ function App({ children }: PropsWithChildren) {
     <main id="main">
       <Suspense fallback={<NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />}>
         {children ?? <Outlet />}
+        {/* Inside the boundary, so it scrolls only once the page it scrolls in has loaded. */}
+        <ScrollRestoration getKey={(location) => (location.pathname === "/" ? location.pathname : location.key)} />
       </Suspense>
     </main>
     <footer className={Classes.DARK}>
