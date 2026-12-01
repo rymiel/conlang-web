@@ -20,7 +20,6 @@ export type {
   ValidationCandidate,
   ValidationFailure,
   SlotValues,
-  SyllableSlot,
   PipelineInputs,
 } from "./site/types";
 export { useData } from "./site/context";
@@ -30,6 +29,6 @@ export { LANGUAGES } from "./site/languages";
 export { useRelated } from "./site/related";
 export { type SearchKeyword } from "./site/search";
 export { renderSite } from "./site/render";
-export { increment, PartsContent, pipelineSyllables, SyllableContent } from "./site/stats";
+export { increment, MatchDialog, pipelineSyllables, type SlotMatch } from "./site/stats";
 export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
 export { type Flags, PipelineSet, type WordTransform } from "./lang/pipeline";

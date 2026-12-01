@@ -1,80 +1,13 @@
-import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
-import {
-  Entry,
-  PartsContent,
-  SlotValues,
-  SyllableContent,
-  SyllableSlot,
-  useData,
-} from "@rymiel/conlang-web-components";
+import { H4, HTMLTable } from "@blueprintjs/core";
+import { MatchDialog, pipelineSyllables, SlotMatch, useData } from "@rymiel/conlang-web-components";
 import React, { FC, useState } from "react";
-import { Link } from "react-router-dom";
 
-import {
-  invertRhymeMatch,
-  Rhyme,
-  RhymeMatch,
-  rhymeMatches,
-  rhymeMatchToString,
-  useRhymes,
-  useSyllableRhymes,
-} from "./rhyme";
-
-function slotMatchName(match: Partial<SlotValues>): string {
-  return rhymeMatchToString(match, { alwaysInitial: true, alwaysFinal: true });
-}
-
-const SLOTS: readonly SyllableSlot[] = [
-  { key: "initial", name: "Initial", size: 2 },
-  { key: "vowel", name: "Vowel", size: 1 },
-  { key: "final", name: "Final", size: 1 },
-  { key: "tone", name: "Tone", size: 1 },
-];
+import { Rhyme, useRhymes } from "./rhyme";
 
 const NO_TONE = "";
 
 function sortedValues(values: Iterable<string>): string[] {
   return [...new Set(values)].sort((a, b) => Number(a === "∅") - Number(b === "∅") || (a < b ? -1 : a > b ? 1 : 0));
-}
-
-function SyllableSection() {
-  const rhymes = useSyllableRhymes();
-  const syllables = (word: string) => rhymes(word).map((rhyme): SlotValues => ({ ...rhyme }));
-
-  return <SyllableContent slots={SLOTS} syllables={syllables} matchName={slotMatchName} />;
-}
-
-function RhymeDialog({ match, close }: { match: RhymeMatch | null; close: () => void }) {
-  const { entries } = useData();
-  const syllables = useSyllableRhymes();
-
-  if (match === null) return null;
-
-  const map = new Map<string, Entry[]>();
-  for (const entry of entries) {
-    for (const rhyme of syllables(entry.lemma)) {
-      if (rhymeMatches(rhyme, match)) {
-        const key = rhymeMatchToString(invertRhymeMatch(rhyme, match), { alwaysInitial: true });
-        map.set(key, [...(map.get(key) ?? []), entry]);
-      }
-    }
-  }
-  const keys = [...map.keys()].sort();
-  const name = rhymeMatchToString(match ?? {}, { alwaysFinal: true });
-  return <Dialog isOpen={match !== null} onClose={() => close()} title={<>Rhymes of {name}</>}>
-    <DialogBody>
-      <ol>
-        {keys.map((k) => <li key={k}>
-          {k}
-          <ul>
-            {map.get(k)?.map((e) => <li key={e.hash}>
-              <Link to={e.link}>{e.disp}</Link>
-            </li>)}
-          </ul>
-        </li>)}
-      </ol>
-    </DialogBody>
-  </Dialog>;
 }
 
 function RhymeCell({ className, value, onClick }: { className?: string; value: number; onClick: () => void }) {
@@ -88,7 +21,7 @@ interface RhymeBodyProps {
   tones: string[];
   finals: string[];
   table: Table;
-  popup: (match: RhymeMatch) => void;
+  popup: (match: SlotMatch) => void;
 }
 type RhymeBody = React.FC<RhymeBodyProps>;
 interface RhymeBaseProps {
@@ -98,7 +31,8 @@ interface RhymeBaseProps {
 }
 function RhymeBase({ body: Body, title, init }: RhymeBaseProps) {
   const rhymes = useRhymes();
-  const [match, setMatch] = useState<RhymeMatch | null>(null);
+  const { config } = useData();
+  const [match, setMatch] = useState<SlotMatch | null>(null);
 
   const vowels = sortedValues(rhymes.map((r) => r.vowel));
   const finals = sortedValues([...rhymes.map((r) => r.final), "∅"]);
@@ -123,7 +57,7 @@ function RhymeBase({ body: Body, title, init }: RhymeBaseProps) {
       <H4>{title}</H4>
       <Body table={table} vowels={vowels} tones={tones} finals={finals} popup={setMatch} />
     </div>
-    <RhymeDialog match={match} close={() => setMatch(null)} />
+    <MatchDialog match={match} close={() => setMatch(null)} syllables={pipelineSyllables(config)} grouped />
   </div>;
 }
 
@@ -197,4 +131,4 @@ function NoToneRhymeContent() {
   />;
 }
 
-export const STATS_SECTIONS: readonly FC[] = [SyllableSection, PartsContent, RhymeContent, NoToneRhymeContent];
+export const STATS_SECTIONS: readonly FC[] = [RhymeContent, NoToneRhymeContent];

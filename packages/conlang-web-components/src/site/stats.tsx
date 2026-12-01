@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
-import { Entry, LangConfigData, SlotValues, SyllableSlot } from "./types";
+import { Entry, LangConfigData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
 const MISSING_PART = "∅";
@@ -74,78 +74,122 @@ export function PartsContent() {
   </div>;
 }
 
-type SlotMatch = Partial<SlotValues>;
+export type SlotMatch = Partial<SlotValues>;
+
+const ROWS_PER_COLUMN = 16;
 
 function slotMatches(values: SlotValues, match: SlotMatch): boolean {
   return Object.entries(match).every(([key, value]) => value === undefined || values[key] === value);
 }
 
-interface SyllableContentProps {
-  slots: readonly SyllableSlot[];
-  syllables: (word: string) => readonly SlotValues[];
-  matchName: (match: SlotMatch) => string;
+function describeMatch(match: SlotMatch): string {
+  return Object.entries(match)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key} ${value}`)
+    .join(", ");
 }
 
-function MatchDialog({
+function matchGroups(
+  entries: readonly Entry[],
+  syllables: (word: string) => readonly SlotValues[],
+  match: SlotMatch,
+  grouped: boolean,
+): [label: string, entries: Entry[]][] {
+  const groups = new Map<string, Set<Entry>>();
+  for (const entry of entries) {
+    for (const syll of syllables(entry.lemma)) {
+      if (!slotMatches(syll, match)) continue;
+      const rest = Object.fromEntries(Object.entries(syll).filter(([key]) => match[key] === undefined));
+      const label = grouped ? describeMatch(rest) : "";
+      const group = groups.get(label) ?? new Set();
+      groups.set(label, group.add(entry));
+    }
+  }
+  return [...groups]
+    .map(([label, group]): [string, Entry[]] => [label, [...group]])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function EntryList({ entries }: { entries: readonly Entry[] }) {
+  return entries.map((e) => <li key={e.hash}>
+    <Link to={e.link}>{e.disp}</Link>
+  </li>);
+}
+
+/** The words with a syllable that matches, optionally grouped by the slots the match leaves open. */
+export function MatchDialog({
   match,
   close,
   syllables,
-  matchName,
-}: Omit<SyllableContentProps, "slots"> & { match: SlotMatch | null; close: () => void }) {
+  grouped = false,
+}: {
+  match: SlotMatch | null;
+  close: () => void;
+  syllables: (word: string) => readonly SlotValues[];
+  grouped?: boolean;
+}) {
   const { entries } = useData();
 
   if (match === null) return null;
 
-  const matching: Set<Entry> = new Set();
-  for (const entry of entries) {
-    for (const syll of syllables(entry.lemma)) {
-      if (slotMatches(syll, match)) {
-        matching.add(entry);
-      }
-    }
-  }
-  return <Dialog isOpen={match !== null} onClose={() => close()} title={<>Matches of {matchName(match)}</>}>
+  const groups = matchGroups(entries, syllables, match, grouped);
+  return <Dialog isOpen={match !== null} onClose={() => close()} title={<>Matches of {describeMatch(match)}</>}>
     <DialogBody>
       <ol>
-        {[...matching].map((e) => <li key={e.hash}>
-          <Link to={e.link}>{e.disp}</Link>
-        </li>)}
+        {grouped
+          ? groups.map(([label, group]) => <li key={label}>
+              {label}
+              <ul>
+                <EntryList entries={group} />
+              </ul>
+            </li>)
+          : groups.map(([label, group]) => <EntryList key={label} entries={group} />)}
       </ol>
     </DialogBody>
   </Dialog>;
 }
 
-export function SyllableContent({ slots, syllables, matchName }: SyllableContentProps) {
-  const { entries } = useData();
-  const [match, setMatch] = useState<SlotMatch | null>(null);
+function syllableParts(config: LangConfigData): readonly string[] | null {
+  const check = config.pipelines.checks.get(SYLLABLE_CHECK);
+  return config.pipelines.errors.length === 0 && check?.kind === "syllable" ? check.parts : null;
+}
 
+const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function SyllableSection() {
+  const { entries, config } = useData();
+  const [match, setMatch] = useState<SlotMatch | null>(null);
+  const slots = syllableParts(config);
+  if (slots === null) return null;
+
+  const syllables = pipelineSyllables(config);
   const tallies = slots.map((): Record<string, number> => ({}));
   for (const entry of entries) {
     for (const syll of syllables(entry.lemma)) {
-      slots.forEach((slot, i) => increment(tallies[i], syll[slot.key]));
+      slots.forEach((slot, i) => increment(tallies[i], syll[slot]));
     }
   }
 
   return <div className="stats-section stats-general">
-    {slots.map((slot, i) => <div key={slot.key}>
-      <H4>{slot.name}</H4>
+    {slots.map((slot, i) => {
+      const values = Object.entries(tallies[i]).sort((a, b) => b[1] - a[1]);
+      return <div key={slot}>
+        <H4>{capitalize(slot)}</H4>
 
-      <HTMLTable compact striped>
-        <tbody>
-          {columns(
-            Object.entries(tallies[i]).sort((a, b) => b[1] - a[1]),
-            slot.size,
-          ).map((chunk, j) => <tr key={j}>
-            {chunk.map(([k, v]) => <Fragment key={k}>
-              <td>{k}</td>
-              <td>
-                <a onClick={() => setMatch({ [slot.key]: k })}>{v}</a>
-              </td>
-            </Fragment>)}
-          </tr>)}
-        </tbody>
-      </HTMLTable>
-    </div>)}
-    <MatchDialog match={match} close={() => setMatch(null)} syllables={syllables} matchName={matchName} />
+        <HTMLTable compact striped>
+          <tbody>
+            {columns(values, Math.max(1, Math.ceil(values.length / ROWS_PER_COLUMN))).map((chunk, j) => <tr key={j}>
+              {chunk.map(([k, v]) => <Fragment key={k}>
+                <td>{k}</td>
+                <td>
+                  <a onClick={() => setMatch({ [slot]: k })}>{v}</a>
+                </td>
+              </Fragment>)}
+            </tr>)}
+          </tbody>
+        </HTMLTable>
+      </div>;
+    })}
+    <MatchDialog match={match} close={() => setMatch(null)} syllables={syllables} />
   </div>;
 }

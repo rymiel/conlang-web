@@ -1,5 +1,5 @@
 import { Divider, H4, HTMLTable } from "@blueprintjs/core";
-import { increment, PartsContent, useData } from "@rymiel/conlang-web-components";
+import { increment, useData } from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
 import { Paradigm } from "./paradigm";
@@ -140,4 +140,4 @@ function ClassContent() {
   </div>;
 }
 
-export const STATS_SECTIONS: readonly FC[] = [ClassContent, PartsContent];
+export const STATS_SECTIONS: readonly FC[] = [ClassContent];

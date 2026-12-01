@@ -1,42 +1,10 @@
 import { H4, HTMLTable } from "@blueprintjs/core";
-import {
-  PartsContent,
-  pipelineSyllables,
-  SlotValues,
-  SyllableContent,
-  SyllableSlot,
-  useData,
-} from "@rymiel/conlang-web-components";
+import { pipelineSyllables, SlotValues, useData } from "@rymiel/conlang-web-components";
 import { FC } from "react";
-
-function slotMatchName(match: Partial<SlotValues>): string {
-  let initial = match.initial ?? "";
-  if (match.initial === undefined && match.glide !== undefined) initial = "C";
-  const glide = match.glide ?? "";
-  const vowel = match.vowel ?? "-";
-  let final = match.final ?? "";
-  if (match.final === undefined && match.suffix !== undefined) final = "C";
-  const suffix = match.suffix === "∅" ? "" : (match.suffix ?? "");
-  return `${initial}${glide}${vowel}${final}${suffix}`;
-}
-
-const SLOTS: readonly SyllableSlot[] = [
-  { key: "initial", name: "Initial", size: 2 },
-  { key: "glide", name: "Glide", size: 1 },
-  { key: "vowel", name: "Vowel", size: 1 },
-  { key: "final", name: "Final", size: 1 },
-  { key: "suffix", name: "Suffix", size: 1 },
-];
 
 function useSyllables(): { syllables: (phrase: string) => SlotValues[]; voiced: RegExp } {
   const { config } = useData();
   return { syllables: pipelineSyllables(config), voiced: config.pipelines.groupRegex("D") ?? /(?!)/ };
-}
-
-function SyllableSection() {
-  const { syllables } = useSyllables();
-
-  return <SyllableContent slots={SLOTS} syllables={syllables} matchName={slotMatchName} />;
 }
 
 function ToneSplitContent() {
@@ -95,4 +63,4 @@ function ToneSplitContent() {
   </div>;
 }
 
-export const STATS_SECTIONS: readonly FC[] = [SyllableSection, PartsContent, ToneSplitContent];
+export const STATS_SECTIONS: readonly FC[] = [ToneSplitContent];

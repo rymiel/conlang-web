@@ -121,12 +121,6 @@ export type ValidationFailure = readonly [candidate: ValidationCandidate, reason
 
 export type SlotValues = Readonly<Record<string, string>>;
 
-export interface SyllableSlot {
-  readonly key: string;
-  readonly name: string;
-  readonly size: number;
-}
-
 /** A site-only page for logged-in users, listed in the private menu. */
 export interface PrivatePage {
   readonly path: string;
@@ -155,7 +149,8 @@ export interface SiteDefinition {
   readonly id: LanguageId;
   readonly deriveFields: (word: ApiWord) => DerivedFields;
   readonly privatePages?: readonly PrivatePage[];
-  readonly statsSections: readonly FC[];
+  /** The site's own stats sections, after cwc's syllables and parts. */
+  readonly statsSections?: readonly FC[];
   /** The site's inputs for its own stored fields, in the word form. */
   readonly WordForm?: FC<WordFormProps>;
   /** The stored keys `WordForm` edits, which Details leaves out. */
