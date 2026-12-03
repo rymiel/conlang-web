@@ -1,9 +1,9 @@
 import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
 import { Fragment, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
+import { WordLink } from "./display";
 import { Entry, LangConfigData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
@@ -112,7 +112,7 @@ function matchGroups(
 
 function EntryList({ entries }: { entries: readonly Entry[] }) {
   return entries.map((e) => <li key={e.hash}>
-    <Link to={e.link}>{e.disp}</Link>
+    <WordLink entry={e} />
   </li>);
 }
 

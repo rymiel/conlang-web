@@ -7,15 +7,37 @@ import { LanguageId, LANGUAGES } from "../site/languages";
 import { findTranslation } from "../site/translations";
 import { Entry } from "../site/types";
 import { uri } from "../util";
-import { InterlinearGloss, parseInterlinear } from "./interlinear";
+import { InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import UserOnly from "./UserOnly";
 
-export function TranslationLinks({ entry, section }: { entry: Entry; section: ApiSection }) {
+function TranslationLinks({ entry, section }: { entry: Entry; section: ApiSection }) {
   return <UserOnly>
     <span className="edit-link">
       [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]
     </span>
   </UserOnly>;
+}
+
+export function TranslationGloss({
+  entry,
+  section,
+  lines = parseInterlinear(section.content),
+  highlight,
+  links = true,
+}: {
+  entry: Entry;
+  section: ApiSection;
+  /** The lines to show instead of the section's own, such as with other words marked. */
+  lines?: InterlinearLines;
+  highlight?: boolean;
+  links?: boolean;
+}) {
+  return <InterlinearGloss
+    data={lines}
+    link
+    highlight={highlight}
+    extra={links ? <TranslationLinks entry={entry} section={section} /> : undefined}
+  />;
 }
 
 export function GlossEmbed({ hash, language }: { hash: string; language: LanguageId }) {
@@ -38,11 +60,5 @@ export function GlossEmbed({ hash, language }: { hash: string; language: Languag
     </p>;
   }
 
-  const { entry, section } = translation;
-  return <InterlinearGloss
-    data={parseInterlinear(section.content)}
-    link
-    highlight={false}
-    extra={<TranslationLinks entry={entry} section={section} />}
-  />;
+  return <TranslationGloss entry={translation.entry} section={translation.section} highlight={false} />;
 }

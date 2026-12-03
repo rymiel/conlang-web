@@ -1,14 +1,14 @@
-import { Tag } from "@blueprintjs/core";
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
 
 import { createApiClient } from "../api";
 import { uri } from "../util";
 import { useData } from "./context";
+import { ReverseEntry } from "./display";
 import { LANGUAGES } from "./languages";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import {
   Entry,
+  EntryStatus,
   PipelineInputs,
   ReverseLookup,
   ReverseResult,
@@ -18,24 +18,14 @@ import {
 } from "./types";
 
 const NO_PIPELINE_INPUTS: PipelineInputs = {};
-
-function Terminal({ entry }: { entry: Entry }) {
-  const meaning = entry.meanings.map((m) => m.eng).join("; ");
-  const tag = entry.obsolete && <Tag intent="danger">obsolete</Tag>;
-  return <>
-    <Link to={entry.link}>
-      <i>{entry.disp}</i>
-    </Link>
-    : {tag} ({entry.part}) "{meaning}"
-  </>;
-}
+const OBSOLETE: EntryStatus = { icon: "cross", intent: "danger", title: "obsolete", label: "obsolete" };
 
 function useDirectReverseLookup(entries: readonly Entry[]): ReverseLookup {
   const lookup = useMemo(
     () =>
       (query: string): ReverseResult => {
         const found = entries.filter((e) => e.lemma === query);
-        return { items: found.map((entry) => <Terminal key={entry.hash} entry={entry} />), entries: found };
+        return { items: found.map((entry) => <ReverseEntry key={entry.hash} entry={entry} />), entries: found };
       },
     [entries],
   );
@@ -60,6 +50,7 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
 
 export function defineSite({
   deriveFields,
+  entryStatus = () => [],
   transcriptionFlags = () => ({}),
   entryPoints = [],
   script,
@@ -77,7 +68,6 @@ export function defineSite({
     onPartChange: (draft) => draft,
     HeaderDetails: () => null,
     queryFields: () => ({}),
-    entryStatus: () => [],
     EntryContent: () => null,
     useReverseLookup: useDirectReverseLookup,
     useValidationCandidates: useEntryValidationCandidates,
@@ -85,6 +75,7 @@ export function defineSite({
     searchKeywords: [],
     usePipelineInputs: () => NO_PIPELINE_INPUTS,
     ...site,
+    entryStatus: (entry) => (entry.obsolete ? [...entryStatus(entry), OBSOLETE] : entryStatus(entry)),
     entryPoints: declared,
     language: language.name,
     hasReverseLookup: site.useReverseLookup !== undefined,

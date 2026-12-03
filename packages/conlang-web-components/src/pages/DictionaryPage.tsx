@@ -1,4 +1,4 @@
-import { Icon, Tag } from "@blueprintjs/core";
+import { Icon } from "@blueprintjs/core";
 
 import { DictionaryList, Meanings, RowRenderer } from "../components/dictionary";
 import { useData } from "../site/context";
@@ -8,7 +8,6 @@ import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 const rowRender: RowRenderer = (e) => ({
   eng: <span>
     <StatusIcons entry={e} />
-    {e.obsolete && <Tag intent="danger">obsolete</Tag>}
     <Meanings meanings={e.meanings} />
     {e.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)) && <Icon
       icon="label"

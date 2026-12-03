@@ -4,7 +4,7 @@ import { useData, useSite } from "./context";
 import { parseWordLinks } from "./links";
 import { type RelatedLanguage } from "./related";
 import { allSections, SectionTitle } from "./sections";
-import { Example, useExamples } from "./translations";
+import { Example, examplesOf } from "./translations";
 import { AnyEntry, Entry } from "./types";
 
 export interface Mention<E extends AnyEntry = Entry> {
@@ -223,6 +223,5 @@ export function useExampleIndex(): ExampleIndex {
   const { entries } = useData();
   const { useReverseLookup } = useSite();
   const { lookup } = useReverseLookup(entries);
-  const examples = useExamples(entries);
-  return cached(exampleCache, entries, () => indexExamples(examples, (word) => lookup(word).entries));
+  return cached(exampleCache, entries, () => indexExamples(examplesOf(entries), (word) => lookup(word).entries));
 }

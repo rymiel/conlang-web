@@ -12,11 +12,11 @@ export function showEscapes(text: string, as = "["): string {
   return text.replaceAll(ESCAPED_BRACKET, as);
 }
 
-export interface WordLink {
+export interface ParsedWordLink {
   readonly language: string | undefined;
   readonly hash: string;
 }
 
-export function parseWordLinks(text: string): WordLink[] {
+export function parseWordLinks(text: string): ParsedWordLink[] {
   return [...hideEscapes(text).matchAll(WORD_LINK)].map(([, language, hash]) => ({ language, hash }));
 }

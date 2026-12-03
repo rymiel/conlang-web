@@ -2,12 +2,13 @@ import { Blockquote, H2, H4, Icon, IconSize, NonIdealState } from "@blueprintjs/
 import { Fragment, Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { InterlinearGloss, InterlinearLines, parseInterlinear } from "../components/interlinear";
+import { TranslationGloss } from "../components/gloss";
+import { InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
-import UserOnly from "../components/UserOnly";
 import { SectionHeading } from "../components/wordView";
 import { shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
+import { WordLink } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { useRelated } from "../site/related";
 import { SIMPLE_SECTIONS } from "../site/sections";
@@ -21,7 +22,6 @@ import {
   useExampleIndex,
   useLinkIndex,
 } from "../site/usages";
-import { uri } from "../util";
 
 function markedExample({ section, segments }: ExampleUsage): InterlinearLines {
   const [source, gloss, translation] = parseInterlinear(section.content);
@@ -32,21 +32,11 @@ function Example({ usage }: { usage: ExampleUsage }) {
   const { entry, nth, section } = usage;
   return <li>
     <p>
-      <Link to={entry.link}>{entry.disp}</Link> ({nth})
+      <WordLink entry={entry} /> ({nth})
     </p>
     <dl>
       <dd>
-        <InterlinearGloss
-          data={markedExample(usage)}
-          link
-          extra={
-            <UserOnly>
-              <span className="edit-link">
-                [ <Link to={uri`/edit/${entry.hash}/${section.hash}`}>edit</Link> ]
-              </span>
-            </UserOnly>
-          }
-        />
+        <TranslationGloss entry={entry} section={section} lines={markedExample(usage)} />
       </dd>
     </dl>
   </li>;
@@ -66,7 +56,7 @@ function LanguageMentions({ language, entry }: { language: LanguageId; entry: En
     </H4>
     <ul>
       {mentions.map((m) => <li key={m.section.hash}>
-        <a href={m.entry.link}>{m.entry.disp}</a>
+        <WordLink entry={m.entry} />
         {m.meaning !== undefined && ` (${m.meaning})`}
         <Blockquote>
           <RichText text={m.section.content} language={related.id} />
@@ -101,7 +91,7 @@ function Usages({ entry }: { entry: Entry }) {
 
   return <>
     <H2>
-      Usages of <Link to={entry.link}>{entry.disp}</Link> ({shortPartName(config.parts, entry.part)})
+      Usages of <WordLink entry={entry} /> ({shortPartName(config.parts, entry.part)})
     </H2>
     {examples.length === 0 && groups.length === 0 && !docs && <NonIdealState
       icon="search"
@@ -117,7 +107,7 @@ function Usages({ entry }: { entry: Entry }) {
       <SectionHeading kind={kind} />
       <ul>
         {found.map((m) => <li key={m.section.hash}>
-          <Link to={m.entry.link}>{m.entry.disp}</Link>
+          <WordLink entry={m.entry} />
           {m.meaning !== undefined && ` (${m.meaning})`}
           <Blockquote>
             <RichText text={m.section.content} on={entry.hash} />

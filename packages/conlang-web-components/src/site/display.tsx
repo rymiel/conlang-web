@@ -3,10 +3,15 @@ import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useSite } from "./context";
-import { Entry } from "./types";
+import { AnyEntry, Entry } from "./types";
+
+export function WordLink({ entry, to = entry.link }: { entry: Pick<AnyEntry, "disp" | "link">; to?: string }) {
+  const text = <i>{entry.disp}</i>;
+  return to.startsWith("/") ? <Link to={to}>{text}</Link> : <a href={to}>{text}</a>;
+}
 
 /** A comma-separated list of links to words. */
-export function WordLinks<E extends { readonly hash: string; readonly disp: string; readonly link: string }>({
+export function WordLinks<E extends Pick<AnyEntry, "hash" | "disp" | "link">>({
   entries,
   to = (e) => e.link,
   after,
@@ -18,11 +23,16 @@ export function WordLinks<E extends { readonly hash: string; readonly disp: stri
   return <>
     {entries.map((e, i) => <Fragment key={e.hash}>
       {i > 0 && ", "}
-      <Link to={to(e)}>
-        <i>{e.disp}</i>
-      </Link>
+      <WordLink entry={e} to={to(e)} />
       {after?.(e)}
     </Fragment>)}
+  </>;
+}
+
+export function ReverseEntry({ entry }: { entry: Entry }) {
+  const meaning = entry.meanings.map((m) => m.eng).join("; ");
+  return <>
+    <WordLink entry={entry} />: <StatusIcons entry={entry} /> ({entry.part}) "{meaning}"
   </>;
 }
 

@@ -9,7 +9,7 @@ export interface Example {
   readonly sections: readonly ApiSection[];
 }
 
-export function useExamples(entries: readonly Entry[]): readonly Example[] {
+export function examplesOf(entries: readonly Entry[]): readonly Example[] {
   return entries.flatMap((e) =>
     e.meanings
       .map((m, mi) => {

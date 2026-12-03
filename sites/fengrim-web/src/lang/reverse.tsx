@@ -1,5 +1,4 @@
-import { Tag } from "@blueprintjs/core";
-import { Entry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-components";
+import { Entry, ReverseEntry, ReverseLookup, ReverseResult } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
@@ -79,17 +78,6 @@ function makeLookup(entries: readonly Entry[], affixes: readonly Affix[]): (quer
   return (query: string) => lookup(query);
 }
 
-function TerminalTreeNode({ node: { entry } }: { node: TerminalNode }) {
-  const meaning = entry.meanings.map((m) => m.eng).join("; ");
-  const tag = entry.obsolete && <Tag intent="danger">obsolete</Tag>;
-  return <>
-    <Link to={entry.link}>
-      <i>{entry.disp}</i>
-    </Link>
-    : {tag} ({entry.part}) "{meaning}"
-  </>;
-}
-
 function AffixTreeNode({ node: { original, cut, affix, children } }: { node: AffixNode }) {
   const meaning = affix.entry.meanings[0].eng;
   const affixed = affix.isSuffix ? "suffixed" : affix.isPrefix ? "prefixed" : "affixed";
@@ -101,7 +89,7 @@ function AffixTreeNode({ node: { original, cut, affix, children } }: { node: Aff
 }
 
 function TreeNode({ node }: { node: LookupNode }) {
-  return "children" in node ? <AffixTreeNode node={node} /> : <TerminalTreeNode node={node} />;
+  return "children" in node ? <AffixTreeNode node={node} /> : <ReverseEntry entry={node.entry} />;
 }
 
 function usedTreeEntries(node: LookupNode): Entry[] {

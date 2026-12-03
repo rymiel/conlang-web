@@ -23,6 +23,7 @@ export type {
   PipelineInputs,
 } from "./site/types";
 export { useData } from "./site/context";
+export { ReverseEntry } from "./site/display";
 export { defineSite } from "./site/define";
 export { shortPartName } from "./config";
 export { LANGUAGES } from "./site/languages";

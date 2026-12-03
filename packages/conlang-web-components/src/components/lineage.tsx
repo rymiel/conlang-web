@@ -1,8 +1,8 @@
 import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { Fragment, ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
+import { WordLink } from "../site/display";
 import { Descent, LanguageId } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
@@ -15,9 +15,8 @@ type Relative = readonly [related: RelatedLanguage, entry: AnyEntry];
 
 export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" | "meanings"> }) {
   const gloss = entry.meanings.map((m) => m.eng).join("; ");
-  const text = <i>{entry.disp}</i>;
   return <>
-    {entry.link.startsWith("/") ? <Link to={entry.link}>{text}</Link> : <a href={entry.link}>{text}</a>}
+    <WordLink entry={entry} />
     {gloss && ` (“${gloss}”)`}
   </>;
 }

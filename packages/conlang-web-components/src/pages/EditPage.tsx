@@ -86,9 +86,6 @@ function HeaderView({ entry }: { entry: Entry }) {
       </Tag>}
       <Validity lemma={entry.lemma} part={entry.part} />
       <StatusTags entry={entry} />
-      {entry.obsolete && <Tag size="large" intent="danger">
-        obsolete
-      </Tag>}
     </div>
     <HeaderDetails entry={entry} />
   </>;

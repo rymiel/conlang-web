@@ -4,8 +4,7 @@ import { ApiSection } from "../apiTypes";
 import { useSite } from "../site/context";
 import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
-import { TranslationLinks } from "./gloss";
-import { InterlinearGloss, parseInterlinear } from "./interlinear";
+import { TranslationGloss } from "./gloss";
 import { Ancestry } from "./lineage";
 import { RichText } from "./richText";
 import { Phonemic, Phonetic } from "./transcription";
@@ -30,11 +29,7 @@ export function SectionContent({
 }) {
   const simple = SIMPLE_SECTIONS.find((k) => k.title === section.title);
   if (section.title === SectionTitle.TRANSLATION) {
-    return <InterlinearGloss
-      data={parseInterlinear(section.content)}
-      link
-      extra={links ? <TranslationLinks entry={entry} section={section} /> : undefined}
-    />;
+    return <TranslationGloss entry={entry} section={section} links={links} />;
   } else if (simple !== undefined) {
     return <>
       <SectionHeading kind={simple} />

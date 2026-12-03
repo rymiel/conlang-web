@@ -1,4 +1,4 @@
-import { H3, NonIdealState, Tag } from "@blueprintjs/core";
+import { H3, NonIdealState } from "@blueprintjs/core";
 import { Link, Navigate, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
@@ -33,9 +33,6 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
     </H3>
 
     <StatusTags entry={entry} />
-    {entry.obsolete && <Tag size="large" intent="danger">
-      obsolete
-    </Tag>}
     <ol>
       {entry.meanings.map((m) => <li key={m.hash}>
         <MeaningText prefix={m.prefix} eng={m.eng} />
