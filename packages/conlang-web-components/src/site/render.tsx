@@ -15,6 +15,7 @@ import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   Link,
+  Location,
   Outlet,
   RouteObject,
   RouterProvider,
@@ -124,6 +125,15 @@ function Build() {
   </>;
 }
 
+/**
+ * The dictionary keeps one position for all its visits. Every freshly loaded page has the key "default", whatever its
+ * URL, so those are keyed by URL instead, or each would open at the previous one's position.
+ */
+function scrollKey(location: Location): string {
+  if (location.pathname === "/") return location.pathname;
+  return location.key === "default" ? location.pathname + location.hash : location.key;
+}
+
 function App({ children }: PropsWithChildren) {
   const { language, api } = useSite();
   const [version, setVersion] = useState<string | null>(null);
@@ -152,7 +162,7 @@ function App({ children }: PropsWithChildren) {
       <Suspense fallback={PAGE_SPINNER}>
         {children ?? <Outlet />}
         {/* Inside the boundary, so it scrolls only once the page it scrolls in has loaded. */}
-        <ScrollRestoration getKey={(location) => (location.pathname === "/" ? location.pathname : location.key)} />
+        <ScrollRestoration getKey={scrollKey} />
       </Suspense>
     </main>
     <footer className={Classes.DARK}>

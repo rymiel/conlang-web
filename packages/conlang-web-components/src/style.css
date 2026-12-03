@@ -23,7 +23,6 @@
 @import "./pages/DictionaryPage.css";
 @import "./pages/EditPage.css";
 @import "./pages/NewPage.css";
-@import "./pages/TranslationsPage.css";
 @import "./pages/UsagesPage.css";
 
 @font-face {
@@ -133,4 +132,9 @@ h4 .bp6-icon {
   font-style: normal;
   font-weight: normal;
   margin-left: 1rem;
+}
+
+.hash-target {
+  background-color: rgba(255, 255, 0, 0.15);
+  border-radius: 2px;
 }

@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+
 export type GSubMap = readonly (readonly [string | RegExp, string])[];
 export function gsub(str: string, map: GSubMap): string {
   map.forEach(([k, v]) => {
@@ -64,3 +66,8 @@ export const stickAboveFooter =
   (el: HTMLElement | null) => {
     if (el) el.style.bottom = `${(document.querySelector("footer")?.getBoundingClientRect().height ?? 0) + gap}px`;
   };
+
+/** The id the URL's fragment names, which pages highlight themselves, since `:target` doesn't follow the router. */
+export function useHashTarget(): string {
+  return decodeURIComponent(useLocation().hash.slice(1));
+}

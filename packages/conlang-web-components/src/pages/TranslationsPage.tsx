@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 
 import { ApiSection } from "../apiTypes";
 import { TranslationLinks } from "../components/gloss";
@@ -7,17 +6,10 @@ import { InterlinearGloss, parseInterlinear } from "../components/interlinear";
 import { useData } from "../site/context";
 import { useExamples } from "../site/translations";
 import { Entry } from "../site/types";
+import { uri, useHashTarget } from "../util";
 
 function Translation({ entry, section, highlighted }: { entry: Entry; section: ApiSection; highlighted: boolean }) {
-  const ref = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (highlighted) {
-      ref.current?.scrollIntoView();
-    }
-  }, [highlighted]);
-
-  return <dd id={section.hash} className={highlighted ? "translation-focused" : undefined} ref={ref}>
+  return <dd id={section.hash} className={highlighted ? "hash-target" : undefined}>
     <InterlinearGloss
       data={parseInterlinear(section.content)}
       link
@@ -26,8 +18,9 @@ function Translation({ entry, section, highlighted }: { entry: Entry; section: A
   </dd>;
 }
 
-function Content({ entries, query }: { entries: readonly Entry[]; query: string | undefined }) {
+function Content({ entries }: { entries: readonly Entry[] }) {
   const examples = useExamples(entries);
+  const target = useHashTarget();
 
   return <>
     <p>This page lists all translations from all words with examples sentences in the dictionary.</p>
@@ -41,7 +34,7 @@ function Content({ entries, query }: { entries: readonly Entry[]; query: string 
             key={section.hash}
             entry={entry}
             section={section}
-            highlighted={query === section.hash}
+            highlighted={target === section.hash}
           />)}
         </dl>
       </li>)}
@@ -53,7 +46,11 @@ export default function TranslationsPage() {
   const { entries } = useData();
   const { query } = useParams();
 
+  if (query !== undefined) {
+    return <Navigate to={uri`/translations#${query}`} replace />;
+  }
+
   return <div className="page-content">
-    <Content entries={entries} query={query} />
+    <Content entries={entries} />
   </div>;
 }

@@ -1,5 +1,5 @@
 import { H3, NonIdealState, Tag } from "@blueprintjs/core";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
 import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
@@ -11,7 +11,7 @@ import { useData, useSite } from "../site/context";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { Entry } from "../site/types";
-import { stickBelowHeader, uri } from "../util";
+import { stickBelowHeader, uri, useHashTarget } from "../util";
 
 const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
 const TOC_TOP = stickBelowHeader(8);
@@ -23,8 +23,8 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
-    <H3 className="word-meaning" id={entry.anchor}>
-      {highlighted ? <mark>{partHeader}</mark> : partHeader}
+    <H3 className={highlighted ? "word-meaning hash-target" : "word-meaning"} id={entry.anchor}>
+      {partHeader}
       <UserOnly>
         <span className="edit-link">
           [ <Link to={uri`/edit/${entry.hash}`}>edit</Link> ]
@@ -61,7 +61,7 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
 export default function WordPage() {
   const { entries, config: lang } = useData();
   const { word, num } = useParams() as { word: string; num?: string };
-  const { hash } = useLocation();
+  const target = useHashTarget();
 
   const matching = entries.filter((e) => e.lemma === word);
 
@@ -73,7 +73,6 @@ export default function WordPage() {
     return <Navigate to={matching[Number(num) - 1]?.link ?? uri`/w/${word}`} replace />;
   }
 
-  const target = decodeURIComponent(hash.slice(1));
   return <div className="page-content word-page">
     <nav className="word-page-toc" ref={TOC_TOP}>
       <ol>

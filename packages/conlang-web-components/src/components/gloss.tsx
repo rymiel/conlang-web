@@ -25,7 +25,7 @@ export function GlossEmbed({ hash, language }: { hash: string; language: Languag
   if (language !== id) {
     const { name, url } = LANGUAGES[language];
     return <p>
-      <a href={url + uri`/translations/${hash}`}>{name} example sentence</a>
+      <a href={url + uri`/translations#${hash}`}>{name} example sentence</a>
     </p>;
   }
 

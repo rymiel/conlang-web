@@ -34,6 +34,5 @@
 
 .word-meaning,
 .word-page h4 {
-  scroll-margin-top: 1em;
   margin-top: 1rem;
 }
