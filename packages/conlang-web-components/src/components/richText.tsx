@@ -11,7 +11,7 @@ import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
-import { WORD_LINK } from "../site/links";
+import { hideEscapes, parseWordLinks, showEscapes, WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { Entry } from "../site/types";
 import { GlossEmbed } from "./gloss";
@@ -38,7 +38,6 @@ function glossHashes(value: string): string[] {
     .filter((line) => line !== "");
 }
 
-const ESCAPED_BRACKET = "\uE000";
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 
 type LinkTarget = Pick<Entry, "hash" | "link" | "disp">;
@@ -50,8 +49,8 @@ function isLanguageId(id: string): id is LanguageId {
 
 function linkedLanguages(text: string): Set<LanguageId> {
   const found = new Set<LanguageId>();
-  for (const [, prefix] of text.matchAll(WORD_LINK)) {
-    if (prefix !== undefined && isLanguageId(prefix)) found.add(prefix);
+  for (const { language } of parseWordLinks(text)) {
+    if (language !== undefined && isLanguageId(language)) found.add(language);
   }
   return found;
 }
@@ -59,11 +58,11 @@ function linkedLanguages(text: string): Set<LanguageId> {
 function restoreEscapes(node: RemarkRoot | RootContent) {
   if ("value" in node) {
     const literal = node.type === "inlineCode" || node.type === "code" || node.type === "html";
-    node.value = node.value.replaceAll(ESCAPED_BRACKET, literal ? "\\[" : "[");
+    node.value = showEscapes(node.value, literal ? "\\[" : "[");
   }
-  if ("url" in node) node.url = node.url.replaceAll(ESCAPED_BRACKET, "[");
-  if ("title" in node && node.title) node.title = node.title.replaceAll(ESCAPED_BRACKET, "[");
-  if ("alt" in node && node.alt) node.alt = node.alt.replaceAll(ESCAPED_BRACKET, "[");
+  if ("url" in node) node.url = showEscapes(node.url);
+  if ("title" in node && node.title) node.title = showEscapes(node.title);
+  if ("alt" in node && node.alt) node.alt = showEscapes(node.alt);
   if ("children" in node) node.children.forEach(restoreEscapes);
 }
 
@@ -190,9 +189,9 @@ function RichTextContent({ text, on, language }: RichTextProps) {
   const { entries, related } = useData();
   const prefix = useId();
   const base = language ?? id;
-  const escaped = text.replaceAll("\\[", ESCAPED_BRACKET);
+  const escaped = hideEscapes(text);
   const dictionaries = new Map<LanguageId, readonly LinkTarget[]>([[id, entries]]);
-  for (const linked of new Set([base, ...linkedLanguages(escaped)])) {
+  for (const linked of new Set([base, ...linkedLanguages(text)])) {
     if (linked === id) continue;
     const language = related.has(linked) ? related.get(linked)! : use(loadRelated(linked));
     dictionaries.set(linked, language?.entries ?? []);

@@ -1,4 +1,4 @@
-import { WORD_LINK } from "./links";
+import { hideEscapes, showEscapes, WORD_LINK } from "./links";
 
 /** The order of a word's meanings and sections, as the layout endpoint takes it. */
 export interface Layout {
@@ -19,8 +19,6 @@ export function layoutOf(entry: Sectionable & { readonly meanings: readonly Sect
 }
 
 export type Direction = -1 | 1;
-
-const UNESCAPED_LINK = new RegExp(`(?<!\\\\)${WORD_LINK.source}`, "g");
 
 /** Swaps a meaning with its neighbour, with its sections. Unchanged at either end. */
 export function moveMeaning(layout: Layout, hash: string, dir: Direction): Layout {
@@ -65,11 +63,11 @@ export function canMoveSection(layout: Layout, hash: string, dir: Direction): bo
 
 /** A text section's first line, with each word link replaced by its label, or by what `word` gives for its hash. */
 export function textSummary(content: string, word: (hash: string) => string | undefined): string {
-  return (content.split("\n").find((l) => l.trim()) ?? "")
-    .replaceAll(UNESCAPED_LINK, (link, language: string | undefined, hash: string, label: string | undefined) => {
+  const line = hideEscapes(content.split("\n").find((l) => l.trim()) ?? "");
+  return showEscapes(
+    line.replaceAll(WORD_LINK, (link, language: string | undefined, hash: string, label: string | undefined) => {
       if (label !== undefined) return label;
       return (language === undefined ? word(hash) : undefined) ?? link;
-    })
-    .replaceAll("\\[", "[")
-    .trim();
+    }),
+  ).trim();
 }

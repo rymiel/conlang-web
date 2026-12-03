@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiSection } from "../src/apiTypes";
-import { parseWordLinks } from "../src/site/links";
+import { hideEscapes, parseWordLinks, showEscapes, WORD_LINK } from "../src/site/links";
 import { Example } from "../src/site/translations";
 import { Entry } from "../src/site/types";
 import {
@@ -40,6 +40,15 @@ describe("parseWordLinks", () => {
 
   it("skips escaped brackets", () => {
     expect(parseWordLinks("not \\[a] but [b]")).toEqual([{ language: undefined, hash: "b" }]);
+  });
+});
+
+describe("hideEscapes", () => {
+  it("hides escaped links from WORD_LINK and puts them back", () => {
+    const hidden = hideEscapes("\\[a] [b] \\[c(x)]");
+    expect([...hidden.matchAll(WORD_LINK)].map((m) => m[2])).toEqual(["b"]);
+    expect(showEscapes(hidden)).toBe("[a] [b] [c(x)]");
+    expect(showEscapes(hidden, "\\[")).toBe("\\[a] [b] \\[c(x)]");
   });
 });
 
