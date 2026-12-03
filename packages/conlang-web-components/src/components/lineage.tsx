@@ -8,7 +8,7 @@ import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } fro
 import { RelatedLanguage, useRelated } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { AnyEntry, Entry } from "../site/types";
-import { relatedLinkIndex, sharedRoots } from "../site/usages";
+import { derivedTerms, flattenDerivations, relatedLinkIndex, sharedRoots, useLinkIndex } from "../site/usages";
 import { RichText } from "./richText";
 
 type Relative = readonly [related: RelatedLanguage, entry: AnyEntry];
@@ -89,6 +89,7 @@ type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, members:
 function useRelatedGroups(entry: Entry): RelatedGroup[] {
   const { id } = useSite();
   const { entries, related: languages } = useData();
+  const derived = flattenDerivations(derivedTerms(useLinkIndex(), id, entry));
   const groups: RelatedGroup[] = [];
   for (const descent of ancestryOf(id)) {
     const related = languages.get(descent.ancestor);
@@ -100,6 +101,7 @@ function useRelatedGroups(entry: Entry): RelatedGroup[] {
           members.flatMap((m) => findDescendants(m, entries, descent.field)).map((w) => [w.hash, w] as const),
         );
         words.delete(entry.hash);
+        for (const d of derived) words.delete(d.hash);
         if (words.size > 0) groups.push([related, root, [...words.values()]]);
       }
     }
