@@ -42,7 +42,7 @@ export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   /** Phonemic IPA transcription (broad) / ... / */
   phonemic: string;
   /** Phonetic IPA transcription (narrow) [ ... ] */
-  phonetic: string;
+  phonetic?: string;
 }
 
 export interface Entry extends AnyEntry, LangWordFields, LangEntryFields {
@@ -69,7 +69,7 @@ export interface LangConfigData {
   docs: string;
   pipelines: PipelineSet;
   phonemic: (sentence: string, flags?: Flags) => string;
-  phonetic: (sentence: string, flags?: Flags) => string;
+  phonetic?: (sentence: string, flags?: Flags) => string;
   script?: (sentence: string) => string;
   /** One of the site's entry points (`entryPoints`), including `phonemic` and `phonetic`; throws for any other name. */
   transform: (name: string) => WordTransform;

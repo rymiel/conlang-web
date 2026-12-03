@@ -59,9 +59,9 @@ export function Transcriptions({ entry }: { entry: Entry }) {
     <span className="word-pronunciation">
       <Phonemic>{entry.phonemic}</Phonemic>
     </span>
-    <span className="word-pronunciation">
+    {entry.phonetic !== undefined && <span className="word-pronunciation">
       <Phonetic>{entry.phonetic}</Phonetic>
-    </span>
+    </span>}
   </>;
 }
 

@@ -28,11 +28,14 @@ function fetchData(id: LanguageId): Promise<ApiData<AnyApiWord>> {
 function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLanguage {
   const language = LANGUAGES[id];
   const config = transformConfig(data.config ?? {});
-  const entries = transformEntries(data, config.parts, (word) => ({
-    disp: displayLemma(language, word.lemma),
-    phonemic: config.phonemic(word.lemma),
-    phonetic: config.phonetic(word.lemma),
-  })).map((entry) => ({ ...entry, link: language.url + entry.link }));
+  const entries = transformEntries(data, config.parts, (word) => {
+    const phonetic = config.phonetic?.(word.lemma);
+    return {
+      disp: displayLemma(language, word.lemma),
+      phonemic: config.phonemic(word.lemma),
+      ...(phonetic !== undefined && { phonetic }),
+    };
+  }).map((entry) => ({ ...entry, link: language.url + entry.link }));
   return { id, language, entries, config, etag: data.etag };
 }
 

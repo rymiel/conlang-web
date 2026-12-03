@@ -1,13 +1,12 @@
 import { Button, ControlGroup, Divider, NumericInput } from "@blueprintjs/core";
 import { useState } from "react";
 
-import { Phonetic } from "../components/transcription";
+import { Pronunciation } from "../components/transcription";
 import { Validity } from "../components/validity";
-import { GenerationInstance } from "../lang/generation";
 import { useData } from "../site/context";
 import { LangConfigData } from "../site/types";
 
-function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"]; generation: GenerationInstance }) {
+function Content({ config: { phonemic, phonetic, generation } }: { config: LangConfigData }) {
   const [sylls, setSylls] = useState(1);
   const [history, setHistory] = useState(() => [generation.generateWord(1)]);
   const [current, setCurrent] = useState(history[0]);
@@ -30,7 +29,10 @@ function Content({ phonetic, generation }: { phonetic: LangConfigData["phonetic"
     <Divider />
     <p>{current}</p>
     <p>
-      <Phonetic>{phonetic(current, { nostress: true })}</Phonetic>
+      <Pronunciation
+        phonemic={phonemic(current, { nostress: true })}
+        phonetic={phonetic?.(current, { nostress: true })}
+      />
     </p>
     <p>
       <Validity lemma={current} />
@@ -48,6 +50,6 @@ export default function GeneratePage() {
   const { config } = useData();
 
   return <div className="page-content">
-    <Content phonetic={config.phonetic} generation={config.generation} />
+    <Content config={config} />
   </div>;
 }

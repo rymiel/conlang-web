@@ -40,12 +40,25 @@ export function createTransformConfig(
       if (run === undefined) throw new Error(`"${name}" isn't one of the site's entry points.`);
       return run;
     };
-    const phonemicWord = transform("phonemic");
-    const phoneticWord = transform("phonetic");
-    const phonemic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phonemicWord(w, flags));
-    const phonetic = (sentence: string, flags: Flags = {}) => sentenceConvert(sentence, (w) => phoneticWord(w, flags));
+    const sentence =
+      (word: WordTransform) =>
+      (text: string, flags: Flags = {}) =>
+        sentenceConvert(text, (w) => word(w, flags));
+    const phonemic = sentence(transform("phonemic"));
+    const phonetic = pipelines.has("phonetic") ? sentence(transform("phonetic")) : undefined;
 
-    return { generation, abbreviations, parts, docs, pipelines, phonemic, phonetic, script, transform, config };
+    return {
+      generation,
+      abbreviations,
+      parts,
+      docs,
+      pipelines,
+      phonemic,
+      ...(phonetic && { phonetic }),
+      script,
+      transform,
+      config,
+    };
   };
 }
 
@@ -100,14 +113,14 @@ export function createDeriveEntry(
   return (lang, word) => {
     const flags = transcriptionFlags(word);
     const phonemic = lang.phonemic(word.lemma, flags);
-    const phonetic = lang.phonetic(word.lemma, flags);
+    const phonetic = lang.phonetic?.(word.lemma, flags);
     const { disp = word.lemma, ...derived } = deriveFields(word);
     const script = lang.script?.(word.lemma);
     return {
       ...derived,
       disp: displayLemma(language, disp),
       phonemic,
-      phonetic,
+      ...(phonetic !== undefined && { phonetic }),
       ...(script !== undefined && { script }),
     };
   };

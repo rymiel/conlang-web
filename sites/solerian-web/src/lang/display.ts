@@ -10,10 +10,11 @@ export interface DisplayWord {
 
 export function usePopulateDualInfo() {
   const { config: lang } = useData();
+  const phonetic = lang.phonetic ?? lang.phonemic;
 
   return (word: string, markStress = true) => ({
     form: word,
     script: scriptMultiUnicode(word),
-    phonetic: lang.phonetic(word, markStress ? { stress: true } : { nostress: true }),
+    phonetic: phonetic(word, markStress ? { stress: true } : { nostress: true }),
   });
 }

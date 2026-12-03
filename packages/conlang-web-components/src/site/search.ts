@@ -513,13 +513,16 @@ function proximity<E>(entry: PreparedEntry<E>, words: readonly Target<E>[], phra
 
 function compileTerm<E>(
   term: QueryTerm,
-  keywords: SearchKeywords<E>,
-  folds: FoldTable,
+  { keywords, folds, phonetic }: SearchOptions<E>,
   warnings: SearchWarning[],
 ): CompiledTerm<E> | null {
   const value = normalize(term.value);
   const text = (target: Target<E>): TextTerm<E> => ({ kind: "text", negated: term.negated, exact: term.exact, target });
 
+  if (term.form === "phonetic" && !phonetic) {
+    warnings.push({ term: term.text, message: "this language has no phonetic transcription; use /…/." });
+    return null;
+  }
   if (term.form === "phonemic" || term.form === "phonetic") {
     const form = term.form;
     return text({ kind: "strings", strings: (e) => e[form], pattern: variants(value, folds, true) });
@@ -556,6 +559,8 @@ function list(values: readonly string[]): string {
 export interface SearchOptions<E> {
   readonly folds: FoldTable;
   readonly keywords: SearchKeywords<E>;
+  /** Whether the language has a `phonetic` pipeline. */
+  readonly phonetic: boolean;
 }
 
 export function search<E>(prepared: PreparedSearch<E>, query: string, options: SearchOptions<E>): SearchResult<E> {
@@ -566,7 +571,7 @@ export function search<E>(prepared: PreparedSearch<E>, query: string, options: S
   const words: Target<E>[] = [];
   const wordValues: string[] = [];
   for (const term of parsed) {
-    const compiled = compileTerm(term, keywords, folds, warnings);
+    const compiled = compileTerm(term, options, warnings);
     if (compiled === null) continue;
     terms.push(compiled);
     if (term.keyword === null && term.form === "word" && !term.negated && compiled.kind === "text") {
@@ -626,7 +631,11 @@ export function useLanguageSearch<E extends SearchableEntry & KeywordEntry>(
   const keywords = languageKeywords(entries, parts, extra);
   const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords)) as PreparedSearch<E>;
   const folds = cached(foldCache, pipelines, () => foldTable(pipelines));
-  return useCallback((query: string) => search(prepared, query, { folds, keywords }), [prepared, folds, keywords]);
+  const phonetic = pipelines.has("phonetic");
+  return useCallback(
+    (query: string) => search(prepared, query, { folds, keywords, phonetic }),
+    [prepared, folds, keywords, phonetic],
+  );
 }
 
 /** Searches the entries with the site's keywords and fold table. */

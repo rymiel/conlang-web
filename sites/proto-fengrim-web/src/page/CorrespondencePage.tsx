@@ -4,7 +4,6 @@ import { ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import { Modern, MODERN } from "lang/modern";
-import { romanizer } from "lang/romanize";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
 function Row(props: { [K in RowKey]?: ReactNode }) {
@@ -28,9 +27,17 @@ function meaning(meanings: Meaning[]): string {
   return meanings.map((m) => m.eng).join("; ");
 }
 
-function useRomanize(): (ipa: string) => string {
+/** Runs one of the site's entry points on each word of a lemma. */
+function useEntryPoint(name: string): (lemma: string) => string {
   const { config } = useData();
-  return useMemo(() => romanizer(config.transform("romanize")), [config]);
+  return useMemo(() => {
+    const transform = config.transform(name);
+    return (lemma) =>
+      lemma
+        .split(" ")
+        .map((word) => transform(word))
+        .join(" ");
+  }, [config, name]);
 }
 
 function lexeme(word: string): string {
@@ -49,7 +56,8 @@ function matchStatus(e: Entry, target: string | undefined, roman: string): React
 }
 
 function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined }) {
-  const romanize = useRomanize();
+  const romanize = useEntryPoint("romanize");
+  const fengrim = useEntryPoint("fengrim");
   const r = lexeme(romanize(e.lemma));
   const t = m && lexeme(m.lemma);
   return <Row
@@ -58,7 +66,7 @@ function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined })
         <em>{e.disp}</em>
       </Link>
     }
-    to={<Phonetic>{e.phonetic}</Phonetic>}
+    to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={r}
     target={m && <Link to={m.link}>{t}</Link>}
     status={matchStatus(e, t, r)}
@@ -68,7 +76,8 @@ function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined })
 }
 
 function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
-  const romanize = useRomanize();
+  const romanize = useEntryPoint("romanize");
+  const fengrim = useEntryPoint("fengrim");
   const roman = romanize(e.lemma);
   return <Row
     from={
@@ -76,7 +85,7 @@ function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
         <em>{e.disp}</em>
       </Link>
     }
-    to={<Phonetic>{e.phonetic}</Phonetic>}
+    to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={roman}
     target={add ? <Link to={MODERN + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}

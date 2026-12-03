@@ -124,9 +124,9 @@ export function InterlinearGloss({
 
   const body = <>
     {...parts}
-    <p className="interlinear-ipa">
+    {config.phonetic && <p className="interlinear-ipa">
       <Phonetic>{config.phonetic(srcText)}</Phonetic>
-    </p>
+    </p>}
     <p className="interlinear-translation">{eng}</p>
   </>;
 

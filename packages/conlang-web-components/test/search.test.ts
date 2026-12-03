@@ -34,9 +34,10 @@ function run(
   query: string,
   folds: FoldTable = [],
   extra: SearchKeyword<TestEntry>[] = [],
+  phonetic = true,
 ) {
   const keywords = searchKeywords([...standardKeywords(entries, { N: "noun", V: "verb", "adv.": "adverb" }), ...extra]);
-  return search(prepareSearch(entries, keywords), query, { folds, keywords });
+  return search(prepareSearch(entries, keywords), query, { folds, keywords, phonetic });
 }
 
 function lemmas(
@@ -348,6 +349,14 @@ describe("search", () => {
     it("searches the phonetic transcription with brackets", () => {
       expect(lemmas(entries, "[ɕ]")).toEqual(["séstel"]);
       expect(lemmas(entries, "/ɕ/")).toEqual([]);
+    });
+
+    it("ignores brackets with a warning when the language has no phonetic transcription", () => {
+      const result = run(entries, "[ɕ] séstel", [], [], false);
+      expect(result.warnings).toEqual([
+        { term: "[ɕ]", message: "this language has no phonetic transcription; use /…/." },
+      ]);
+      expect(result.entries?.map((e) => e.lemma)).toEqual(["séstel"]);
     });
 
     it("applies the fold table", () => {

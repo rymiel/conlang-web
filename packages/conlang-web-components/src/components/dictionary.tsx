@@ -10,7 +10,7 @@ import { Entry, Meaning } from "../site/types";
 import { plural, stickAboveFooter, stickBelowHeader } from "../util";
 import { AnchorButton } from "./button";
 import { SearchHelp } from "./searchHelp";
-import { Phonetic } from "./transcription";
+import { Pronunciation } from "./transcription";
 import UserOnly from "./UserOnly";
 
 function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
@@ -107,7 +107,7 @@ function DictionaryRow({ entry }: { entry: Entry }) {
     <td className="dictionary-pronunciation">
       <a href={entry.link} className="dictionary-row-link">
         <span>
-          <Phonetic>{entry.phonetic}</Phonetic>
+          <Pronunciation phonemic={entry.phonemic} phonetic={entry.phonetic} />
         </span>
       </a>
     </td>
