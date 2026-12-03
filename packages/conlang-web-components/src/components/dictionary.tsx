@@ -1,18 +1,11 @@
 import { Button, Classes, Code, HTMLTable, Icon, InputGroup } from "@blueprintjs/core";
-import {
-  MouseEvent,
-  ReactNode,
-  useCallback,
-  useDeferredValue,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { MouseEvent, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
+import { StatusIcons } from "../site/display";
 import { useSearch, useSearchKeywords } from "../site/search";
+import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
 import { plural, stickAboveFooter, stickBelowHeader } from "../util";
 import { AnchorButton } from "./button";
@@ -20,17 +13,7 @@ import { SearchHelp } from "./searchHelp";
 import { Phonetic } from "./transcription";
 import UserOnly from "./UserOnly";
 
-type DictionaryRowKey = "index" | "eng" | "trans" | "part" | "phonetic";
-export type DictionaryRowValues = {
-  readonly [K in DictionaryRowKey]: ReactNode;
-};
-interface DictionaryRowProps extends DictionaryRowValues {
-  entry: Entry;
-}
-
-export type RowRenderer = (entry: Entry) => Partial<DictionaryRowValues>;
-
-export function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
+function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
   let toBe = false;
   return meanings.map((m, mi) => {
     let eng = m.eng;
@@ -45,7 +28,32 @@ export function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
   });
 }
 
-export function PartCell({ entry }: { entry: Entry }) {
+function EnglishCell({ entry }: { entry: Entry }) {
+  return <span>
+    <StatusIcons entry={entry} />
+    <Meanings meanings={entry.meanings} />
+    {entry.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)) && <Icon
+      icon="label"
+      title="has a translation"
+    />}
+    {SIMPLE_SECTIONS.map((k) =>
+      entry.sections.some((s) => s.title === k.title) ? (
+        <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
+      ) : undefined,
+    )}
+  </span>;
+}
+
+function LemmaCell({ entry }: { entry: Entry }) {
+  const { tag } = useSite();
+  if (entry.script === undefined) return <i>{entry.disp}</i>;
+  return <span className="dual-script">
+    <i>{entry.disp}</i>
+    <span lang={tag}>{entry.script}</span>
+  </span>;
+}
+
+function PartCell({ entry }: { entry: Entry }) {
   const { config } = useData();
   const name = config.parts[entry.part];
   const text = entry.class ? `${entry.part}-${entry.class}` : entry.part;
@@ -55,20 +63,6 @@ export function PartCell({ entry }: { entry: Entry }) {
   } else {
     return <span>{text}</span>;
   }
-}
-
-function defaultRowValues(e: Entry): DictionaryRowValues {
-  return {
-    index: <span>{e.index}</span>,
-    eng: <span>
-      <Meanings meanings={e.meanings} />
-    </span>,
-    trans: <i>{e.disp}</i>,
-    part: <PartCell entry={e} />,
-    phonetic: <span>
-      <Phonetic>{e.phonetic}</Phonetic>
-    </span>,
-  };
 }
 
 // Plain anchors with one click handler on the table, because a <Link> reads the location, and every row would render
@@ -88,31 +82,33 @@ function useRowClick() {
   );
 }
 
-function DictionaryRow({ entry, index, eng, trans, part, phonetic }: DictionaryRowProps) {
+function DictionaryRow({ entry }: { entry: Entry }) {
   return <tr>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        {index}
+        <span>{entry.index}</span>
       </a>
     </td>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        {eng}
+        <EnglishCell entry={entry} />
       </a>
     </td>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        {trans}
+        <LemmaCell entry={entry} />
       </a>
     </td>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        {part}
+        <PartCell entry={entry} />
       </a>
     </td>
     <td className="dictionary-pronunciation">
       <a href={entry.link} className="dictionary-row-link">
-        {phonetic}
+        <span>
+          <Phonetic>{entry.phonetic}</Phonetic>
+        </span>
       </a>
     </td>
   </tr>;
@@ -135,11 +131,7 @@ function DictionaryHead() {
   </thead>;
 }
 
-interface DictionaryListProps {
-  entries: readonly Entry[];
-  row: RowRenderer;
-}
-export function DictionaryList({ entries, row }: DictionaryListProps) {
+export function DictionaryList({ entries }: { entries: readonly Entry[] }) {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const deferredQuery = useDeferredValue(query);
@@ -147,11 +139,8 @@ export function DictionaryList({ entries, row }: DictionaryListProps) {
   const keywords = useSearchKeywords(entries);
 
   const rows = useMemo(
-    () =>
-      new Map(
-        entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} {...defaultRowValues(e)} {...row(e)} />]),
-      ),
-    [entries, row],
+    () => new Map(entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} />])),
+    [entries],
   );
   const onRowClick = useRowClick();
   const browse = useMemo(

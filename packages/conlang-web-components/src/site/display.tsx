@@ -36,14 +36,6 @@ export function ReverseEntry({ entry }: { entry: Entry }) {
   </>;
 }
 
-export function ScriptCell({ entry }: { entry: Entry }) {
-  const { tag } = useSite();
-  return <span className="dual-script">
-    <i>{entry.disp}</i>
-    <span lang={tag}>{entry.script}</span>
-  </span>;
-}
-
 export function StatusIcons({ entry }: { entry: Entry }) {
   const { entryStatus } = useSite();
   return entryStatus(entry).map((s) => <Icon key={s.title} icon={s.icon} intent={s.intent} title={s.title} />);
