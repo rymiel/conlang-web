@@ -127,6 +127,7 @@ export type SlotValues = Readonly<Record<string, string>>;
 export interface PrivatePage {
   readonly path: string;
   readonly title: string;
+  readonly icon: IconName;
   readonly element: ReactElement;
 }
 

@@ -15,6 +15,7 @@
   height: fit-content;
   display: table;
   position: sticky;
+  top: calc(var(--header-height) + 8px);
 }
 
 .word-page-toc ol {

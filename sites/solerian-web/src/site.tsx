@@ -16,7 +16,7 @@ export const SITE = defineSite({
   deriveFields,
   transcriptionFlags,
   entryPoints: ["normalize"],
-  privatePages: [{ path: "/numbers", title: "Numbers", element: <NumbersPage /> }],
+  privatePages: [{ path: "/numbers", title: "Numbers", icon: "numerical", element: <NumbersPage /> }],
   statsSections: STATS_SECTIONS,
   EntryContent,
   WordForm,

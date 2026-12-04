@@ -7,7 +7,7 @@ import { StatusIcons } from "../site/display";
 import { useSearch, useSearchKeywords } from "../site/search";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
-import { plural, stickAboveFooter, stickBelowHeader } from "../util";
+import { plural } from "../util";
 import { AnchorButton } from "./button";
 import { SearchHelp } from "./searchHelp";
 import { Pronunciation } from "./transcription";
@@ -115,8 +115,6 @@ function DictionaryRow({ entry }: { entry: Entry }) {
 }
 
 const RESULT_ROWS = 50;
-const BELOW_HEADER = stickBelowHeader();
-const ABOVE_FOOTER = stickAboveFooter();
 
 function DictionaryHead() {
   const { language } = useSite();
@@ -182,7 +180,7 @@ export function DictionaryList({ entries }: { entries: readonly Entry[] }) {
   );
 
   return <>
-    <div className="dictionary-sticky" ref={BELOW_HEADER}>
+    <div className="dictionary-sticky dictionary-sticky-top">
       <InputGroup
         className="dictionary-search"
         type="search"
@@ -235,7 +233,7 @@ export function DictionaryList({ entries }: { entries: readonly Entry[] }) {
     </>}
 
     <UserOnly>
-      <div className="dictionary-sticky" ref={ABOVE_FOOTER}>
+      <div className="dictionary-sticky dictionary-sticky-bottom">
         <AnchorButton to="/new" intent="success" icon="plus" fill>
           Add new entry
         </AnchorButton>

@@ -48,6 +48,14 @@
   background-color: #252a31;
 }
 
+.dictionary-sticky-top {
+  top: var(--header-height);
+}
+
+.dictionary-sticky-bottom {
+  bottom: 0;
+}
+
 .dictionary-search,
 .dictionary-help,
 .dictionary-clear {

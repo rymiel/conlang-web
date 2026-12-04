@@ -1,4 +1,4 @@
-import { Button, Classes, InputGroup, Intent, PopoverNext as Popover } from "@blueprintjs/core";
+import { Button, InputGroup } from "@blueprintjs/core";
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -76,7 +76,7 @@ function LoginButton() {
   return <Button fill intent="success" text="Log in" type="submit" loading={pending} />;
 }
 
-export function Login() {
+export function LoginForm() {
   const user = useContext(User);
   const { api } = useSite();
 
@@ -85,41 +85,25 @@ export function Login() {
     await user.update();
   });
 
-  return <Popover
-    interactionKind="click"
-    placement="bottom"
-    popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-    content={
-      <form action={login}>
-        <PendingFieldset>
-          <InputGroup name="username" placeholder="Username" />
-          <InputGroup name="secret" placeholder="Password" type="password" />
-          <LoginButton />
-        </PendingFieldset>
-      </form>
-    }
-  >
-    <a>Not logged in.</a>
-  </Popover>;
+  return <form action={login}>
+    <PendingFieldset>
+      <InputGroup name="username" placeholder="Username" autoComplete="username" autoFocus />
+      <InputGroup name="secret" placeholder="Password" type="password" autoComplete="current-password" />
+      <LoginButton />
+    </PendingFieldset>
+  </form>;
 }
 
-export function Logout() {
+export function useSignOut() {
   const user = useContext(User);
   const { api } = useSite();
   const [pending, run] = useAction();
 
-  const signout = () =>
+  const signOut = () =>
     run(async () => {
       await api.general("/logout", "POST");
       await user.update();
     });
 
-  return <Popover
-    interactionKind="click"
-    placement="bottom"
-    popoverClassName={Classes.POPOVER_CONTENT_SIZING}
-    content={<Button intent={Intent.DANGER} text="Sign out" onClick={signout} loading={pending} />}
-  >
-    <a>{user.user?.name}</a>
-  </Popover>;
+  return [pending, signOut] as const;
 }

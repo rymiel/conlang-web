@@ -1,80 +1,96 @@
-header,
-nav,
-footer,
 main {
-  padding: 8px 12px;
+  flex: 1;
   scroll-behavior: smooth;
 }
 
-main {
-  flex: 1;
-  padding: 0;
-}
-
-footer {
+header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  height: var(--header-height);
+  padding: 0 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background-color: #452798;
 }
 
-header h1 a {
+.localhost header {
+  background-color: #985e27;
+}
+
+.header-menu {
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.header-menu > .bp6-icon {
+  margin: 0;
+  color: #f6f7f9;
+}
+
+.header-titles {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.header-titles-row,
+.header-titles-measure {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.header-titles-measure {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+}
+
+.header-titles .bp6-divider {
+  align-self: center;
+  height: 2rem;
+  margin: 0;
+}
+
+.header-language,
+.header-title {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.header-language {
+  font-size: 36px;
+}
+
+.header-language a {
   text-decoration: none;
   color: #f6f7f9;
 }
 
-.header-user {
-  position: absolute;
-  top: 0;
-  right: 0;
-  padding: 10px 24px;
-  display: flex;
+.header-title {
+  font-size: 28px;
 }
 
-header,
-footer {
-  background-color: #452798;
+.stacked .header-titles-row {
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
 }
 
-.localhost header,
-.localhost footer {
-  background-color: #985e27;
+.stacked .header-titles-row .header-language {
+  font-size: 15px;
 }
 
-header {
-  padding-top: 4px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.stacked .header-titles-row .header-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 24px;
 }
 
-footer {
-  position: sticky;
-  bottom: 0;
-}
-
-header h1,
-header h2,
-header h3 {
-  display: inline;
-  margin-top: 0;
-  margin-bottom: 0;
-  margin-right: 1rem;
-}
-
-.header-menu {
-  margin-right: 1rem;
-  cursor: pointer;
-}
-
-header .bp6-divider {
-  display: inline-block;
-  height: 2rem;
-  margin-top: -0.5rem;
-  margin-bottom: -0.5rem;
-  margin-right: 1rem;
-}
-
-footer p {
-  display: inline-block;
-  padding-right: 0.6rem;
-  margin: 0;
+.stacked .header-titles-row .bp6-divider {
+  display: none;
 }

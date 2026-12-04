@@ -1,16 +1,6 @@
-import {
-  BlueprintProvider,
-  Classes,
-  Divider,
-  Drawer,
-  DrawerSize,
-  H1,
-  H2,
-  Icon,
-  Spinner,
-  SpinnerSize,
-} from "@blueprintjs/core";
-import { PropsWithChildren, StrictMode, Suspense, useContext, useEffect, useState } from "react";
+import { BlueprintProvider, Classes, Divider, H1, H2 } from "@blueprintjs/core";
+import { PropsWithChildren, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
@@ -27,71 +17,50 @@ import { isLocal } from "../api";
 import UserOnly from "../components/UserOnly";
 import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
-import { Login, Logout, User, UserProvider } from "../providers/user";
-import { buildInfo } from "./build";
-import { SiteContext, useData, useSite } from "./context";
+import { UserProvider } from "../providers/user";
+import { SiteContext, useSite } from "./context";
+import { SiteMenu } from "./menu";
 import { PAGE_SPINNER, SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
-import { hasTranslations } from "./translations";
 import { PrivatePage, RouteHandle, Site } from "./types";
 
-type MenuLink = readonly [slug: string, name: string];
+/**
+ * The language name and page title on one line when they fit at full size, or stacked when they don't.
+ */
+function HeaderTitles({ title }: { title: string | undefined }) {
+  const { language } = useSite();
+  const box = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [stacked, setStacked] = useState(false);
 
-function MenuLinks({ links, close }: { links: readonly (MenuLink | false)[]; close: () => void }) {
-  return <ul>
-    {links
-      .filter((link) => link !== false)
-      .map(([slug, name]) => <li key={slug}>
-        <Link to={slug} onClick={close}>
-          {name}
-        </Link>
-      </li>)}
-  </ul>;
-}
+  useLayoutEffect(() => {
+    const overflows = () => measure.current!.offsetWidth > box.current!.clientWidth;
+    setStacked(overflows());
+    // Observer callbacks run before paint, but a plain state update from one would only render after it.
+    const observer = new ResizeObserver(() => flushSync(() => setStacked(overflows())));
+    observer.observe(box.current!);
+    observer.observe(measure.current!);
+    return () => observer.disconnect();
+  }, []);
 
-function PublicLinks({ close }: { close: () => void }) {
-  const { hasReverseLookup } = useSite();
-  const { entries, config } = useData();
-  const links: readonly (MenuLink | false)[] = [
-    ["/", "Home"],
-    hasReverseLookup && ["/reverse", "Reverse"],
-    ["/stats", "Stats"],
-    config.docs !== "" && ["/docs", "Docs"],
-    hasTranslations(entries) && ["/translations", "Translations"],
-  ];
-  return <MenuLinks links={links} close={close} />;
-}
-
-function PrivateLinks({ close }: { close: () => void }) {
-  const { privatePages } = useSite();
-  const links: MenuLink[] = [
-    ["/validate", "Validate"],
-    ...privatePages.map(({ path, title }) => [path, title] as const),
-    ["/pipelines", "Pipelines"],
-    ["/generate", "Generate"],
-    ["/config", "Config"],
-  ];
-  return <MenuLinks links={links} close={close} />;
-}
-
-function Menu() {
-  const [isOpen, setOpen] = useState(false);
-  const close = () => setOpen(false);
-
-  return <>
-    <Icon className="header-menu" icon="menu" size={36} onClick={() => setOpen(true)} />
-    <Drawer isOpen={isOpen} onClose={close} position="left" size={DrawerSize.SMALL}>
-      <nav>
-        <Suspense fallback={<Spinner size={SpinnerSize.SMALL} />}>
-          <PublicLinks close={close} />
-        </Suspense>
-        <UserOnly>
-          <Divider />
-          <PrivateLinks close={close} />
-        </UserOnly>
-      </nav>
-    </Drawer>
-  </>;
+  return <div className={stacked ? "header-titles stacked" : "header-titles"} ref={box}>
+    <div className="header-titles-measure" aria-hidden ref={measure}>
+      <span className={`${Classes.HEADING} header-language small-caps`}>{language}</span>
+      {title && <>
+        <Divider />
+        <span className={`${Classes.HEADING} header-title small-caps`}>{title}</span>
+      </>}
+    </div>
+    <div className="header-titles-row">
+      <H1 className="header-language small-caps">
+        <Link to="/">{language}</Link>
+      </H1>
+      {title && <>
+        <Divider />
+        <H2 className="header-title small-caps">{title}</H2>
+      </>}
+    </div>
+  </div>;
 }
 
 function privateRoute({ path, title, element }: PrivatePage): RouteObject {
@@ -113,18 +82,6 @@ function usePageTitle(): string | undefined {
   return undefined;
 }
 
-function Build() {
-  const build = buildInfo();
-  if (!build) return "dev build";
-  return <>
-    build{" "}
-    <a href={build.url} title={build.title}>
-      {build.commit}
-    </a>{" "}
-    ({build.date})
-  </>;
-}
-
 /**
  * The dictionary keeps one position for all its visits. Every freshly loaded page has the key "default", whatever its
  * URL, so those are keyed by URL instead, or each would open at the previous one's position.
@@ -137,7 +94,6 @@ function scrollKey(location: Location): string {
 function App({ children }: PropsWithChildren) {
   const { language, api } = useSite();
   const [version, setVersion] = useState<string | null>(null);
-  const user = useContext(User);
   const pageTitle = usePageTitle();
   const title = children ? undefined : pageTitle;
 
@@ -148,15 +104,8 @@ function App({ children }: PropsWithChildren) {
   return <>
     <title>{title ? `${language} | ${title}` : language}</title>
     <header className={Classes.DARK}>
-      <Menu />
-      <H1 className="small-caps">
-        <Link to="/">{language}</Link>
-      </H1>
-      {title && <>
-        <Divider></Divider>
-        <H2 className="small-caps">{title}</H2>
-      </>}
-      <div className="header-user">{user.user ? <Logout /> : <Login />}</div>
+      <SiteMenu version={version} />
+      <HeaderTitles title={title} />
     </header>
     <main id="main">
       <Suspense fallback={PAGE_SPINNER}>
@@ -165,14 +114,6 @@ function App({ children }: PropsWithChildren) {
         <ScrollRestoration getKey={scrollKey} />
       </Suspense>
     </main>
-    <footer className={Classes.DARK}>
-      <small>
-        <p>
-          <span className="small-caps">{language}</span> by rymiel, <Build />
-          {version && `, api version ${version}`}
-        </p>
-      </small>
-    </footer>
   </>;
 }
 

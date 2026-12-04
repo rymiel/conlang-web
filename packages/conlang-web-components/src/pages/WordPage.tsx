@@ -11,10 +11,9 @@ import { useData, useSite } from "../site/context";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { Entry } from "../site/types";
-import { stickBelowHeader, uri, useHashTarget } from "../util";
+import { uri, useHashTarget } from "../util";
 
 const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
-const TOC_TOP = stickBelowHeader(8);
 
 function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlighted?: boolean }) {
   const { config: lang } = useData();
@@ -71,7 +70,7 @@ export default function WordPage() {
   }
 
   return <div className="page-content word-page">
-    <nav className="word-page-toc" ref={TOC_TOP}>
+    <nav className="word-page-toc">
       <ol>
         {matching.map((m) => <li key={m.hash}>
           <Link to={uri`#${m.anchor}`}>{shortPartName(lang.parts, m.part)}</Link>
