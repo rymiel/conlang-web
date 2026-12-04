@@ -26,7 +26,6 @@ export function useValidate(): Validate {
 
   return useCallback(
     (candidates) => {
-      if (config.pipelines.errors.length > 0) throw new Error("The pipelines have errors, so the checks can't run.");
       const checks = runChecks(config.pipelines, candidates).map(([c, f]) => [c, f.message] as const);
       return [...validateLocal(candidates, config), ...checks];
     },
@@ -34,14 +33,10 @@ export function useValidate(): Validate {
   );
 }
 
-export function useWordValidity(lemma: string, part?: string): readonly string[] | null {
+export function useWordValidity(lemma: string, part?: string): readonly string[] {
   const validate = useValidate();
   return useMemo(() => {
     const entry: BasicWord | undefined = part === undefined ? undefined : { lemma, part };
-    try {
-      return validate([{ key: lemma, label: `"${lemma}"`, word: lemma, entry }]).map(([, reason]) => reason);
-    } catch {
-      return null;
-    }
+    return validate([{ key: lemma, label: `"${lemma}"`, word: lemma, entry }]).map(([, reason]) => reason);
   }, [validate, lemma, part]);
 }

@@ -1,7 +1,7 @@
 export { type ApiWord, type LangWordFields } from "./apiTypes";
 export { type KeyValue } from "./config";
 export { Abbr } from "./components/interlinear";
-export { Phonetic } from "./components/transcription";
+export { Phonetic, Pronunciation } from "./components/transcription";
 export { FormRow } from "./components/wordForm";
 export { RelatedWordField } from "./components/relatedWordField";
 export type {

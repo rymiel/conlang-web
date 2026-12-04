@@ -15,7 +15,7 @@ export function increment(m: Record<string, number>, k: string): Record<string, 
 }
 
 export function pipelineSyllables({ pipelines }: LangConfigData): (phrase: string) => SlotValues[] {
-  if (pipelines.errors.length > 0 || pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return () => [];
+  if (pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return () => [];
   const word = (w: string): SlotValues[] => {
     try {
       return pipelines.syllables(SYLLABLE_CHECK, w);
@@ -151,7 +151,7 @@ export function MatchDialog({
 
 function syllableParts(config: LangConfigData): readonly string[] | null {
   const check = config.pipelines.checks.get(SYLLABLE_CHECK);
-  return config.pipelines.errors.length === 0 && check?.kind === "syllable" ? check.parts : null;
+  return check?.kind === "syllable" ? check.parts : null;
 }
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

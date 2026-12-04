@@ -14,6 +14,16 @@ import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types
 /** The pipelines cwc runs by name, in every site. */
 export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
 
+/** No-op pipelines for when there are load errors. */
+const NO_PIPELINES = new PipelineSet(DEFAULT_PIPELINES);
+
+function loadPipelines(config: unknown): PipelineSet {
+  const pipelines = new PipelineSet(configOrEmpty(config, DEFAULT_PIPELINES));
+  if (pipelines.errors.length === 0) return pipelines;
+  console.warn("The pipelines have errors, so none of them run.", pipelines.errors);
+  return NO_PIPELINES;
+}
+
 type ApiDictionary<W extends AnyApiWord> = Pick<ApiData<W>, "words" | "meanings" | "sections">;
 
 /** An entry before the language's derived fields. */
@@ -35,7 +45,7 @@ export function createTransformConfig(
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
-    const pipelines = new PipelineSet(configOrEmpty(config.pipelines, DEFAULT_PIPELINES));
+    const pipelines = loadPipelines(config.pipelines);
     const transforms = new Map(entryPoints.map((name) => [name, pipelines.transform(name)]));
     const transform = (name: string): WordTransform => {
       const run = transforms.get(name);
