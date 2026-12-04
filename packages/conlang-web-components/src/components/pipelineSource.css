@@ -23,6 +23,7 @@
   border-radius: 2px;
   background: var(--ps-background);
   box-shadow: inset 0 0 0 1px var(--ps-border);
+  font-size: 0.85em;
 }
 
 .pipeline-source .cm-editor.cm-focused {
