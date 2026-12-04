@@ -30,17 +30,21 @@ function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
 
 function EnglishCell({ entry }: { entry: Entry }) {
   return <span>
-    <StatusIcons entry={entry} />
+    <span className="dictionary-icons dictionary-icons-before">
+      <StatusIcons entry={entry} />
+    </span>
     <Meanings meanings={entry.meanings} />
-    {entry.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)) && <Icon
-      icon="label"
-      title="has a translation"
-    />}
-    {SIMPLE_SECTIONS.map((k) =>
-      entry.sections.some((s) => s.title === k.title) ? (
-        <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
-      ) : undefined,
-    )}
+    <span className="dictionary-icons dictionary-icons-after">
+      {entry.meanings.some((m) => m.sections.some((s) => s.title === SectionTitle.TRANSLATION)) && <Icon
+        icon="label"
+        title="has a translation"
+      />}
+      {SIMPLE_SECTIONS.map((k) =>
+        entry.sections.some((s) => s.title === k.title) ? (
+          <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
+        ) : undefined,
+      )}
+    </span>
   </span>;
 }
 

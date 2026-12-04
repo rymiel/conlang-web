@@ -5,10 +5,22 @@
   vertical-align: middle;
 }
 
-.dictionary-table td .bp6-icon {
+.dictionary-icons {
+  display: inline-flex;
+  gap: 0.3rem;
   vertical-align: bottom;
-  margin-left: 0.3rem;
-  margin-right: 0.3rem;
+}
+
+.dictionary-icons:empty {
+  display: none;
+}
+
+.dictionary-icons-before {
+  margin-right: 0.4rem;
+}
+
+.dictionary-icons-after {
+  margin-left: 0.4rem;
 }
 
 .dictionary-table td:has(> .dictionary-row-link) {
