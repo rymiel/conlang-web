@@ -94,7 +94,9 @@ main,
 }
 
 a {
-  transition: all 180ms;
+  transition:
+    color 180ms,
+    background-color 180ms;
 }
 
 body.bp6-dark {

@@ -59,6 +59,7 @@ header {
 .header-title {
   margin: 0;
   line-height: 1.2;
+  transition: font-size 180ms;
 }
 
 .header-language {
