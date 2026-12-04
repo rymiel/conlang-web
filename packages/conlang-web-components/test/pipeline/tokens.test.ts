@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { tokenizeLine } from "../src/lang/pipelineTokens";
+import { tokenizeLine } from "../../src/lang/pipeline/tokens";
 
 function show(line: string): [string, string][] {
   return tokenizeLine(line).map((t) => [t.type, line.slice(t.from, t.to)]);

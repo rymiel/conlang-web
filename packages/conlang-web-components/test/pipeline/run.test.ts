@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { Flags, MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError, PipelinesConfig, PipelineSet } from "../src/lang/pipeline";
-import { EXAMPLES } from "./fixtures/examples";
+import { PipelinesConfig } from "../../src/lang/pipeline/config";
+import { Flags, MAX_CALL_DEPTH, MAX_STEPS, PipelineRunError } from "../../src/lang/pipeline/run";
+import { PipelineSet } from "../../src/lang/pipeline/set";
+import { EXAMPLES } from "./examples";
 
 type Groups = PipelinesConfig["groups"];
 type Tables = NonNullable<PipelinesConfig["tables"]>;

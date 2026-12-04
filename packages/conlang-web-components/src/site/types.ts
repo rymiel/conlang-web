@@ -15,7 +15,8 @@ import {
 } from "../apiTypes";
 import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
-import { Flags, PipelineSet, WordTransform } from "../lang/pipeline";
+import { Flags } from "../lang/pipeline/run";
+import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
 import { type SearchKeyword } from "./search";

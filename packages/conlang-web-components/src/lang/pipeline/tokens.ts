@@ -1,15 +1,6 @@
-import {
-  COLUMN_REFERENCE,
-  DIRECTIVE,
-  EMPTY,
-  GROUP_REFERENCE,
-  MODIFIERS,
-  ruleLayout,
-  STEPS,
-  WHOLE_COLUMN_REFERENCE,
-  WHOLE_GROUP_REFERENCE,
-  type Span,
-} from "./pipeline";
+import { EMPTY } from "./config";
+import { COLUMN_REFERENCE, GROUP_REFERENCE, WHOLE_COLUMN_REFERENCE, WHOLE_GROUP_REFERENCE } from "./groups";
+import { DIRECTIVE, MODIFIERS, ruleLayout, STEPS, type Span } from "./parse";
 
 export type TokenType =
   | "comment"

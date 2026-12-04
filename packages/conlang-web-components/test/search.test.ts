@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PipelineSet } from "../src/lang/pipeline";
+import { PipelineSet } from "../src/lang/pipeline/set";
 import {
   FoldTable,
   foldTable,

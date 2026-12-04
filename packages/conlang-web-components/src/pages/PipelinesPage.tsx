@@ -36,26 +36,20 @@ import { Link, useBlocker } from "react-router-dom";
 import PendingFieldset from "../components/PendingFieldset";
 import PipelineSource, { HighlightedLine } from "../components/pipelineSource";
 import { configOrEmpty } from "../config";
+import { CHECK_KINDS, CheckKind } from "../lang/pipeline/checks";
 import {
-  CallRecord,
-  CHECK_KINDS,
-  CheckKind,
   DEFAULT_PIPELINES,
-  entryPoints,
-  Flags,
   GROUP_NAME,
   PIPELINE_NAME,
   PipelineCheck,
   PipelineError,
   PipelineGroup,
-  PipelineRunError,
   PipelinesConfig,
-  PipelineSet,
   PipelineTable,
-  StackFrame,
-  Trace,
-  TraceStep,
-} from "../lang/pipeline";
+} from "../lang/pipeline/config";
+import { entryPoints } from "../lang/pipeline/preview";
+import { CallRecord, Flags, PipelineRunError, StackFrame, Trace, TraceStep } from "../lang/pipeline/run";
+import { PipelineSet } from "../lang/pipeline/set";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";

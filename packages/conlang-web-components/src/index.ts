@@ -32,4 +32,5 @@ export { type SearchKeyword } from "./site/search";
 export { renderSite } from "./site/render";
 export { increment, MatchDialog, pipelineSyllables, type SlotMatch } from "./site/stats";
 export { gsub, type GSubMap, sub, type SubMap, uri, zip } from "./util";
-export { type Flags, PipelineSet, type WordTransform } from "./lang/pipeline";
+export { type Flags } from "./lang/pipeline/run";
+export { PipelineSet, type WordTransform } from "./lang/pipeline/set";

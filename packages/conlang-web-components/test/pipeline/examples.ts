@@ -1,4 +1,4 @@
-import { PipelinesConfig } from "../../src/lang/pipeline";
+import { PipelinesConfig } from "../../src/lang/pipeline/config";
 
 export const EXAMPLES: PipelinesConfig = {
   groups: { full: "àeiouy" },

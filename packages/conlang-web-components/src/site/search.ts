@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { type KeyValue } from "../config";
-import { type PipelineSet } from "../lang/pipeline";
+import { type PipelineSet } from "../lang/pipeline/set";
 import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseQuery, type QueryTerm } from "./searchQuery";

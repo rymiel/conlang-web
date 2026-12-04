@@ -15,8 +15,8 @@ import {
 } from "@codemirror/view";
 import { ReactNode, useEffect, useRef, useState } from "react";
 
-import { PipelineError } from "../lang/pipeline";
-import { Token, tokenizeLine, TokenType } from "../lang/pipelineTokens";
+import { PipelineError } from "../lang/pipeline/config";
+import { Token, tokenizeLine, TokenType } from "../lang/pipeline/tokens";
 
 type LineErrors = ReadonlyMap<number, readonly string[]>;
 

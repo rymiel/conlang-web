@@ -3,7 +3,9 @@ import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue, shortPartName } from "../co
 import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
-import { DEFAULT_PIPELINES, Flags, PipelineSet, WordTransform } from "../lang/pipeline";
+import { DEFAULT_PIPELINES } from "../lang/pipeline/config";
+import { Flags } from "../lang/pipeline/run";
+import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { displayLemma, LanguageInfo } from "./languages";

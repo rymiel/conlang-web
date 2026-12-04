@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
-import { CheckFailure, PipelineSet } from "../lang/pipeline";
+import { CheckFailure } from "../lang/pipeline/checks";
+import { PipelineSet } from "../lang/pipeline/set";
 import { hasLetter, phraseWords } from "../lang/word";
 import { useData, useSite } from "./context";
 import { BasicWord, ValidationCandidate, ValidationFailure } from "./types";
