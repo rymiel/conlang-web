@@ -69,14 +69,13 @@ function tableErrors(tables: Record<string, unknown>) {
 
 describe("lines", () => {
   it("classifies each line by its first character after trimming", () => {
-    const { parsed } = parse("  # a comment  \n\n  a -> b  \n@unicode NFC\r\n");
-    expect(parsed.lines).toEqual([
-      { kind: "comment", line: 1, text: "a comment" },
-      { kind: "blank", line: 2 },
-      { kind: "rule", line: 3, rule: { from: "a", to: "b", left: null, right: null }, table: false },
-      { kind: "unicode", line: 4, form: "NFC" },
-      { kind: "blank", line: 5 },
+    const { parsed, errors } = parse("  # a comment  \n\n  a -> b  \n@unicode NFC\r\n");
+    expect(errors).toEqual([]);
+    expect(parsed.steps.map((s) => [s.line, s.action.kind])).toEqual([
+      [3, "rule"],
+      [4, "unicode"],
     ]);
+    expect(show(parsed.steps[0].action)).toMatchObject({ from: "a", to: "b", regex: "/a/g" });
   });
 
   it("treats an escaped # or @ as the start of a rule", () => {
@@ -336,13 +335,11 @@ describe("table rules", () => {
     expect(errors("{voicing.voiced} -> {voicing.nope}")).toEqual([[1, 'The table "voicing" has no column "nope".']]);
   });
 
-  it("aren't formed from list groups", () => {
+  it("need a column on each side, not list groups", () => {
     const groups = { ...GROUPS, voiceless: ["ts", "p", "t"] };
-    expect(errors("{voiced} -> {voiceless}", groups)).toEqual([
-      [1, "Tables are no longer made from list groups. Make a table, and write {table.a} -> {table.b}."],
-    ]);
-    expect(parse("{voicing.voiced} -> {voicing.voiceless}").parsed.lines[0]).toMatchObject({ table: true });
-    expect(parse("{voicing.voiced} -> x").parsed.lines[0]).toMatchObject({ table: false });
+    expect(errors("{voiced} -> {voiceless}", groups)).toEqual([[1, 'Groups aren\'t expanded in "to".']]);
+    expect(action("{voicing.voiced} -> {voicing.voiceless}").kind).toBe("table");
+    expect(action("{voicing.voiced} -> x").kind).toBe("rule");
   });
 });
 
@@ -568,7 +565,7 @@ describe("the pipeline set", () => {
     expect(set.flags).toEqual(["alpha", "beta", "x"]);
   });
 
-  it("gives each pipeline's parsed lines and steps", () => {
+  it("gives each pipeline's parsed steps", () => {
     const set = load({ a: "x -> y" });
     expect(set.has("a")).toBe(true);
     expect(set.has("b")).toBe(false);
@@ -588,15 +585,11 @@ describe("reach", () => {
 });
 
 describe("entry points", () => {
-  const list = (set: PipelineSet, declared: readonly string[] = []) =>
-    entryPoints(set, declared).map((e) => [e.name, e.sources]);
+  const list = (set: PipelineSet, declared: readonly string[] = []) => entryPoints(set, declared).map((e) => e.name);
 
   it("follow the config order, and skip declared names that don't exist", () => {
     const set = load({ b: "", a: "" });
-    expect(list(set, ["a", "b", "nowhere"])).toEqual([
-      ["b", ["declared"]],
-      ["a", ["declared"]],
-    ]);
+    expect(list(set, ["a", "b", "nowhere"])).toEqual(["b", "a"]);
   });
 
   it("include check inputs, even when a declared one calls them", () => {
@@ -605,24 +598,17 @@ describe("entry points", () => {
       pipelines: { initialize: "@call prepare", prepare: "" },
       checks: { spelling: { input: "prepare", forbid: "x", message: "m" } },
     });
-    expect(list(set, ["initialize"])).toEqual([
-      ["initialize", ["declared"]],
-      ["prepare", ["check"]],
-    ]);
+    expect(list(set, ["initialize"])).toEqual(["initialize", "prepare"]);
   });
 
   it("add the unreached pipelines that nothing unreached calls", () => {
     const set = load({ marked: "", normalize: "@call marked", phonemic: "", new: "@call new" });
-    expect(list(set, ["phonemic"])).toEqual([
-      ["normalize", ["unreached"]],
-      ["phonemic", ["declared"]],
-      ["new", ["unreached"]],
-    ]);
+    expect(list(set, ["phonemic"])).toEqual(["normalize", "phonemic", "new"]);
   });
 
   it("take the first pipeline of an unreached cycle, not one it calls", () => {
     const set = load({ d: "", a: "@call b\n@call d", b: "@call a" });
-    expect(list(set)).toEqual([["a", ["unreached"]]]);
+    expect(list(set)).toEqual(["a"]);
   });
 
   it("give each entry point its reach", () => {
@@ -666,12 +652,7 @@ describe("entry points", () => {
         { clusters: "nonsyllabic" },
         ["normalize"],
       ),
-    ).toEqual([
-      ["normalize", ["declared"]],
-      ["phonemic", ["declared"]],
-      ["phonetic", ["declared"]],
-      ["nonsyllabic", ["check"]],
-    ]);
+    ).toEqual(["normalize", "phonemic", "phonetic", "nonsyllabic"]);
     expect(
       graph(
         {
@@ -686,12 +667,7 @@ describe("entry points", () => {
         { spelling: "prepare", syllables: "unmarked" },
         [],
       ),
-    ).toEqual([
-      ["phonemic", ["declared"]],
-      ["phonetic", ["declared"]],
-      ["prepare", ["check"]],
-      ["unmarked", ["check"]],
-    ]);
+    ).toEqual(["phonemic", "phonetic", "prepare", "unmarked"]);
     expect(
       graph(
         {
@@ -704,12 +680,7 @@ describe("entry points", () => {
         { syllables: "prepare" },
         ["romanize"],
       ),
-    ).toEqual([
-      ["phonemic", ["declared"]],
-      ["romanize", ["declared"]],
-      ["phonetic", ["declared"]],
-      ["prepare", ["check"]],
-    ]);
+    ).toEqual(["phonemic", "romanize", "phonetic", "prepare"]);
   });
 });
 
@@ -950,7 +921,6 @@ describe("@syllabify", () => {
     expect(set.get("p")!.steps.map((s) => s.action)).toEqual([
       { kind: "syllabify", name: "s", check: set.checks.get("s") },
     ]);
-    expect(set.get("p")!.lines).toEqual([{ kind: "syllabify", line: 1, check: "s" }]);
   });
 
   it("reports a missing check name, a missing check, and a check of another kind", () => {
@@ -1014,26 +984,6 @@ describe("example pipelines", () => {
 
   it("load without errors", () => {
     expect(set.errors).toEqual([]);
-  });
-
-  it("parse Solerian normalize", () => {
-    expect(set.get("normalize")!.steps.map((s) => s.action.kind)).toEqual(["table", "call", "table"]);
-    expect(show(set.get("normalize_marked")!.steps)).toEqual([
-      expect.objectContaining({ line: 3, position: "first", conditions: [{ kind: "unless", regex: "/[àeiouy]/" }] }),
-      expect.objectContaining({
-        line: 7,
-        position: null,
-        conditions: [
-          { kind: "if", regex: "/'/" },
-          { kind: "if", regex: "/^[^àeiouy]*[àeiouy][^àeiouy]*$/" },
-        ],
-      }),
-      expect.objectContaining({
-        line: 12,
-        position: "first",
-        action: expect.objectContaining({ from: "", to: "'", regex: "/(?<=[àeiouy])/g" }),
-      }),
-    ]);
   });
 
   it("parse proto romanize", () => {

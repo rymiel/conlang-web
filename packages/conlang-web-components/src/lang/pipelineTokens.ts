@@ -1,13 +1,14 @@
 import {
   COLUMN_REFERENCE,
-  CONTEXT_FOCUS,
   DIRECTIVE,
   EMPTY,
   GROUP_REFERENCE,
   MODIFIERS,
+  ruleLayout,
   STEPS,
   WHOLE_COLUMN_REFERENCE,
   WHOLE_GROUP_REFERENCE,
+  type Span,
 } from "./pipeline";
 
 export type TokenType =
@@ -158,33 +159,26 @@ class Tokens {
   }
 
   rule(text: string, offset: number) {
-    const arrow = text.indexOf(" -> ");
-    if (arrow < 0) {
+    const layout = ruleLayout(text);
+    if (layout === null) {
       this.regex(text, offset);
       return;
     }
-    this.side(text.slice(0, arrow), offset, "regex", true);
-    this.add(offset + arrow + 1, 2, "arrow");
-    const rest = text.slice(arrow + 4);
-    const restStart = offset + arrow + 4;
-    const slash = rest.indexOf(" / ");
-    if (slash < 0) {
-      this.side(rest, restStart, "replacement", true);
-      return;
-    }
-    this.side(rest.slice(0, slash), restStart, "replacement", true);
-    this.add(restStart + slash + 1, 1, "slash");
-    const context = rest.slice(slash + 3);
-    const contextStart = restStart + slash + 3;
-    const focus = [...context.matchAll(CONTEXT_FOCUS)];
+    const side = ([start, end]: Span, kind: "regex" | "replacement", empty: boolean) =>
+      this.side(text.slice(start, end), offset + start, kind, empty);
+    side(layout.from, "regex", true);
+    this.add(offset + layout.arrow, 2, "arrow");
+    side(layout.to, "replacement", true);
+    if (layout.context === null) return;
+    const { slash, span, focus } = layout.context;
+    this.add(offset + slash, 1, "slash");
     if (focus.length !== 1) {
-      this.regex(context, contextStart);
+      this.regex(text.slice(...span), offset + span[0]);
       return;
     }
-    const index = focus[0].index;
-    this.side(context.slice(0, index), contextStart, "regex", false);
-    this.add(contextStart + index, 1, "focus");
-    this.side(context.slice(index + 1), contextStart + index + 1, "regex", false);
+    side([span[0], focus[0]], "regex", false);
+    this.add(offset + focus[0], 1, "focus");
+    side([focus[0] + 1, span[1]], "regex", false);
   }
 
   directive(text: string, offset: number) {

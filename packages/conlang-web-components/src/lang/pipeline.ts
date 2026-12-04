@@ -47,7 +47,7 @@ export const MAX_STEPS = 10_000;
 export const MAX_CALL_DEPTH = 1_000;
 export const EMPTY = "∅";
 export const DIRECTIVE = /^@(\S*)(?:\s+(.*))?$/;
-export const CONTEXT_FOCUS = /(?<=^| )_(?= |$)/g;
+const CONTEXT_FOCUS = /(?<=^| )_(?= |$)/g;
 
 export const UNICODE_FORMS = ["NFC", "NFD", "NFKC", "NFKD"] as const;
 export type UnicodeForm = (typeof UNICODE_FORMS)[number];
@@ -125,21 +125,8 @@ export interface ParsedRule {
   readonly right: string | null;
 }
 
-export type PipelineLine = { readonly line: number } & (
-  | { readonly kind: "blank" }
-  | { readonly kind: "comment"; readonly text: string }
-  | { readonly kind: "modifier"; readonly name: ModifierName; readonly value: string | null }
-  | { readonly kind: "rule"; readonly rule: ParsedRule; readonly table: boolean }
-  | { readonly kind: "call"; readonly name: string }
-  | { readonly kind: "unicode"; readonly form: string }
-  | { readonly kind: "lowercase" }
-  | { readonly kind: "syllabify"; readonly check: string }
-  | { readonly kind: "invalid"; readonly text: string }
-);
-
 export interface ParsedPipeline {
   readonly source: readonly string[];
-  readonly lines: readonly PipelineLine[];
   readonly steps: readonly Step[];
 }
 
@@ -176,6 +163,17 @@ function badEscape(text: string): string {
 export type LoadedTable = ReadonlyMap<string, readonly string[]>;
 
 type ColumnLookup = { readonly items: readonly string[] } | { readonly error: ExpansionError };
+
+type Report = (message: string) => void;
+
+function compile(source: string, flags: string, report: Report): RegExp | null {
+  try {
+    return new RegExp(source, flags);
+  } catch (err) {
+    report(err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
 
 class GroupExpander {
   readonly #groups: ReadonlyMap<string, PipelineGroup>;
@@ -287,6 +285,21 @@ class GroupExpander {
     }
     return { out, inClass, errors };
   }
+
+  /**
+   * `pattern` with its groups and columns expanded, or `null` if it has errors. Errors from a broken group aren't
+   * reported.
+   */
+  public pattern(pattern: string, report: Report): string | null {
+    const { out, errors } = this.expand(pattern);
+    for (const e of errors) if (!e.nested) report(e.message);
+    return errors.length === 0 ? out : null;
+  }
+
+  public regex(pattern: string, flags: string, report: Report): RegExp | null {
+    const expanded = this.pattern(pattern, report);
+    return expanded === null ? null : compile(expanded, flags, report);
+  }
 }
 
 interface RuleSplit {
@@ -294,26 +307,48 @@ interface RuleSplit {
   readonly error?: string;
 }
 
-function splitRule(text: string): RuleSplit {
+export type Span = readonly [start: number, end: number];
+
+/** Where the parts of a rule line are: the spans of its sides, untrimmed, and the positions of `->`, `/` and `_`. */
+export interface RuleLayout {
+  readonly from: Span;
+  readonly arrow: number;
+  readonly to: Span;
+  readonly context: { readonly slash: number; readonly span: Span; readonly focus: readonly number[] } | null;
+}
+
+/** Splits a rule line at its first spaced arrow and the first spaced slash after it, or `null` without an arrow. */
+export function ruleLayout(text: string): RuleLayout | null {
   const arrow = text.indexOf(" -> ");
-  if (arrow < 0) return { error: 'A rule needs " -> ", with a space on each side.' };
-  const from = text.slice(0, arrow).trim();
-  let to = text.slice(arrow + 4);
+  if (arrow < 0) return null;
+  const from: Span = [0, arrow];
+  const slash = text.indexOf(" / ", arrow + 4);
+  if (slash < 0) return { from, arrow: arrow + 1, to: [arrow + 4, text.length], context: null };
+  const start = slash + 3;
+  const focus = [...text.slice(start).matchAll(CONTEXT_FOCUS)].map((m) => start + m.index);
+  return {
+    from,
+    arrow: arrow + 1,
+    to: [arrow + 4, slash],
+    context: { slash: slash + 1, span: [start, text.length], focus },
+  };
+}
+
+function splitRule(text: string): RuleSplit {
+  const layout = ruleLayout(text);
+  if (layout === null) return { error: 'A rule needs " -> ", with a space on each side.' };
+  const part = ([start, end]: Span) => text.slice(start, end).trim();
   let left: string | null = null;
   let right: string | null = null;
-  const slash = to.indexOf(" / ");
-  if (slash >= 0) {
-    const context = to.slice(slash + 3);
-    to = to.slice(0, slash);
-    const underscores = [...context.matchAll(CONTEXT_FOCUS)];
-    if (underscores.length === 0)
-      return { error: 'The context needs a "_" with a space or the line\'s edge on each side.' };
-    if (underscores.length > 1) return { error: 'The context has more than one "_".' };
-    const index = underscores[0].index;
-    left = context.slice(0, index).trim() || null;
-    right = context.slice(index + 1).trim() || null;
+  if (layout.context !== null) {
+    const { span, focus } = layout.context;
+    if (focus.length === 0) return { error: 'The context needs a "_" with a space or the line\'s edge on each side.' };
+    if (focus.length > 1) return { error: 'The context has more than one "_".' };
+    left = part([span[0], focus[0]]) || null;
+    right = part([focus[0] + 1, span[1]]) || null;
   }
-  to = to.trim();
+  const from = part(layout.from);
+  const to = part(layout.to);
   return { rule: { from: from === EMPTY ? "" : from, to: to === EMPTY ? "" : to, left, right } };
 }
 
@@ -335,7 +370,6 @@ class PipelineParser {
   readonly #pipelines: ReadonlySet<string>;
   readonly #checks: CheckLookup;
   readonly #errors: PipelineError[] = [];
-  readonly #lines: PipelineLine[] = [];
   readonly #steps: Step[] = [];
   #pending: PendingModifier[] = [];
 
@@ -350,22 +384,15 @@ class PipelineParser {
     this.#errors.push({ pipeline: this.#name, line, message });
   }
 
-  #expand(line: number, text: string): string | null {
-    const result = this.#groups.expand(text);
-    const reported = result.errors.filter((e) => !e.nested);
-    for (const e of reported) this.#error(line, e.message);
-    return result.errors.length === 0 ? result.out : null;
+  #compile(line: number, pattern: string, flags: string): RegExp | null {
+    return this.#groups.regex(pattern, flags, (message) => this.#error(line, message));
   }
 
-  #compile(line: number, pattern: string, flags: string): RegExp | null {
-    const expanded = this.#expand(line, pattern);
-    if (expanded === null) return null;
-    try {
-      return new RegExp(expanded, flags);
-    } catch (err) {
-      this.#error(line, err instanceof Error ? err.message : String(err));
-      return null;
-    }
+  /** `from` between the rule's contexts, as a global regex. */
+  #compileRule(line: number, rule: ParsedRule, from: string): RegExp | null {
+    const left = rule.left === null ? "" : `(?<=${rule.left})`;
+    const right = rule.right === null ? "" : `(?=${rule.right})`;
+    return this.#compile(line, `${left}${from}${right}`, "g");
   }
 
   #flushPending(reason: string) {
@@ -422,45 +449,29 @@ class PipelineParser {
     const value = match[2] ?? null;
     if (MODIFIERS.includes(name)) {
       const modifier = name as ModifierName;
-      this.#lines.push({ kind: "modifier", line, name: modifier, value });
       const repeated = (modifier === "first" || modifier === "last") && this.#pending.some((m) => m.name === modifier);
       if (repeated) this.#error(line, `@${modifier} is repeated.`);
       this.#pending.push({ line, name: modifier, condition: this.#parseModifier(line, modifier, value) });
     } else if (name === "call") {
-      if (value === null) {
-        this.#lines.push({ kind: "invalid", line, text });
-        this.#error(line, "@call needs a pipeline name.");
-        this.#addStep(line, null);
-      } else {
-        this.#lines.push({ kind: "call", line, name: value });
-        const known = this.#pipelines.has(value);
-        if (!known) this.#error(line, `There's no pipeline called "${value}".`);
-        this.#addStep(line, known ? { kind: "call", name: value } : null);
-      }
+      const known = value !== null && this.#pipelines.has(value);
+      if (value === null) this.#error(line, "@call needs a pipeline name.");
+      else if (!known) this.#error(line, `There's no pipeline called "${value}".`);
+      this.#addStep(line, known ? { kind: "call", name: value } : null);
     } else if (name === "unicode") {
-      this.#lines.push({ kind: "unicode", line, form: value ?? "" });
       const form = UNICODE_FORMS.find((f) => f === value);
       if (form === undefined) this.#error(line, `@unicode needs one of ${UNICODE_FORMS.join(", ")}.`);
       this.#addStep(line, form === undefined ? null : { kind: "unicode", form });
     } else if (name === "lowercase") {
-      this.#lines.push({ kind: "lowercase", line });
       this.#addStep(line, { kind: "lowercase" });
     } else if (name === "syllabify") {
-      if (value === null) {
-        this.#lines.push({ kind: "invalid", line, text });
-        this.#error(line, "@syllabify needs a check name.");
-        this.#addStep(line, null);
-        return;
-      }
-      this.#lines.push({ kind: "syllabify", line, check: value });
-      const check = this.#checks.loaded.get(value);
-      if (!this.#checks.names.has(value)) this.#error(line, `There's no check called "${value}".`);
+      const check = value === null ? undefined : this.#checks.loaded.get(value);
+      if (value === null) this.#error(line, "@syllabify needs a check name.");
+      else if (!this.#checks.names.has(value)) this.#error(line, `There's no check called "${value}".`);
       else if (check !== undefined && check.kind !== "syllable")
         this.#error(line, `"${value}" isn't a syllable check.`);
-      const ok = check !== undefined && check.kind === "syllable";
+      const ok = value !== null && check !== undefined && check.kind === "syllable";
       this.#addStep(line, ok ? { kind: "syllabify", name: value, check } : null);
     } else {
-      this.#lines.push({ kind: "invalid", line, text });
       this.#error(line, name === "" ? "A directive needs a name after @." : `Unknown directive @${name}.`);
       this.#addStep(line, null);
     }
@@ -490,8 +501,7 @@ class PipelineParser {
       this.#error(line, `The column ${rule.from} has "${shown}" more than once, so it can't be the "from" side.`);
       ok = false;
     }
-    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${listToRegex(from.items)}${rule.right === null ? "" : `(?=${rule.right})`}`;
-    const regex = this.#compile(line, pattern, "g");
+    const regex = this.#compileRule(line, rule, listToRegex(from.items));
     if (!ok || regex === null) return null;
     const map = new Map(from.items.map((item, i) => [item, to.items[i]]));
     return { kind: "table", ...rule, regex, map };
@@ -500,7 +510,6 @@ class PipelineParser {
   #parseRule(line: number, text: string) {
     const { rule, error } = splitRule(text);
     if (rule === undefined) {
-      this.#lines.push({ kind: "invalid", line, text });
       this.#error(line, error!);
       this.#addStep(line, null);
       return;
@@ -508,32 +517,23 @@ class PipelineParser {
     const fromColumn = WHOLE_COLUMN_REFERENCE.exec(rule.from);
     const toColumn = WHOLE_COLUMN_REFERENCE.exec(rule.to);
     if (fromColumn !== null && toColumn !== null) {
-      this.#lines.push({ kind: "rule", line, rule, table: true });
       this.#addStep(line, this.#parseTable(line, rule, fromColumn, toColumn));
       return;
     }
-    this.#lines.push({ kind: "rule", line, rule, table: false });
-    const fromRef = WHOLE_GROUP_REFERENCE.exec(rule.from)?.[1];
-    const toRef = WHOLE_GROUP_REFERENCE.exec(rule.to)?.[1];
-    const fromGroup = fromRef === undefined ? undefined : this.#groups.get(fromRef);
-    const toGroup = toRef === undefined ? undefined : this.#groups.get(toRef);
+    const toGroup = WHOLE_GROUP_REFERENCE.exec(rule.to)?.[1];
     let message: string | null = null;
-    if (Array.isArray(fromGroup) && Array.isArray(toGroup)) {
-      message = `Tables are no longer made from list groups. Make a table, and write {table.a} -> {table.b}.`;
-    } else if (toGroup !== undefined) {
+    if (toGroup !== undefined && this.#groups.get(toGroup) !== undefined) {
       message = `Groups aren't expanded in "to".`;
     } else if (toColumn !== null && this.#groups.hasTable(toColumn[1])) {
       message = `Columns aren't expanded in "to", except in a table rule, {table.a} -> {table.b}.`;
     }
     const to = unescapeText(rule.to);
-    if (message === null && to === null) message = badEscape(rule.to);
     if (message !== null || to === null) {
-      this.#error(line, message!);
+      this.#error(line, message ?? badEscape(rule.to));
       this.#addStep(line, null);
       return;
     }
-    const pattern = `${rule.left === null ? "" : `(?<=${rule.left})`}${rule.from}${rule.right === null ? "" : `(?=${rule.right})`}`;
-    const regex = this.#compile(line, pattern, "g");
+    const regex = this.#compileRule(line, rule, rule.from);
     this.#addStep(line, regex === null ? null : { kind: "rule", ...rule, to, regex });
   }
 
@@ -543,10 +543,8 @@ class PipelineParser {
       const line = i + 1;
       const text = raw.trim();
       if (text === "") {
-        this.#lines.push({ kind: "blank", line });
         this.#flushPending("a blank line comes first");
       } else if (text.startsWith("#")) {
-        this.#lines.push({ kind: "comment", line, text: text.slice(1).trim() });
         this.#flushPending("a comment comes first");
       } else if (text.startsWith("@")) {
         this.#parseDirective(line, text);
@@ -555,7 +553,7 @@ class PipelineParser {
       }
     });
     this.#flushPending("the pipeline ends first");
-    return { parsed: { source: lines, lines: this.#lines, steps: this.#steps }, errors: this.#errors };
+    return { parsed: { source: lines, steps: this.#steps }, errors: this.#errors };
   }
 }
 
@@ -739,19 +737,6 @@ function loadCheck(
   errors: PipelineError[],
 ): LoadedCheck | null {
   const error = (message: string) => errors.push({ check: name, message });
-  const expand = (pattern: string): string | null => {
-    const expanded = groups.expand(pattern);
-    for (const e of expanded.errors.filter((e) => !e.nested)) error(e.message);
-    return expanded.errors.length === 0 ? expanded.out : null;
-  };
-  const compile = (source: string, flags = ""): RegExp | null => {
-    try {
-      return new RegExp(source, flags);
-    } catch (err) {
-      error(err instanceof Error ? err.message : String(err));
-      return null;
-    }
-  };
   const before = errors.length;
   if (!PIPELINE_NAME.test(name)) error(`"${name}" isn't a valid check name. Use letters, digits and _.`);
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -773,7 +758,7 @@ function loadCheck(
   let expanded: string | null = null;
   if (pattern !== undefined && typeof pattern !== "string") error(`"${kind}" must be a string.`);
   else if (pattern === "") error(`"${kind}" is empty.`);
-  else if (pattern !== undefined) expanded = expand(pattern);
+  else if (pattern !== undefined) expanded = groups.pattern(pattern, error);
   let regex: RegExp | null = null;
   let splitter: RegExp | null = null;
   let parts: readonly string[] = [];
@@ -781,23 +766,20 @@ function loadCheck(
     const renamed = renameParts(expanded);
     for (const e of renamed.errors) error(e);
     if (renamed.parts.length === 0) error("A syllable regex needs at least one named part, such as (?<vowel>…).");
-    const whole = compile(`^(?:${expanded})$`);
+    const whole = compile(`^(?:${expanded})$`, "", error);
     if (whole !== null && whole.test("")) error("A syllable can't be empty, but this regex matches an empty string.");
     if (errors.length === before) {
-      regex = compile(`^(?:${renamed.copy})+$`);
-      splitter = compile(`${expanded}(?=(?:${renamed.copy})*$)`, "y");
+      regex = compile(`^(?:${renamed.copy})+$`, "", error);
+      splitter = compile(`${expanded}(?=(?:${renamed.copy})*$)`, "y", error);
       parts = renamed.parts;
     }
   } else if (expanded !== null) {
-    regex = compile(kind === "require" ? `^(?:${expanded})$` : expanded);
+    regex = compile(kind === "require" ? `^(?:${expanded})$` : expanded, "", error);
   }
   let exceptRegex: RegExp | null = null;
   if (except !== undefined && typeof except !== "string") error('"except" must be a string.');
   else if (except === "") error('"except" is empty.');
-  else if (except !== undefined) {
-    const exceptExpanded = expand(except);
-    if (exceptExpanded !== null) exceptRegex = compile(exceptExpanded);
-  }
+  else if (except !== undefined) exceptRegex = groups.regex(except, "", error);
   if (errors.length > before || regex === null) return null;
   return {
     input: (input as string | undefined) ?? null,
@@ -1013,13 +995,7 @@ export class PipelineSet {
 
   public groupRegex(name: string): RegExp | null {
     if (this.#groups.get(name) === undefined) return null;
-    const expanded = this.#groups.expand(`{${name}}`);
-    if (expanded.errors.length > 0) return null;
-    try {
-      return new RegExp(expanded.out);
-    } catch {
-      return null;
-    }
+    return this.#groups.regex(`{${name}}`, "", () => undefined);
   }
 
   /** A table, or `null` if there's none by that name or it has errors. */
@@ -1085,10 +1061,8 @@ export class PipelineSet {
   public get flags(): readonly string[] {
     const names = new Set<string>();
     for (const pipeline of this.#pipelines.values()) {
-      for (const line of pipeline.lines) {
-        if (line.kind !== "modifier" || line.name !== "flag" || line.value === null) continue;
-        const name = line.value.replace(/^!/, "");
-        if (FLAG_NAME.test(name)) names.add(name);
+      for (const step of pipeline.steps) {
+        for (const condition of step.conditions) if (condition.kind === "flag") names.add(condition.name);
       }
     }
     return [...names].sort();
@@ -1143,11 +1117,8 @@ export class PipelineSet {
   }
 }
 
-export type EntryPointSource = "declared" | "check" | "unreached";
-
 export interface EntryPoint {
   readonly name: string;
-  readonly sources: readonly EntryPointSource[];
   /** The pipelines it runs through `@call`, directly or not. */
   readonly reach: ReadonlySet<string>;
 }
@@ -1157,34 +1128,25 @@ export interface EntryPoint {
  * then, one at a time, the first pipeline that nothing unreached reaches from outside its own cycle.
  */
 export function entryPoints(set: PipelineSet, declared: readonly string[]): EntryPoint[] {
-  const sources = new Map<string, EntryPointSource[]>();
-  const add = (name: string, source: EntryPointSource) => {
-    if (!set.has(name)) return;
-    const list = sources.get(name) ?? [];
-    if (!list.includes(source)) list.push(source);
-    sources.set(name, list);
-  };
-  for (const name of declared) add(name, "declared");
-  for (const check of set.checks.values()) if (check.input !== null) add(check.input, "check");
-
   const reach = new Map(set.names.map((name) => [name, set.reach(name)]));
+  const points = new Set<string>();
   const reached = new Set<string>();
-  const cover = (name: string) => {
+  const add = (name: string) => {
+    if (!set.has(name)) return;
+    points.add(name);
     reached.add(name);
     for (const r of reach.get(name)!) reached.add(r);
   };
-  for (const name of sources.keys()) cover(name);
+  for (const name of declared) add(name);
+  for (const check of set.checks.values()) if (check.input !== null) add(check.input);
   for (;;) {
     const unreached = set.names.filter((n) => !reached.has(n));
     const root = unreached.find((n) =>
       unreached.every((other) => other === n || !reach.get(other)!.has(n) || reach.get(n)!.has(other)),
     );
     if (root === undefined) break;
-    add(root, "unreached");
-    cover(root);
+    add(root);
   }
 
-  return set.names
-    .filter((n) => sources.has(n))
-    .map((name) => ({ name, sources: sources.get(name)!, reach: reach.get(name)! }));
+  return set.names.filter((n) => points.has(n)).map((name) => ({ name, reach: reach.get(name)! }));
 }
