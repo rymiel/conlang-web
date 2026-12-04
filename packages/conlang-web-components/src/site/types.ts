@@ -149,16 +149,24 @@ export interface PipelineInput {
 
 export type PipelineInputs = Readonly<Record<string, PipelineInput>>;
 
-export interface SiteDefinition {
+export type DeriveFields = (word: ApiWord) => DerivedFields;
+
+/** `deriveFields` may be left out while the language's derived fields are all optional. */
+type DeriveFieldsOption = object extends LangEntryFields
+  ? { readonly deriveFields?: DeriveFields }
+  : { readonly deriveFields: DeriveFields };
+
+export type SiteDefinition = SiteOptions & DeriveFieldsOption;
+
+interface SiteOptions {
   readonly id: LanguageId;
-  readonly deriveFields: (word: ApiWord) => DerivedFields;
   readonly privatePages?: readonly PrivatePage[];
   /** The site's own stats sections, after cwc's syllables and parts. */
   readonly statsSections?: readonly FC[];
   /** The site's inputs for its own stored fields, in the word form. */
   readonly WordForm?: FC<WordFormProps>;
   /** The stored keys `WordForm` edits, which Details leaves out. */
-  readonly wordFormKeys?: readonly (keyof LangWordFields)[];
+  readonly wordFormKeys?: readonly (keyof WordFields)[];
   /** What keeps the draft from saving. */
   readonly draftProblems?: (draft: WordFields) => readonly string[];
   /** Adjusts the draft after its part changes from `from`. */
@@ -166,7 +174,7 @@ export interface SiteDefinition {
   /** Read-only lines in the edit page's header, never on the word page. */
   readonly HeaderDetails?: FC<{ entry: Entry }>;
   /** The site's own fields a new word starts with, from the new page's query. */
-  readonly queryFields?: (query: URLSearchParams) => Partial<LangWordFields>;
+  readonly queryFields?: (query: URLSearchParams) => Partial<WordFields>;
   readonly entryStatus?: (entry: Entry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: Entry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;

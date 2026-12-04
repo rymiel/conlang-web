@@ -1,4 +1,4 @@
-import { ApiBase, LangWordFields } from "../apiTypes";
+import { ApiBase } from "../apiTypes";
 import { prefixSplit } from "../dictionary";
 import { sameFields } from "../util";
 import { MeaningFields, WordFields } from "./types";
@@ -34,7 +34,7 @@ function readMeanings(eng: string | null): MeaningDraft[] {
  * The draft a new word starts with, from the page's query: `lemma`, `part`, `gloss`, and `eng` with one meaning per
  * `;`-separated part, each with an optional `(prefix)`. Without `eng`, it has one empty meaning.
  */
-export function draftFromQuery(query: URLSearchParams, siteFields: Partial<LangWordFields> = {}): NewWordDraft {
+export function draftFromQuery(query: URLSearchParams, siteFields: Partial<WordFields> = {}): NewWordDraft {
   const gloss = query.get("gloss");
   return {
     fields: {

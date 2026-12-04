@@ -1,4 +1,4 @@
-export { type ApiWord, type LangWordFields } from "./apiTypes";
+export { type ApiWord, type DescentLink, type LangWordFields } from "./apiTypes";
 export { type KeyValue } from "./config";
 export { Abbr } from "./components/interlinear";
 export { Phonetic, Pronunciation } from "./components/transcription";
@@ -27,6 +27,7 @@ export { ReverseEntry } from "./site/display";
 export { defineSite } from "./site/define";
 export { shortPartName } from "./config";
 export { LANGUAGES } from "./site/languages";
+export { checkDescent, type DescentCheck, descentLink, descentState, type DescentState } from "./site/lineage";
 export { useRelated } from "./site/related";
 export { type SearchKeyword } from "./site/search";
 export { renderSite } from "./site/render";

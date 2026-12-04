@@ -1,40 +1,51 @@
 import {
+  descentState,
   Entry,
   EntryStatus,
   FormRow,
-  LangWordFields,
   RelatedWordField,
+  WordFields,
   WordFormProps,
 } from "@rymiel/conlang-web-components";
 
-import { Modern } from "./modern";
+import { useEntryPoint } from "./descent";
 
 export function WordForm({ value, onChange, entry }: WordFormProps) {
+  const romanize = useEntryPoint("romanize");
   return <FormRow label="Fengrim word">
     <RelatedWordField
       language="fengrim"
-      field="modern"
       hash={entry.hash}
-      value={value.modern}
-      onChange={(modern) => onChange((d) => ({ ...d, modern }))}
+      value={value.descendants?.fengrim}
+      predicted={romanize(value.lemma)}
+      onChange={(fengrim) => onChange((d) => ({ ...d, descendants: { ...d.descendants, fengrim } }))}
     />
   </FormRow>;
 }
 
-export function queryFields(query: URLSearchParams): Partial<LangWordFields> {
+export function queryFields(query: URLSearchParams): Partial<WordFields> {
   const fid = query.get("fid");
-  return fid === null ? {} : { modern: fid };
+  return fid === null ? {} : { descendants: { fengrim: { word: fid } } };
 }
 
 export function entryStatus(entry: Entry): readonly EntryStatus[] {
-  switch (entry.mod) {
-    case Modern.YES:
-      return [{ icon: "link", intent: "success", title: "linked to modern word", label: "Linked to modern word" }];
-    case Modern.NO:
-      return [{ icon: "unlink", intent: "warning", title: "no modern equivalent", label: "No modern equivalent" }];
-    case Modern.UNKNOWN:
+  switch (descentState(entry.stored, "fengrim")) {
+    case "linked":
+      return [{ icon: "link", intent: "success", title: "linked to Fengrim word", label: "Linked to Fengrim word" }];
+    case "irregular":
       return [
-        { icon: "help", intent: "danger", title: "unknown modern equivalency", label: "Modern equivalency undefined" },
+        {
+          icon: "flow-branch",
+          intent: "primary",
+          title: "irregularly linked to Fengrim word",
+          label: "Linked to Fengrim word, irregularly",
+        },
+      ];
+    case "none":
+      return [{ icon: "unlink", intent: "warning", title: "no Fengrim descendant", label: "No Fengrim descendant" }];
+    case "unknown":
+      return [
+        { icon: "help", intent: "danger", title: "unknown Fengrim descendant", label: "Fengrim descendant unknown" },
       ];
   }
 }

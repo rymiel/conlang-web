@@ -7,6 +7,8 @@ import { ReverseEntry } from "./display";
 import { LANGUAGES } from "./languages";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import {
+  DerivedFields,
+  DeriveFields,
   Entry,
   EntryStatus,
   PipelineInputs,
@@ -48,8 +50,11 @@ function useEntryValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
+/** Only the default while `DeriveFieldsOption` allows leaving it out, so every derived field is optional. */
+const NO_DERIVED_FIELDS: DeriveFields = () => ({}) as DerivedFields;
+
 export function defineSite({
-  deriveFields,
+  deriveFields = NO_DERIVED_FIELDS,
   entryStatus = () => [],
   transcriptionFlags = () => ({}),
   entryPoints = [],

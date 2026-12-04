@@ -1,17 +1,23 @@
 import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { Fragment, ReactNode } from "react";
 
+import { DescentLink } from "../apiTypes";
 import { useData, useSite } from "../site/context";
 import { WordLink } from "../site/display";
-import { Descent, LanguageId } from "../site/languages";
-import { ancestryOf, descendancyOf, findAncestors, findDescendants, linkOf } from "../site/lineage";
+import { Descent, LANGUAGES } from "../site/languages";
+import { ancestryOf, descendancyOf, descentLink, findAncestors, findDescendants } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { AnyEntry, Entry } from "../site/types";
 import { derivedTerms, flattenDerivations, relatedLinkIndex, sharedRoots, useLinkIndex } from "../site/usages";
 import { RichText } from "./richText";
 
-type Relative = readonly [related: RelatedLanguage, entry: AnyEntry];
+interface Relative {
+  readonly descent: Descent;
+  readonly related: RelatedLanguage;
+  readonly entry: AnyEntry;
+  readonly link: DescentLink;
+}
 
 export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" | "meanings"> }) {
   const gloss = entry.meanings.map((m) => m.eng).join("; ");
@@ -21,30 +27,48 @@ export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" |
   </>;
 }
 
-function useRelatives(
-  entry: Entry,
-  relations: (id: LanguageId) => readonly Descent[],
-  side: "ancestor" | "descendant",
-): Relative[] {
+function useRelatives(entry: Entry, side: "ancestor" | "descendant"): Relative[] {
   const { id } = useSite();
   const languages = useData().related;
   const found: Relative[] = [];
-  for (const descent of relations(id)) {
+  for (const descent of side === "ancestor" ? ancestryOf(id) : descendancyOf(id)) {
     const related = languages.get(descent[side]);
     if (related == null) continue;
-    const find = side === "ancestor" ? findAncestors : findDescendants;
-    for (const relative of find(entry, related.entries, descent.field)) {
-      found.push([related, relative]);
+    if (side === "ancestor") {
+      for (const ancestor of findAncestors(entry, related.entries, descent.descendant)) {
+        const link = descentLink(ancestor.stored, descent.descendant);
+        if (link) found.push({ descent, related, entry: ancestor, link });
+      }
+    } else {
+      const link = descentLink(entry.stored, descent.descendant);
+      if (!link) continue;
+      for (const descendant of findDescendants(entry, related.entries, descent.descendant)) {
+        found.push({ descent, related, entry: descendant, link });
+      }
     }
   }
   return found;
 }
 
-function Ancestor({ related, entry }: { related: RelatedLanguage; entry: AnyEntry }) {
+function relativeKey({ related, entry }: Relative): string {
+  return `${related.id}/${entry.hash}`;
+}
+
+/** Notes an irregular link, with the form the sound changes give. */
+function Irregular({ descent, link }: { descent: Descent; link: DescentLink }) {
+  if (link.expected === undefined) return null;
+  return <>
+    {" "}
+    (irregular, expected <i lang={LANGUAGES[descent.descendant].tag}>{link.expected}</i>)
+  </>;
+}
+
+function Ancestor({ relative: { descent, related, entry, link } }: { relative: Relative }) {
   const etymologies = entry.sections.filter((s) => s.title === SectionTitle.ETYMOLOGY);
   return <>
     <p>
-      From {related.language.name} <RelatedWord entry={entry} />.
+      From {related.language.name} <RelatedWord entry={entry} />
+      <Irregular descent={descent} link={link} />.
     </p>
     {etymologies.map((s) => <Blockquote key={s.hash}>
       <RichText text={s.content} on={entry.hash} language={related.id} />
@@ -53,34 +77,35 @@ function Ancestor({ related, entry }: { related: RelatedLanguage; entry: AnyEntr
 }
 
 export function Ancestry({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
-  const ancestors = useRelatives(entry, ancestryOf, "ancestor");
+  const ancestors = useRelatives(entry, "ancestor");
   if (ancestors.length === 0) return null;
   return <>
     {heading}
-    {ancestors.map(([related, a]) => <Ancestor key={`${related.id}/${a.hash}`} related={related} entry={a} />)}
+    {ancestors.map((a) => <Ancestor key={relativeKey(a)} relative={a} />)}
   </>;
 }
 
 export function Descendants({ entry }: { entry: Entry }) {
-  const descendants = useRelatives(entry, descendancyOf, "descendant");
+  const descendants = useRelatives(entry, "descendant");
   if (descendants.length === 0) return null;
   return <>
     <H4>
       Descendants <Icon icon="diagram-tree" size={IconSize.LARGE} />
     </H4>
     <ul>
-      {descendants.map(([related, d]) => <li key={`${related.id}/${d.hash}`}>
-        {related.language.name}: <RelatedWord entry={d} />
+      {descendants.map((d) => <li key={relativeKey(d)}>
+        {d.related.language.name}: <RelatedWord entry={d.entry} />
+        <Irregular descent={d.descent} link={d.link} />
       </li>)}
     </ul>
   </>;
 }
 
 export function InlineDescendants({ entry }: { entry: Entry }) {
-  const descendants = useRelatives(entry, descendancyOf, "descendant");
-  return descendants.map(([related, d]) => <Fragment key={`${related.id}/${d.hash}`}>
+  const descendants = useRelatives(entry, "descendant");
+  return descendants.map((d) => <Fragment key={relativeKey(d)}>
     {" → "}
-    {related.language.name} <RelatedWord entry={d} />
+    {d.related.language.name} <RelatedWord entry={d.entry} />
   </Fragment>);
 }
 
@@ -95,10 +120,10 @@ function useRelatedGroups(entry: Entry): RelatedGroup[] {
     const related = languages.get(descent.ancestor);
     if (related == null) continue;
     const index = relatedLinkIndex(related);
-    for (const ancestor of findAncestors(entry, related.entries, descent.field)) {
+    for (const ancestor of findAncestors(entry, related.entries, descent.descendant)) {
       for (const { root, members } of sharedRoots(index, related.id, ancestor, related.entries)) {
         const words = new Map(
-          members.flatMap((m) => findDescendants(m, entries, descent.field)).map((w) => [w.hash, w] as const),
+          members.flatMap((m) => findDescendants(m, entries, descent.descendant)).map((w) => [w.hash, w] as const),
         );
         words.delete(entry.hash);
         for (const d of derived) words.delete(d.hash);
@@ -143,7 +168,7 @@ function PendingLinkLine({ link }: { link: PendingLink }) {
       {related.language.name} has no word {link.hash}, so the new word won't be linked.
     </Callout>;
   }
-  if (linkOf(entry.stored, link.descent.field) !== undefined) {
+  if (descentLink(entry.stored, link.descent.descendant) !== undefined) {
     return <Callout intent="warning" compact>
       {related.language.name} <RelatedWord entry={entry} /> is already linked, so the new word won't be linked.
     </Callout>;

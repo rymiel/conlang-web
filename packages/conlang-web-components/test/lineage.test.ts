@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { AnyApiWord } from "../src/apiTypes";
 import { Descent } from "../src/site/languages";
-import { ancestryOf, descendancyOf, findAncestors, findDescendants } from "../src/site/lineage";
+import {
+  ancestryOf,
+  checkDescent,
+  descendancyOf,
+  descentState,
+  findAncestors,
+  findDescendants,
+} from "../src/site/lineage";
 
 function word(hash: string, fields: Record<string, unknown> = {}) {
   const stored = { hash, lemma: hash, part: "N", meanings: [], sections: [], ...fields } as unknown as AnyApiWord;
@@ -10,8 +17,8 @@ function word(hash: string, fields: Record<string, unknown> = {}) {
 }
 
 const DESCENT: readonly Descent[] = [
-  { ancestor: "proto-fengrim", descendant: "fengrim", field: "modern" },
-  { ancestor: "fengrim", descendant: "solerian", field: "origin" },
+  { ancestor: "proto-fengrim", descendant: "fengrim" },
+  { ancestor: "fengrim", descendant: "solerian" },
 ];
 
 describe("relations", () => {
@@ -26,32 +33,73 @@ describe("relations", () => {
   });
 });
 
-describe("findAncestors", () => {
-  const ancestors = [word("a", { modern: "x" }), word("b", { modern: null }), word("c"), word("d", { modern: "x" })];
+describe("descentState", () => {
+  it("tells the four states apart", () => {
+    expect(descentState(word("a").stored, "fengrim")).toBe("unknown");
+    expect(descentState(word("a", { descendants: {} }).stored, "fengrim")).toBe("unknown");
+    expect(descentState(word("a", { descendants: { fengrim: null } }).stored, "fengrim")).toBe("none");
+    expect(descentState(word("a", { descendants: { fengrim: { word: "x" } } }).stored, "fengrim")).toBe("linked");
+    const irregular = word("a", { descendants: { fengrim: { word: "x", expected: "tji" } } });
+    expect(descentState(irregular.stored, "fengrim")).toBe("irregular");
+  });
 
-  it("finds every ancestor whose field holds the entry's hash", () => {
-    expect(findAncestors(word("x"), ancestors, "modern").map((a) => a.hash)).toEqual(["a", "d"]);
+  it("reads only the given language", () => {
+    expect(descentState(word("a", { descendants: { fengrim: null } }).stored, "solerian")).toBe("unknown");
+  });
+});
+
+describe("checkDescent", () => {
+  const regular = { word: "x" };
+  const irregular = { word: "x", expected: "tji" };
+
+  it("compares a regular link with the prediction", () => {
+    expect(checkDescent(regular, "tji", "tji")).toBe("regular");
+    expect(checkDescent(regular, "tji", "tjī")).toBe("mismatch");
+  });
+
+  it("compares an irregular link with the prediction it was marked with", () => {
+    expect(checkDescent(irregular, "tji", "tjī")).toBe("irregular");
+    expect(checkDescent(irregular, "tjī", "tjī")).toBe("outdated");
+    expect(checkDescent(irregular, "tja", "tjī")).toBe("moved");
+  });
+
+  it("ignores hyphens", () => {
+    expect(checkDescent(regular, "foo", "-foo")).toBe("regular");
+    expect(checkDescent({ word: "x", expected: "foo" }, "-fo-o", "-fōo")).toBe("irregular");
+  });
+});
+
+describe("findAncestors", () => {
+  const link = (hash: string | null) => ({ descendants: { fengrim: hash === null ? null : { word: hash } } });
+  const ancestors = [word("a", link("x")), word("b", link(null)), word("c"), word("d", link("x"))];
+
+  it("finds every ancestor linked to the entry", () => {
+    expect(findAncestors(word("x"), ancestors, "fengrim").map((a) => a.hash)).toEqual(["a", "d"]);
   });
 
   it("finds nothing for an unlinked entry", () => {
-    expect(findAncestors(word("y"), ancestors, "modern")).toEqual([]);
+    expect(findAncestors(word("y"), ancestors, "fengrim")).toEqual([]);
   });
 
-  it("reads only the given field", () => {
-    expect(findAncestors(word("x"), ancestors, "origin")).toEqual([]);
+  it("reads only the given language", () => {
+    expect(findAncestors(word("x"), ancestors, "solerian")).toEqual([]);
   });
 });
 
 describe("findDescendants", () => {
   const descendants = [word("x"), word("y")];
+  const linked = (fengrim: unknown) => word("a", { descendants: { fengrim } });
 
-  it("finds the descendant the field names", () => {
-    expect(findDescendants(word("a", { modern: "y" }), descendants, "modern").map((d) => d.hash)).toEqual(["y"]);
+  it("finds the linked descendant", () => {
+    expect(findDescendants(linked({ word: "y" }), descendants, "fengrim").map((d) => d.hash)).toEqual(["y"]);
+    expect(findDescendants(linked({ word: "y", expected: "z" }), descendants, "fengrim").map((d) => d.hash)).toEqual([
+      "y",
+    ]);
   });
 
-  it("finds nothing for null, a missing field or an unknown hash", () => {
-    expect(findDescendants(word("a", { modern: null }), descendants, "modern")).toEqual([]);
-    expect(findDescendants(word("a"), descendants, "modern")).toEqual([]);
-    expect(findDescendants(word("a", { modern: "z" }), descendants, "modern")).toEqual([]);
+  it("finds nothing for none, unknown or an unknown hash", () => {
+    expect(findDescendants(linked(null), descendants, "fengrim")).toEqual([]);
+    expect(findDescendants(word("a"), descendants, "fengrim")).toEqual([]);
+    expect(findDescendants(linked({ word: "z" }), descendants, "fengrim")).toEqual([]);
   });
 });

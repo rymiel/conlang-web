@@ -1,9 +1,22 @@
 import { Icon } from "@blueprintjs/core";
-import { AnyEntry, Entry, Meaning, Phonetic, uri, useData, useRelated } from "@rymiel/conlang-web-components";
-import { ReactNode, useMemo } from "react";
+import {
+  AnyEntry,
+  checkDescent,
+  DescentLink,
+  descentLink,
+  descentState,
+  DescentState,
+  Entry,
+  Meaning,
+  Phonetic,
+  uri,
+  useData,
+  useRelated,
+} from "@rymiel/conlang-web-components";
+import { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { Modern, MODERN } from "lang/modern";
+import { FENGRIM, useEntryPoint } from "lang/descent";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
 function Row(props: { [K in RowKey]?: ReactNode }) {
@@ -27,39 +40,32 @@ function meaning(meanings: Meaning[]): string {
   return meanings.map((m) => m.eng).join("; ");
 }
 
-/** Runs one of the site's entry points on each word of a lemma. */
-function useEntryPoint(name: string): (lemma: string) => string {
-  const { config } = useData();
-  return useMemo(() => {
-    const transform = config.transform(name);
-    return (lemma) =>
-      lemma
-        .split(" ")
-        .map((word) => transform(word))
-        .join(" ");
-  }, [config, name]);
-}
-
 function lexeme(word: string): string {
   return word.replaceAll("-", "");
 }
 
-function matchStatus(e: Entry, target: string | undefined, roman: string): ReactNode {
+function matchStatus(link: DescentLink, target: AnyEntry | undefined, predicted: string): ReactNode {
   if (target === undefined) {
-    return <Icon intent="danger" icon="error" size={20} title={`No Fengrim word ${e.modern}`} />;
+    return <Icon intent="danger" icon="error" size={20} title={`No Fengrim word ${link.word}`} />;
   }
-  return target === roman ? (
-    <Icon intent="success" icon="tick" size={20} />
-  ) : (
-    <Icon intent="danger" icon="cross" size={20} />
-  );
+  switch (checkDescent(link, predicted, target.lemma)) {
+    case "regular":
+      return <Icon intent="success" icon="tick" size={20} />;
+    case "mismatch":
+      return <Icon intent="danger" icon="cross" size={20} />;
+    case "irregular":
+      return <Icon intent="primary" icon="flow-branch" size={20} title="Irregular" />;
+    case "outdated":
+      return <Icon intent="warning" icon="warning-sign" size={20} title="Marked irregular, but now regular" />;
+    case "moved":
+      return <Icon intent="danger" icon="cross" size={20} title={`Marked irregular but expected ${link.expected}`} />;
+  }
 }
 
-function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined }) {
+function EntryRow({ from: e, link, to: m }: { from: Entry; link: DescentLink; to: AnyEntry | undefined }) {
   const romanize = useEntryPoint("romanize");
   const fengrim = useEntryPoint("fengrim");
   const r = lexeme(romanize(e.lemma));
-  const t = m && lexeme(m.lemma);
   return <Row
     from={
       <Link to={e.link}>
@@ -68,8 +74,8 @@ function EntryRow({ from: e, to: m }: { from: Entry; to: AnyEntry | undefined })
     }
     to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={r}
-    target={m && <Link to={m.link}>{t}</Link>}
-    status={matchStatus(e, t, r)}
+    target={m && <Link to={m.link}>{lexeme(m.lemma)}</Link>}
+    status={matchStatus(link, m, r)}
     mfrom={meaning(e.meanings)}
     mto={m && meaning(m.meanings)}
   />;
@@ -87,7 +93,7 @@ function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
     }
     to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={roman}
-    target={add ? <Link to={MODERN + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined}
+    target={add ? <Link to={FENGRIM + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined}
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}
     mfrom={meaning(e.meanings)}
   />;
@@ -102,28 +108,21 @@ function EmptyModernEntry({ to: m, status }: { to: AnyEntry; status?: ReactNode 
   />;
 }
 
-const ORDER = [Modern.UNKNOWN, Modern.YES, Modern.NO] as const;
+const ORDER: readonly DescentState[] = ["unknown", "linked", "irregular", "none"];
 function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly AnyEntry[] }) {
+  const state = (e: Entry) => descentState(e.stored, "fengrim");
+  const linked = new Set(proto.map((e) => descentLink(e.stored, "fengrim")?.word));
   return <div className="correspondence">
     {[...proto]
-      .sort((a, b) => ORDER.indexOf(a.mod) - ORDER.indexOf(b.mod))
+      .sort((a, b) => ORDER.indexOf(state(a)) - ORDER.indexOf(state(b)))
       .map((e) => {
-        switch (e.mod) {
-          case Modern.UNKNOWN:
-            return <EmptyProtoEntry key={e.hash} from={e} add />;
-          case Modern.NO:
-            return <EmptyProtoEntry key={e.hash} from={e} />;
-          case Modern.YES:
-            return <EntryRow key={e.hash} from={e} to={modern.find((m) => m.hash === e.modern)} />;
-        }
+        const link = descentLink(e.stored, "fengrim");
+        if (link === undefined) return <EmptyProtoEntry key={e.hash} from={e} add />;
+        if (link === null) return <EmptyProtoEntry key={e.hash} from={e} />;
+        return <EntryRow key={e.hash} from={e} link={link} to={modern.find((m) => m.hash === link.word)} />;
       })}
     {modern.map(
-      (m) =>
-        !proto.some((e) => m.hash === e.modern) && <EmptyModernEntry
-          key={m.hash}
-          to={m}
-          status={<Icon icon="help" size={20} />}
-        />,
+      (m) => !linked.has(m.hash) && <EmptyModernEntry key={m.hash} to={m} status={<Icon icon="help" size={20} />} />,
     )}
   </div>;
 }

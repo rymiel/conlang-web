@@ -1,27 +1,27 @@
-import { Button, Classes, Code, Spinner, SpinnerSize } from "@blueprintjs/core";
+import { Button, Classes, Code, Icon, Spinner, SpinnerSize } from "@blueprintjs/core";
 import { Suspense } from "react";
 
+import { DescentLink } from "../apiTypes";
 import { useData } from "../site/context";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
-import { findAncestors } from "../site/lineage";
+import { checkDescent, comparableForm, findAncestors } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
 import { useLanguageSearch } from "../site/search";
 import { RelatedWord } from "./lineage";
 import { EntrySelect } from "./wordSelect";
 
-/** A link to another language's word: unknown (`undefined`), none (`null`), or the word's hash. */
-type RelatedWordValue = string | null | undefined;
+type LinkValue = DescentLink | null | undefined;
 
 interface RelatedWordFieldProps {
-  /** The language the field links to. */
+  /** The descendant language the field links to. */
   readonly language: LanguageId;
-  /** The stored field that holds the link, to find other words linked to the same one. */
-  readonly field: string;
-  /** The word being edited, left out of those. */
+  /** The word being edited, left out of the other words linked to the same one. */
   readonly hash: string;
-  readonly value: RelatedWordValue;
-  readonly onChange: (value: RelatedWordValue) => void;
+  readonly value: LinkValue;
+  readonly onChange: (value: LinkValue) => void;
+  /** The sound changes' prediction of the linked word's lemma, which the irregular mark keeps. */
+  readonly predicted?: string;
 }
 
 function Picker({ related, onSelect }: { related: RelatedLanguage; onSelect: (hash: string) => void }) {
@@ -32,18 +32,72 @@ function Picker({ related, onSelect }: { related: RelatedLanguage; onSelect: (ha
   </EntrySelect>;
 }
 
-function AlsoLinked({ field, hash, value }: { field: string; hash: string; value: string }) {
+function AlsoLinked({ language, hash, word }: { language: LanguageId; hash: string; word: string }) {
   const { entries } = useData();
-  const others = findAncestors({ hash: value }, entries, field).filter((e) => e.hash !== hash);
+  const others = findAncestors({ hash: word }, entries, language).filter((e) => e.hash !== hash);
   if (others.length === 0) return null;
   return <div className={Classes.TEXT_MUTED}>
     Also linked from <WordLinks entries={others} />
   </div>;
 }
 
-function Field({ language, field, hash, value, onChange }: RelatedWordFieldProps) {
+interface RegularityProps {
+  readonly link: DescentLink;
+  readonly lemma: string;
+  readonly predicted: string;
+  readonly onChange: (value: DescentLink) => void;
+}
+
+function Regularity({ link, lemma, predicted, onChange }: RegularityProps) {
+  const prediction = comparableForm(predicted);
+  const mark = <Button
+    size="small"
+    text="Mark irregular"
+    onClick={() => onChange({ ...link, expected: prediction })}
+  />;
+  const regular = <Button size="small" text="Mark regular" onClick={() => onChange({ word: link.word })} />;
+  switch (checkDescent(link, predicted, lemma)) {
+    case "regular":
+      return <div className={Classes.TEXT_MUTED}>Follows the sound changes.</div>;
+    case "mismatch":
+      return <div className="related-word-check">
+        <Icon icon="cross" intent="danger" />
+        <span>
+          The sound changes give <i>{prediction}</i>.
+        </span>
+        {mark}
+      </div>;
+    case "irregular":
+      return <div className="related-word-check">
+        <Icon icon="flow-branch" intent="primary" />
+        <span>
+          Irregular: the sound changes give <i>{prediction}</i>.
+        </span>
+        {regular}
+      </div>;
+    case "outdated":
+      return <div className="related-word-check">
+        <Icon icon="warning-sign" intent="warning" />
+        <span>
+          Marked irregular, but the sound changes now give <i>{prediction}</i>.
+        </span>
+        {regular}
+      </div>;
+    case "moved":
+      return <div className="related-word-check">
+        <Icon icon="cross" intent="danger" />
+        <span>
+          Expected <i>{link.expected}</i>, but sound changes give <i>{prediction}</i>.
+        </span>
+        <Button size="small" text="Accept" onClick={() => onChange({ ...link, expected: prediction })} />
+        {regular}
+      </div>;
+  }
+}
+
+function Field({ language, hash, value, onChange, predicted }: RelatedWordFieldProps) {
   const related = useRelated(language);
-  const linked = typeof value === "string" ? related?.entries.find((e) => e.hash === value) : undefined;
+  const linked = value ? related?.entries.find((e) => e.hash === value.word) : undefined;
 
   let shown;
   if (value === undefined) {
@@ -53,23 +107,29 @@ function Field({ language, field, hash, value, onChange }: RelatedWordFieldProps
   } else if (linked !== undefined) {
     shown = <RelatedWord entry={linked} />;
   } else if (related === null) {
-    shown = <Code>{value}</Code>;
+    shown = <Code>{value.word}</Code>;
   } else {
-    shown = <span className="missing-link">{value}</span>;
+    shown = <span className="missing-link">{value.word}</span>;
   }
 
   return <>
     <div className="related-word-field">
       <span className="related-word-value">{shown}</span>
-      {related !== null && <Picker related={related} onSelect={onChange} />}
+      {related !== null && <Picker related={related} onSelect={(word) => onChange({ word })} />}
       {value !== null && <Button size="small" text="None" onClick={() => onChange(null)} />}
       {value !== undefined && <Button size="small" text="Clear" onClick={() => onChange(undefined)} />}
     </div>
-    {typeof value === "string" && <AlsoLinked field={field} hash={hash} value={value} />}
+    {value && linked && predicted !== undefined && <Regularity
+      link={value}
+      lemma={linked.lemma}
+      predicted={predicted}
+      onChange={onChange}
+    />}
+    {value && <AlsoLinked language={language} hash={hash} word={value.word} />}
   </>;
 }
 
-/** A field linking a word to a word in another language, picked from that language's dictionary. */
+/** A field linking a word to its word in a descendant language, picked from that language's dictionary. */
 export function RelatedWordField(props: RelatedWordFieldProps) {
   return <Suspense fallback={<Spinner size={SpinnerSize.SMALL} />}>
     <Field {...props} />

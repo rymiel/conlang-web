@@ -4,7 +4,7 @@ import { createApiClient } from "../api";
 import { AnyApiWord, ApiData, clientFields } from "../apiTypes";
 import { useData } from "./context";
 import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
-import { linkOf } from "./lineage";
+import { descentLink } from "./lineage";
 import { showError } from "./toast";
 import { createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import { AnyEntry, LangConfigData } from "./types";
@@ -100,12 +100,13 @@ export async function linkAncestor(descent: Descent, ancestor: string, descendan
   if (word === undefined) {
     throw new Error(`Couldn't link the new word: ${language.name} has no word ${ancestor}`);
   }
-  if (linkOf(word, descent.field) !== undefined) {
+  if (descentLink(word, descent.descendant) !== undefined) {
     throw new Error(
       `Couldn't link the new word: ${language.name} ${displayLemma(language, word.lemma)} is already linked`,
     );
   }
-  await api.lang<AnyApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), [descent.field]: descendant });
+  const descendants = { ...word.descendants, [descent.descendant]: { word: descendant } };
+  await api.lang<AnyApiWord>("/word", "POST", { as: ancestor }, { ...clientFields(word), descendants });
   cache.delete(descent.ancestor);
   changed();
 }

@@ -8,3 +8,10 @@
 .related-word-value {
   margin-right: 6px;
 }
+
+.related-word-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

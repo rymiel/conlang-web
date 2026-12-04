@@ -27,7 +27,6 @@ export function displayLemma(language: LanguageInfo, disp: string): string {
 export interface Descent {
   readonly ancestor: LanguageId;
   readonly descendant: LanguageId;
-  readonly field: string;
 }
 
-export const DESCENT: readonly Descent[] = [{ ancestor: "proto-fengrim", descendant: "fengrim", field: "modern" }];
+export const DESCENT: readonly Descent[] = [{ ancestor: "proto-fengrim", descendant: "fengrim" }];

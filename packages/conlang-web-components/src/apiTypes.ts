@@ -1,3 +1,5 @@
+import { type LanguageId } from "./site/languages";
+
 export interface ApiUser {
   name: string;
 }
@@ -10,12 +12,22 @@ export interface ApiBase {
 
 export interface LangWordFields {}
 
+/** A link to a descendant language's word. `expected` marks it irregular. */
+export interface DescentLink {
+  word: string;
+  expected?: string;
+}
+
+/** Each descendant language's word: a link, `null` for none, or no key for unknown. */
+export type Descendants = { [id in LanguageId]?: DescentLink | null };
+
 /** A stored word of any language, without the current site's own fields. */
 export interface AnyApiWord extends ApiBase {
   lemma: string;
   part: string;
   obsolete?: boolean;
   gloss?: string;
+  descendants?: Descendants;
   meanings: string[];
   sections: string[];
 }
