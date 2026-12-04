@@ -185,8 +185,9 @@ export function SiteMenu({ version }: { version: string | null }) {
       </nav>
       <footer className={Classes.DRAWER_FOOTER}>
         <small>
-          <span className="small-caps">{language}</span> by rymiel, <Build />
-          {version && `, api version ${version}`}
+          <span className="small-caps">{language}</span> by rymiel
+          <br />
+          <Build />{version && `, api version ${version}`}
         </small>
       </footer>
     </Drawer>
