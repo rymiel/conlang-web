@@ -5,16 +5,20 @@ import { scriptMultiUnicode } from "lang/script";
 export interface DisplayWord {
   form: string;
   script: string;
-  phonetic: string;
+  phonemic: string;
+  phonetic: string | undefined;
 }
 
 export function usePopulateDualInfo() {
   const { config: lang } = useData();
-  const phonetic = lang.phonetic ?? lang.phonemic;
 
-  return (word: string, markStress = true) => ({
-    form: word,
-    script: scriptMultiUnicode(word),
-    phonetic: phonetic(word, markStress ? { stress: true } : { nostress: true }),
-  });
+  return (word: string, markStress = true): DisplayWord => {
+    const flags = markStress ? { stress: true } : { nostress: true };
+    return {
+      form: word,
+      script: scriptMultiUnicode(word),
+      phonemic: lang.phonemic(word, flags),
+      phonetic: lang.phonetic?.(word, flags),
+    };
+  };
 }

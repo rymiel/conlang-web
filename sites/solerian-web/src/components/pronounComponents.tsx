@@ -1,5 +1,5 @@
 import { HTMLTable } from "@blueprintjs/core";
-import { Abbr, Phonetic, useData, zip } from "@rymiel/conlang-web-components";
+import { Abbr, Pronunciation, useData, zip } from "@rymiel/conlang-web-components";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
 import { FORM_NAMES, formsFromEntry, InflectableEntry } from "lang/inflection";
@@ -12,7 +12,7 @@ function PronounTableEntry({ word }: { word: DisplayWord }) {
       <span lang="x-sol">{word.script}</span>
     </span>
     <p>
-      <Phonetic>{word.phonetic}</Phonetic>
+      <Pronunciation phonemic={word.phonemic} phonetic={word.phonetic} />
     </p>
   </td>;
 }
