@@ -13,7 +13,6 @@ import ReversePage from "../pages/ReversePage";
 import StatsPage from "../pages/StatsPage";
 import TranslationsPage from "../pages/TranslationsPage";
 import UsagesPage from "../pages/UsagesPage";
-import ValidationPage from "../pages/ValidationPage";
 import WordPage from "../pages/WordPage";
 import { RouteHandle } from "./types";
 
@@ -101,13 +100,6 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     path: "/stats",
     handle: { title: "Stats" } satisfies RouteHandle,
     element: <StatsPage />,
-  },
-  {
-    path: "/validate",
-    handle: { title: "Validate" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <ValidationPage />
-    </UserOnly>,
   },
   {
     path: "/pipelines",

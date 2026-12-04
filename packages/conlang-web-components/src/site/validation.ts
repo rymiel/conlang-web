@@ -1,42 +1,42 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
-import { CheckFailure } from "../lang/pipeline/checks";
-import { PipelineSet } from "../lang/pipeline/set";
 import { hasLetter, phraseWords } from "../lang/word";
 import { useData, useSite } from "./context";
-import { BasicWord, ValidationCandidate, ValidationFailure } from "./types";
+import { BasicWord, LangConfigData, Site, ValidationCandidate } from "./types";
 
-export type CheckResult = readonly [candidate: ValidationCandidate, failure: CheckFailure];
-
-export type Validate = (candidates: readonly ValidationCandidate[]) => ValidationFailure[];
-
-export function runChecks(set: PipelineSet, candidates: readonly ValidationCandidate[]): CheckResult[] {
-  return candidates.flatMap((c) => {
-    const failures = new Map<string, CheckFailure>();
-    for (const word of phraseWords(c.word).filter(hasLetter)) {
-      for (const f of set.check(word)) if (!failures.has(f.check)) failures.set(f.check, f);
-    }
-    return [...failures.values()].map((f) => [c, f] as const);
-  });
+export interface Failure {
+  readonly candidate: ValidationCandidate;
+  readonly message: string;
+  /** The check that failed, or `null` for one of the site's own rules. */
+  readonly check: string | null;
 }
 
-export function useValidate(): Validate {
-  const { validateLocal } = useSite();
-  const { config } = useData();
-
-  return useCallback(
-    (candidates) => {
-      const checks = runChecks(config.pipelines, candidates).map(([c, f]) => [c, f.message] as const);
-      return [...validateLocal(candidates, config), ...checks];
-    },
-    [validateLocal, config],
-  );
+/** What fails the pipelines' checks and the site's own rules, each candidate's failures together. */
+export function validate(
+  candidates: readonly ValidationCandidate[],
+  lang: LangConfigData,
+  validateLocal: Site["validateLocal"],
+): Failure[] {
+  const local = validateLocal(candidates, lang).map(([candidate, message]) => ({ candidate, message, check: null }));
+  const checks = candidates.flatMap((candidate) => {
+    const failures = new Map<string, Failure>();
+    for (const word of phraseWords(candidate.word).filter(hasLetter)) {
+      for (const { check, message } of lang.pipelines.check(word)) {
+        if (!failures.has(check)) failures.set(check, { candidate, message, check });
+      }
+    }
+    return [...failures.values()];
+  });
+  const order = new Map(candidates.map((c, i) => [c.key, i]));
+  return [...local, ...checks].sort((a, b) => order.get(a.candidate.key)! - order.get(b.candidate.key)!);
 }
 
 export function useWordValidity(lemma: string, part?: string): readonly string[] {
-  const validate = useValidate();
+  const { validateLocal } = useSite();
+  const { config } = useData();
   return useMemo(() => {
     const entry: BasicWord | undefined = part === undefined ? undefined : { lemma, part };
-    return validate([{ key: lemma, label: `"${lemma}"`, word: lemma, entry }]).map(([, reason]) => reason);
-  }, [validate, lemma, part]);
+    const candidate = { key: lemma, label: `"${lemma}"`, word: lemma, entry };
+    return validate([candidate], config, validateLocal).map((f) => f.message);
+  }, [validateLocal, config, lemma, part]);
 }

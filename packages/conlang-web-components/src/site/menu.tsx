@@ -71,7 +71,6 @@ function PublicItems({ close }: { close: () => void }) {
 function PrivateItems({ close }: { close: () => void }) {
   const { privatePages } = useSite();
   const links: RouteLink[] = [
-    { to: "/validate", text: "Validate", icon: "tick-circle" },
     ...privatePages.map(({ path, title, icon }) => ({ to: path, text: title, icon })),
     { to: "/pipelines", text: "Pipelines", icon: "flow-linear" },
     { to: "/generate", text: "Generate", icon: "random" },

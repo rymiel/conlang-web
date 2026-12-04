@@ -273,7 +273,7 @@ function Content({ saved }: { saved: Config }) {
               generation={generation}
               setChecks={(checks) => setDraft((d) => ({ ...d, checks }))}
             />
-            <ChecksPanel set={set} />
+            <ChecksPanel draft={draft} set={set} />
           </div>
         ) : section === "tables" ? (
           <TablesEditor

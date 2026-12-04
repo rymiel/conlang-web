@@ -5,8 +5,8 @@ import { Link } from "react-router-dom";
 import { CHECK_KINDS, CheckKind } from "../../lang/pipeline/checks";
 import { PIPELINE_NAME, PipelineCheck, PipelineError, PipelinesConfig } from "../../lang/pipeline/config";
 import { PipelineSet } from "../../lang/pipeline/set";
-import { useSite } from "../../site/context";
-import { CheckResult, runChecks } from "../../site/validation";
+import { useData, useSite } from "../../site/context";
+import { Failure, validate } from "../../site/validation";
 import { plural } from "../../util";
 import { MoreRows, NameCheck, nameCheck, NameInput, NewName, PAGE_ROWS, renameKey, withoutKey } from "./shared";
 
@@ -134,31 +134,32 @@ export function ChecksEditor({ checks, errors, pipelines, setChecks, generation 
   </div>;
 }
 
-export function ChecksPanel({ set }: { set: PipelineSet }) {
-  const { useValidationCandidates } = useSite();
+interface ChecksPanelProps {
+  draft: PipelinesConfig;
+  set: PipelineSet;
+}
+/** Runs the draft's checks and the site's own rules on every word. */
+export function ChecksPanel({ draft, set }: ChecksPanelProps) {
+  const { useValidationCandidates, validateLocal, transformConfig } = useSite();
+  const { config } = useData();
   const candidates = useValidationCandidates();
-  const [result, setResult] = useState<{ set: PipelineSet; failures: readonly CheckResult[] } | null>(null);
+  const [result, setResult] = useState<{ set: PipelineSet; failures: readonly Failure[] } | null>(null);
   const [limit, setLimit] = useState(PAGE_ROWS);
-  const blocked =
-    set.errors.length > 0
-      ? `Fix ${plural(set.errors.length, "error")} to run the checks.`
-      : set.checks.size === 0
-        ? "There are no checks to run."
-        : null;
+  const words = plural(candidates.length, "word");
 
   let footer = null;
   if (result !== null && result.failures.length === 0) {
-    footer = <NonIdealState icon="tick-circle" title="All words passed the checks" />;
+    footer = <NonIdealState icon="tick-circle" title={`All ${words} passed`} />;
   } else if (result !== null) {
-    const failed = new Set(result.failures.map(([c]) => c.key)).size;
+    const failed = new Set(result.failures.map((f) => f.candidate.key)).size;
     footer = <>
       <p className="pipeline-summary">
-        {failed} of {plural(candidates.length, "entry", "entries")} failed.
+        {failed} of {words} failed.
       </p>
       <ul className="pipeline-check-failures">
-        {result.failures.slice(0, limit).map(([c, f], i) => <li key={i}>
-          {c.link === undefined ? c.label : <Link to={c.link}>{c.label}</Link>}: {f.message}{" "}
-          <span className={Classes.TEXT_MUTED}>({f.check})</span>
+        {result.failures.slice(0, limit).map(({ candidate: c, message, check }, i) => <li key={i}>
+          {c.link === undefined ? c.label : <Link to={c.link}>{c.label}</Link>}: {message}
+          {check !== null && <span className={Classes.TEXT_MUTED}> ({check})</span>}
         </li>)}
       </ul>
       <MoreRows
@@ -173,15 +174,18 @@ export function ChecksPanel({ set }: { set: PipelineSet }) {
   return <div className="pipeline-output">
     <Button
       intent="success"
-      text={`Run checks (${plural(candidates.length, "entry", "entries")})`}
+      text={`Run checks (${words})`}
       fill
-      disabled={blocked !== null}
+      disabled={set.errors.length > 0}
       onClick={() => {
+        const lang = transformConfig({ ...config.config, pipelines: draft });
         setLimit(PAGE_ROWS);
-        setResult({ set, failures: runChecks(set, candidates) });
+        setResult({ set, failures: validate(candidates, lang, validateLocal) });
       }}
     />
-    {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
+    {set.errors.length > 0 && <p className={Classes.TEXT_MUTED}>
+      Fix {plural(set.errors.length, "error")} to run the checks.
+    </p>}
     {result !== null && result.set !== set && <p className={Classes.TEXT_MUTED}>
       The pipelines or checks have changed since this run.
     </p>}
