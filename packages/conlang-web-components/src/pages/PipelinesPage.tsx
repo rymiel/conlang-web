@@ -1,5 +1,6 @@
-import { Alert, Button, Callout, Classes, Divider, FormGroup, HTMLSelect, Icon, Tag } from "@blueprintjs/core";
+import { Alert, Button, Callout, Classes, Code, Divider, FormGroup, HTMLSelect, Icon, Tag } from "@blueprintjs/core";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { useDiscardGuard } from "../components/editSession";
 import PendingFieldset from "../components/PendingFieldset";
@@ -18,12 +19,26 @@ import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
 import { showSuccess } from "../site/toast";
 import { Entry, PipelineInputs } from "../site/types";
-import { plural, sameFields } from "../util";
+import { plural, sameFields, uri } from "../util";
 
 type Config = Required<PipelinesConfig>;
 
 /** What the main area shows: one of the shared parts of the key, or a pipeline. */
 type View = "groups" | "tables" | "checks" | { readonly pipeline: string };
+
+/** `/pipelines` shows the groups; the other parts are under `-`. */
+function viewPath(view: View): string {
+  if (view === "groups") return "/pipelines";
+  if (typeof view === "string") return `/pipelines/-/${view}`;
+  return uri`/pipelines/${view.pipeline}`;
+}
+
+function pathView(path: string): View {
+  if (path === "") return "groups";
+  if (path === "-/tables") return "tables";
+  if (path === "-/checks") return "checks";
+  return { pipeline: path };
+}
 
 function sameConfig(a: Config, b: Config): boolean {
   return (
@@ -65,11 +80,24 @@ function useSettled<T>(value: T, delay: number): T {
 }
 
 function Content({ saved }: { saved: Config }) {
+  const path = useParams()["*"] ?? "";
+  const navigate = useNavigate();
+  // The router commits a navigation in a later render than the draft change that goes with it, such as a rename, so a
+  // move shows its view at once, and the view follows the URL whenever the URL changes.
+  const [shown, setShown] = useState(() => ({ path, view: pathView(path) }));
+  if (shown.path !== path) setShown({ path, view: pathView(path) });
+  const view = shown.view;
+  const setView = useCallback(
+    (v: View) => {
+      setShown({ path, view: v });
+      navigate(viewPath(v), { replace: true, preventScrollReset: true });
+    },
+    [navigate, path],
+  );
   const [draft, setDraft] = useState(saved);
   const [base, setBase] = useState(saved);
   const [savedElsewhere, setSavedElsewhere] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const [view, setView] = useState<View>("groups");
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
@@ -94,7 +122,7 @@ function Content({ saved }: { saved: Config }) {
   }
 
   const dirty = !sameConfig(draft, saved);
-  const { setDirty, dialog } = useDiscardGuard();
+  const { setDirty, dialog } = useDiscardGuard("/pipelines");
   useEffect(() => setDirty(dirty ? "the pipelines" : null), [dirty, setDirty]);
 
   const set = useMemo(() => new PipelineSet(draft), [draft]);
@@ -142,7 +170,7 @@ function Content({ saved }: { saved: Config }) {
 
   const selectPipeline = useCallback(
     (name: string) => previewSet.has(name) && setView({ pipeline: name }),
-    [previewSet],
+    [previewSet, setView],
   );
   const setCaller = useCallback(
     (value: string) =>
@@ -185,6 +213,7 @@ function Content({ saved }: { saved: Config }) {
     setSavedElsewhere(false);
     setDraft(saved);
     setGeneration((g) => g + 1);
+    if (current !== null && !(current in saved.pipelines)) setView("groups");
   };
 
   const save = () =>
@@ -264,6 +293,14 @@ function Content({ saved }: { saved: Config }) {
         <NewName check={pipelineCheck} placeholder="New pipeline" onCreate={createPipeline} />
       </aside>
       <div className="pipelines-main">
+        {typeof view === "object" && current === null && <Callout
+          intent="warning"
+          compact
+          className="pipelines-unknown"
+        >
+          <Code>{path}</Code> not found!{" "}
+          <Button size="small" variant="minimal" text="Dismiss" onClick={() => setView("groups")} />
+        </Callout>}
         {section === "checks" ? (
           <div className="pipeline-workspace">
             <ChecksEditor

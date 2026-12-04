@@ -46,6 +46,10 @@
   font-size: 0.85em;
 }
 
+.pipelines-unknown {
+  margin-bottom: 1rem;
+}
+
 .pipeline-workspace {
   display: flex;
   flex-wrap: wrap;

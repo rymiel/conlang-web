@@ -65,8 +65,11 @@ export function formKeys({ onSave, onCancel }: { onSave?: () => void; onCancel?:
   };
 }
 
-/** Asks before leaving the page while `setDirty` has been called with a non-null value. */
-export function useDiscardGuard(): { setDirty: (label: string | null) => void; dialog: ReactNode } {
+/**
+ * Asks before leaving the page while `setDirty` has been called with a non-null value. With `within`, moving to another
+ * path under it doesn't ask.
+ */
+export function useDiscardGuard(within?: string): { setDirty: (label: string | null) => void; dialog: ReactNode } {
   // The ref is what the blocker reads, so a save can clear it right before navigating. The state is for the dialog.
   const dirty = useRef<string | null>(null);
   const [label, setLabel] = useState("");
@@ -78,8 +81,11 @@ export function useDiscardGuard(): { setDirty: (label: string | null) => void; d
 
   const shouldBlock = useCallback<BlockerFunction>(
     ({ currentLocation: from, nextLocation: to }) =>
-      dirty.current !== null && (from.pathname !== to.pathname || from.search !== to.search),
-    [],
+      dirty.current !== null &&
+      (within === undefined
+        ? from.pathname !== to.pathname || from.search !== to.search
+        : to.pathname !== within && !to.pathname.startsWith(`${within}/`)),
+    [within],
   );
   const blocker = useBlocker(shouldBlock);
 

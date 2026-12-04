@@ -102,7 +102,7 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     element: <StatsPage />,
   },
   {
-    path: "/pipelines",
+    path: "/pipelines/*",
     handle: { title: "Pipelines" } satisfies RouteHandle,
     element: <UserOnly error>{pipelinesPage}</UserOnly>,
   },
