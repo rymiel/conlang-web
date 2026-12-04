@@ -1,4 +1,5 @@
 import { plural } from "../../util";
+import { hasLetter, sentencePhrases } from "../word";
 import { CallRecord, Flags, Trace, TraceStep } from "./run";
 import { PipelineSet } from "./set";
 
@@ -49,7 +50,9 @@ export interface WordRun {
   readonly error: Error | null;
 }
 
+/** A word with no letters isn't run. */
 function runWord(set: PipelineSet, name: string, word: string, flags: Flags): WordRun {
+  if (!hasLetter(word)) return { word, trace: null, end: word, error: null };
   try {
     const trace = set.trace(name, word, flags);
     return { word, trace, end: trace.result, error: null };
@@ -60,23 +63,37 @@ function runWord(set: PipelineSet, name: string, word: string, flags: Flags): Wo
 
 export interface PhraseRun {
   readonly pipeline: string;
+  readonly phrases: readonly (readonly WordRun[])[];
   readonly runs: readonly WordRun[];
   readonly end: string | null;
   readonly changes: number;
 }
 
-function phraseWords(phrase: string): string[] {
-  return phrase.split(" ").filter((w) => w !== "");
+function joinPhrases(phrases: readonly (readonly string[])[]): string {
+  return phrases.map((words) => words.join(" ")).join(" | ");
+}
+
+export function shownResult(run: PhraseRun): string {
+  return joinPhrases(run.phrases.map((words) => words.map((w) => w.end ?? "?")));
+}
+
+function phraseRun(pipeline: string, phrases: readonly (readonly WordRun[])[]): PhraseRun {
+  const runs = phrases.flat();
+  const run = {
+    pipeline,
+    phrases,
+    runs,
+    end: null,
+    changes: runs.reduce((n, r) => n + (r.trace?.steps.length ?? 0), 0),
+  };
+  return { ...run, end: runs.some((r) => r.end === null) ? null : shownResult(run) };
 }
 
 export function runPhrase(set: PipelineSet, name: string, phrase: string, flags: Flags): PhraseRun {
-  const runs = phraseWords(phrase).map((w) => runWord(set, name, w, flags));
-  return {
-    pipeline: name,
-    runs,
-    end: runs.some((r) => r.end === null) ? null : runs.map((r) => r.end).join(" "),
-    changes: runs.reduce((n, r) => n + (r.trace?.steps.length ?? 0), 0),
-  };
+  return phraseRun(
+    name,
+    sentencePhrases(phrase).map((words) => words.map((w) => runWord(set, name, w, flags))),
+  );
 }
 
 function leafResults(steps: readonly TraceStep[]): string[] {
@@ -111,25 +128,29 @@ export interface ResultRow {
 }
 
 function callRun(name: string, call: CallRecord): PhraseRun {
-  const run = { word: call.input, trace: { result: call.output, steps: call.steps }, end: call.output, error: null };
-  return { pipeline: name, runs: [run], end: call.output, changes: call.steps.length };
+  return phraseRun(name, [
+    [{ word: call.input, trace: { result: call.output, steps: call.steps }, end: call.output, error: null }],
+  ]);
 }
 
 export function runRow(set: PipelineSet, name: string, caller: string | null, row: InputRow, flags: Flags): ResultRow {
   const { key, text } = row;
   if (caller === null) return { key, word: text, subs: [{ kind: "run", run: runPhrase(set, name, text, flags) }] };
   const subs: SubRow[] = [];
-  const ends: string[] = [];
+  let ends: string[][];
   try {
-    for (const word of phraseWords(text)) {
-      const run = set.calls(caller, name, word, flags);
-      ends.push(run.result);
-      subs.push(...run.calls.map((c) => ({ kind: "run" as const, run: callRun(name, c) })));
-    }
+    ends = sentencePhrases(text).map((words) =>
+      words.map((word) => {
+        if (!hasLetter(word)) return word;
+        const run = set.calls(caller, name, word, flags);
+        subs.push(...run.calls.map((c) => ({ kind: "run" as const, run: callRun(name, c) })));
+        return run.result;
+      }),
+    );
   } catch {
     return { key, word: text, subs: [{ kind: "callerError", run: runPhrase(set, caller, text, flags) }], end: null };
   }
-  return { key, word: text, subs: subs.length === 0 ? [{ kind: "notCalled" }] : subs, end: ends.join(" ") };
+  return { key, word: text, subs: subs.length === 0 ? [{ kind: "notCalled" }] : subs, end: joinPhrases(ends) };
 }
 
 type RowsFor = (caller: string | null) => readonly ResultRow[] | null;

@@ -25,12 +25,13 @@ type Config = Required<PipelinesConfig>;
 /** What the main area shows: one of the shared parts of the key, or a pipeline. */
 type View = "groups" | "tables" | "checks" | { readonly pipeline: string };
 
-function sameSource(a: Config, b: Config): boolean {
-  return sameFields(a.groups, b.groups) && sameFields(a.tables, b.tables) && sameFields(a.pipelines, b.pipelines);
-}
-
 function sameConfig(a: Config, b: Config): boolean {
-  return sameSource(a, b) && sameFields(a.checks, b.checks);
+  return (
+    sameFields(a.groups, b.groups) &&
+    sameFields(a.tables, b.tables) &&
+    sameFields(a.pipelines, b.pipelines) &&
+    sameFields(a.checks, b.checks)
+  );
 }
 
 function buildDefaultPipelineInputs(entries: readonly Entry[]): PipelineInputs {
@@ -65,6 +66,8 @@ function useSettled<T>(value: T, delay: number): T {
 
 function Content({ saved }: { saved: Config }) {
   const [draft, setDraft] = useState(saved);
+  const [base, setBase] = useState(saved);
+  const [savedElsewhere, setSavedElsewhere] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [view, setView] = useState<View>("groups");
   const [confirmForget, setConfirmForget] = useState(false);
@@ -77,6 +80,18 @@ function Content({ saved }: { saved: Config }) {
   const { refresh, entries } = useData();
   const { api, entryPoints: declared, usePipelineInputs } = useSite();
   const sitePipelineInputs = usePipelineInputs();
+
+  if (base !== saved) {
+    setBase(saved);
+    if (!sameConfig(base, saved)) {
+      const untouched = sameConfig(draft, base);
+      if (untouched) {
+        setDraft(saved);
+        setGeneration((g) => g + 1);
+      }
+      setSavedElsewhere(!untouched && !sameConfig(draft, saved));
+    }
+  }
 
   const dirty = !sameConfig(draft, saved);
   const { setDirty, dialog } = useDiscardGuard();
@@ -136,7 +151,7 @@ function Content({ saved }: { saved: Config }) {
   );
 
   const comparison = ((): { savedSet: PipelineSet | null; note: string | null } => {
-    if (current === null || sameSource(saved, preview.draft)) return { savedSet: null, note: null };
+    if (current === null || sameConfig(saved, preview.draft)) return { savedSet: null, note: null };
     const missing = [current, ...(caller === null ? [] : [caller])].find((n) => !savedSet.has(n));
     if (missing !== undefined) {
       return { savedSet: null, note: `Not comparing with the saved pipelines, which have no ${missing}.` };
@@ -155,16 +170,8 @@ function Content({ saved }: { saved: Config }) {
   };
 
   const renamePipeline = (from: string, to: string) => {
-    setDraft((d) => ({
-      ...d,
-      pipelines: renameKey(d.pipelines, from, to),
-      checks: Object.fromEntries(
-        Object.entries(d.checks).map(([k, c]) => [k, c.input === from ? { ...c, input: to } : c]),
-      ),
-    }));
-    setChosenCallers((s) =>
-      Object.fromEntries(Object.entries(s).map(([k, v]) => [k === from ? to : k, v === from ? to : v])),
-    );
+    setDraft((d) => ({ ...d, pipelines: renameKey(d.pipelines, from, to) }));
+    setChosenCallers((s) => renameKey(s, from, to));
     setView({ pipeline: to });
   };
 
@@ -175,6 +182,7 @@ function Content({ saved }: { saved: Config }) {
 
   const forget = () => {
     setConfirmForget(false);
+    setSavedElsewhere(false);
     setDraft(saved);
     setGeneration((g) => g + 1);
   };
@@ -201,6 +209,9 @@ function Content({ saved }: { saved: Config }) {
         {dirty && set.errors.length > 0 && <p className="pipelines-save-blocked">
           Fix {plural(set.errors.length, "error")} to save.
         </p>}
+        {dirty && savedElsewhere && <Callout intent="warning" icon="warning-sign" className="pipelines-saved-elsewhere">
+          Conflict between edits. Config has been modified since editing started.
+        </Callout>}
         <Button
           text="Forget changes"
           icon="trash"
@@ -302,7 +313,7 @@ function Content({ saved }: { saved: Config }) {
                 </FormGroup>
                 <FlagsBar
                   flags={flags}
-                  flagNames={previewSet.flags}
+                  flagNames={previewSet.flags(caller ?? current)}
                   setFlag={(name, on) => setFlags((f) => (on ? { ...f, [name]: true } : withoutKey(f, name)))}
                 />
               </div>

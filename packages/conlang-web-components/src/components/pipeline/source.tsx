@@ -1,4 +1,4 @@
-import { Alert, Button, Code } from "@blueprintjs/core";
+import { Button } from "@blueprintjs/core";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Annotation, EditorState, RangeSet, StateEffect, StateField, Text } from "@codemirror/state";
 import {
@@ -243,33 +243,14 @@ interface PipelineEditorProps {
 }
 export function PipelineEditor(props: PipelineEditorProps) {
   const { name, source, errors, check, setSource, onRename, onDelete, onCall } = props;
-  const [confirming, setConfirming] = useState(false);
   const general = errors.filter((e) => e.line === undefined);
 
   return <div className="pipeline-editor">
     <div className="pipeline-editor-header">
       <NameInput key={name} name={name} check={check} onRename={onRename} />
-      <Button icon="trash" intent="danger" text="Delete pipeline" onClick={() => setConfirming(true)} />
+      <Button icon="trash" intent="danger" text="Delete pipeline" onClick={onDelete} />
     </div>
     {general.length > 0 && <ErrorList errors={general} />}
     <PipelineSource value={source} errors={errors} onChange={setSource} onCall={onCall} />
-    <Alert
-      isOpen={confirming}
-      intent="danger"
-      icon="trash"
-      confirmButtonText="Delete"
-      cancelButtonText="Cancel"
-      canEscapeKeyCancel
-      canOutsideClickCancel
-      onCancel={() => setConfirming(false)}
-      onConfirm={() => {
-        setConfirming(false);
-        onDelete();
-      }}
-    >
-      <p>
-        Delete the pipeline <Code>{name}</Code>? Until you save, <i>Forget changes</i> brings it back.
-      </p>
-    </Alert>
   </div>;
 }

@@ -1,7 +1,7 @@
 import { Button, Callout, Checkbox, Classes, H4, InputGroup } from "@blueprintjs/core";
 import { Fragment, memo, ReactNode } from "react";
 
-import { phraseKey, PhraseRun, runPhrase, wordKey, WordRun } from "../../lang/pipeline/preview";
+import { phraseKey, PhraseRun, runPhrase, shownResult, wordKey, WordRun } from "../../lang/pipeline/preview";
 import { Flags, PipelineRunError, StackFrame, TraceStep } from "../../lang/pipeline/run";
 import { PipelineSet } from "../../lang/pipeline/set";
 import { HighlightedLine } from "./source";
@@ -65,6 +65,7 @@ function WordTrace({ run, set, note, onCall }: WordTraceProps) {
       <div className="pipeline-trace">
         {trace !== null && <TraceRows steps={trace.steps} set={set} depth={0} onCall={onCall} />}
         {trace !== null && trace.steps.length === 0 && <TraceNote label="no changes" />}
+        {trace === null && <TraceNote label="not a word" />}
       </div>
     )}
   </div>;
@@ -146,8 +147,6 @@ export const TryPanel = memo(function TryPanel(props: TryPanelProps) {
   const { set, savedSet, name, runnable, blocked, input, setInput, flags, onCall } = props;
   const phrase = runnable ? runPhrase(set, name, input, flags) : null;
   const saved = phrase === null || savedSet === null ? null : runPhrase(savedSet, name, input, flags);
-  const runs = phrase?.runs ?? [];
-  const end = runs.map((r) => r.end ?? "?").join(" ");
 
   const traces = (phrase: PhraseRun) => {
     if (saved !== null && savedSet !== null) {
@@ -177,12 +176,12 @@ export const TryPanel = memo(function TryPanel(props: TryPanelProps) {
       }
     />
     {blocked !== null && <p className={Classes.TEXT_MUTED}>{blocked}</p>}
-    {runs.length > 1 && <p className="pipeline-try-result">
-      {input.trim()} → <b>{end}</b>
+    {phrase !== null && phrase.runs.length > 1 && <p className="pipeline-try-result">
+      {input.trim()} → <b>{shownResult(phrase)}</b>
       {saved !== null && phraseKey(saved) !== phraseKey(phrase) && <span
         className={`pipeline-try-note ${Classes.TEXT_MUTED}`}
       >
-        saved: {saved.runs.map((r) => r.end ?? "?").join(" ")}
+        saved: {shownResult(saved)}
       </span>}
     </p>}
     {phrase !== null && traces(phrase)}

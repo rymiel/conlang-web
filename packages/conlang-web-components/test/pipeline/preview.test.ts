@@ -141,6 +141,22 @@ describe("running a phrase", () => {
     expect([run.end, run.changes]).toEqual(["bb xb", 2]);
   });
 
+  it("splits words as the sites do, and joins phrases with a bar", () => {
+    const run = runPhrase(load(SAVED), "inner", "-aa_xa, ba-", {});
+    expect(run.runs.map((r) => r.word)).toEqual(["aa", "xa", "ba"]);
+    expect(run.end).toBe("bb xb | bb");
+  });
+
+  it("keeps a word with no letters without running it", () => {
+    const run = runPhrase(load(SAVED), "inner", "a / a", {});
+    expect(run.runs.map((r) => [r.word, r.end, r.trace === null])).toEqual([
+      ["a", "b", false],
+      ["/", "/", true],
+      ["a", "b", false],
+    ]);
+    expect([run.end, run.changes]).toEqual(["b / b", 2]);
+  });
+
   it("has no result when a word fails", () => {
     const run = runPhrase(load(SAVED), "loop", "a", {});
     expect(run.end).toBeNull();
@@ -164,6 +180,12 @@ describe("result rows", () => {
       ["run", "bb", "bb", 0],
     ]);
     expect(result.end).toBe("bb");
+  });
+
+  it("split words as the sites do, calling the caller on each word with letters", () => {
+    const result = runRow(load(SAVED), "inner", "twice", { key: "k", text: "-a / a, a" }, {});
+    expect(subs(result).map((s) => s[1])).toEqual(["a", "b", "a", "b", "a", "b"]);
+    expect(result.end).toBe("b / b | b");
   });
 
   it("say so when the caller doesn't call the step", () => {
@@ -254,12 +276,10 @@ describe("comparison summaries", () => {
 });
 
 describe("sub-rows", () => {
-  const phrase = (word: string, changes: number, end: string | null = word): PhraseRun => ({
-    pipeline: "p",
-    runs: [{ word, trace: null, end, error: null }],
-    end,
-    changes,
-  });
+  const phrase = (word: string, changes: number, end: string | null = word): PhraseRun => {
+    const runs = [{ word, trace: null, end, error: null }];
+    return { pipeline: "p", phrases: [runs], runs, end, changes };
+  };
   const run = (word: string, changes: number, end: string | null = word): SubRow => ({
     kind: "run",
     run: phrase(word, changes, end),

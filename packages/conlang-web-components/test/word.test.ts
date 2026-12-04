@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasLetter, phraseConvert, phraseWords, sentenceConvert } from "../src/lang/word";
+import { hasLetter, phraseConvert, phraseWords, sentenceConvert, sentencePhrases } from "../src/lang/word";
 
 const upper = (word: string) => word.toUpperCase();
 const tagged = (word: string) => `${word}˥`;
@@ -51,6 +51,13 @@ describe("phraseWords", () => {
 describe("phraseConvert", () => {
   it("converts each word", () => {
     expect(phraseConvert("-ab cd-", upper)).toEqual(["AB", "CD"]);
+  });
+});
+
+describe("sentencePhrases", () => {
+  it("splits a sentence into phrases of words, leaving out empty ones", () => {
+    expect(sentencePhrases("-ab cd_ef, gh. ")).toEqual([["ab", "cd", "ef"], ["gh"]]);
+    expect(sentencePhrases(", .")).toEqual([]);
   });
 });
 

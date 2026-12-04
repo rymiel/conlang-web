@@ -15,10 +15,16 @@ export function phraseConvert<T>(phrase: string, convertWord: (word: string) => 
   return phraseWords(phrase).map(convertWord);
 }
 
-export function sentenceConvert(sentence: string, convertWord: (word: string) => string): string {
+/** The words of each phrase of a sentence. A phrase with no words is left out. */
+export function sentencePhrases(sentence: string): string[][] {
   return sentence
     .split(/[,.?!]+/g)
-    .map((phrase) => phraseConvert(phrase, (word) => (hasLetter(word) ? convertWord(word) : word)).join(" "))
-    .filter((phrase) => phrase !== "")
+    .map(phraseWords)
+    .filter((words) => words.length > 0);
+}
+
+export function sentenceConvert(sentence: string, convertWord: (word: string) => string): string {
+  return sentencePhrases(sentence)
+    .map((words) => words.map((word) => (hasLetter(word) ? convertWord(word) : word)).join(" "))
     .join(" | ");
 }

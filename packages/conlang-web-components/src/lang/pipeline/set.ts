@@ -115,10 +115,11 @@ export class PipelineSet {
     return this.#pipelines.get(name);
   }
 
-  public get flags(): readonly string[] {
+  /** The flags that `name` and the pipelines it calls read. */
+  public flags(name: string): readonly string[] {
     const names = new Set<string>();
-    for (const pipeline of this.#pipelines.values()) {
-      for (const step of pipeline.steps) {
+    for (const pipeline of [name, ...this.reach(name)]) {
+      for (const step of this.#pipelines.get(pipeline)?.steps ?? []) {
         for (const condition of step.conditions) if (condition.kind === "flag") names.add(condition.name);
       }
     }

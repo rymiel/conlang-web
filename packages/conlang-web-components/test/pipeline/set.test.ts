@@ -22,9 +22,16 @@ describe("the pipeline set", () => {
     expect(set.has("c")).toBe(false);
   });
 
-  it("lists the flags that @flag lines use, sorted, once each", () => {
-    const set = load({ a: "@flag x\n@flag !beta\na -> b", b: "@flag !x\n@flag alpha\nc -> d\n@flag a-b\nx -> y" });
-    expect(set.flags).toEqual(["alpha", "beta", "x"]);
+  it("lists the flags that a pipeline and the ones it calls read, sorted, once each", () => {
+    const set = load({
+      a: "@flag x\n@flag !beta\na -> b\n@call b",
+      b: "@flag !x\n@flag alpha\nc -> d\n@flag a-b\nx -> y",
+      c: "@flag gamma\n@call c",
+    });
+    expect(set.flags("a")).toEqual(["alpha", "beta", "x"]);
+    expect(set.flags("b")).toEqual(["alpha", "x"]);
+    expect(set.flags("c")).toEqual(["gamma"]);
+    expect(set.flags("nowhere")).toEqual([]);
   });
 
   it("gives each pipeline's parsed steps", () => {
