@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createTransformConfig, KNOWN_PIPELINES, partAnchors } from "../src/site/transform";
+import { createTransformConfig, KNOWN_PIPELINES, partAnchors, sharesHeader } from "../src/site/transform";
 
 const PARTS = { N: "Noun (pattern %)", NAME: "Onomatonym (pattern %)", adv: "Adverb", pn: "Proper noun" };
 
@@ -37,6 +37,25 @@ describe("partAnchors", () => {
         PARTS,
       ),
     ).toEqual(["Proper_noun", "x_y"]);
+  });
+});
+
+describe("sharesHeader", () => {
+  it("shares a single entry's header", () => {
+    expect(sharesHeader([{ phonemic: "er" }])).toBe(true);
+  });
+
+  it("shares the header of identical entries", () => {
+    const entry = { script: "x", phonemic: "er", phonetic: "er" };
+    expect(sharesHeader([entry, { ...entry }, { ...entry }])).toBe(true);
+  });
+
+  it("splits the header when any line differs", () => {
+    const entry = { script: "x", phonemic: "er", phonetic: "er" };
+    expect(sharesHeader([entry, { ...entry, phonetic: "ɐr" }])).toBe(false);
+    expect(sharesHeader([entry, { ...entry, phonemic: "ɐr" }])).toBe(false);
+    expect(sharesHeader([entry, { ...entry, script: "y" }])).toBe(false);
+    expect(sharesHeader([entry, entry, { ...entry, phonetic: undefined }])).toBe(false);
   });
 });
 

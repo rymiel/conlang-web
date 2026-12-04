@@ -5,17 +5,27 @@ import { AnchorButton } from "../components/button";
 import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
-import { MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
+import { HeaderLines, MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { partName, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
+import { sharesHeader } from "../site/transform";
 import { Entry } from "../site/types";
 import { uri, useHashTarget } from "../util";
 
 const ETYMOLOGY_SECTION = sectionKind(SectionTitle.ETYMOLOGY)!;
 
-function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlighted?: boolean }) {
+function WordPageContent({
+  entry,
+  header,
+  highlighted = false,
+}: {
+  entry: Entry;
+  /** Show the header's lines under the part heading, when the lemma's entries can't share them. */
+  header: boolean;
+  highlighted?: boolean;
+}) {
   const { config: lang } = useData();
   const { EntryContent } = useSite();
   const partHeader = partName(lang.parts, entry.part, entry.class);
@@ -30,6 +40,9 @@ function WordPageContent({ entry, highlighted = false }: { entry: Entry; highlig
         </span>
       </UserOnly>
     </H3>
+    {header && <div>
+      <HeaderLines entry={entry} />
+    </div>}
 
     <StatusTags entry={entry} />
     <ol>
@@ -69,6 +82,8 @@ export default function WordPage() {
     return <Navigate to={matching[Number(num) - 1]?.link ?? uri`/w/${word}`} replace />;
   }
 
+  const shared = sharesHeader(matching);
+
   return <div className="page-content word-page">
     <nav className="word-page-toc">
       <ol>
@@ -78,8 +93,13 @@ export default function WordPage() {
       </ol>
     </nav>
     <div className="content">
-      <WordPageHeader entry={matching[0]} /> {/* TODO: Be smarter about this? */}
-      {matching.map((m) => <WordPageContent key={m.hash} entry={m} highlighted={m.anchor === target} />)}
+      <WordPageHeader entry={matching[0]} details={shared} />
+      {matching.map((m) => <WordPageContent
+        key={m.hash}
+        entry={m}
+        header={!shared}
+        highlighted={m.anchor === target}
+      />)}
     </div>
   </div>;
 }

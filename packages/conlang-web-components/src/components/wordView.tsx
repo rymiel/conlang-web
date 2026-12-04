@@ -43,10 +43,17 @@ export function SectionContent({
   }
 }
 
-export function WordPageHeader({ entry }: { entry: Entry }) {
-  const { tag } = useSite();
+export function WordPageHeader({ entry, details = true }: { entry: Entry; details?: boolean }) {
   return <>
     <H2>{entry.disp}</H2>
+    {details && <HeaderLines entry={entry} />}
+  </>;
+}
+
+/** The header's lines below the title, shared by a lemma's entries or shown under each one's part heading. */
+export function HeaderLines({ entry }: { entry: Entry }) {
+  const { tag } = useSite();
+  return <>
     {entry.script !== undefined && <p className="word-pronunciation" lang={tag}>
       {entry.script}
     </p>}

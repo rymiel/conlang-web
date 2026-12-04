@@ -89,6 +89,18 @@ export function partAnchors(words: readonly BasicWord[], parts: KeyValue): strin
   });
 }
 
+type HeaderFields = { script?: string; phonemic: string; phonetic?: string };
+
+/**
+ * Whether a lemma's entries can share one word page header.
+ */
+export function sharesHeader(entries: readonly HeaderFields[]): boolean {
+  const [first, ...rest] = entries;
+  return rest.every(
+    (e) => e.script === first?.script && e.phonemic === first?.phonemic && e.phonetic === first?.phonetic,
+  );
+}
+
 export function transformEntries<W extends AnyApiWord, T extends object>(
   d: ApiDictionary<W>,
   parts: KeyValue,
