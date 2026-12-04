@@ -187,7 +187,8 @@ export function SiteMenu({ version }: { version: string | null }) {
         <small>
           <span className="small-caps">{language}</span> by rymiel
           <br />
-          <Build />{version && `, api version ${version}`}
+          <Build />
+          {version && `, api version ${version}`}
         </small>
       </footer>
     </Drawer>
