@@ -1,0 +1,51 @@
+.pipeline-results-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.pipeline-results-controls .pipeline-results-input,
+.pipeline-results-controls .bp6-checkbox {
+  margin: 0;
+}
+
+.pipeline-results-scroll {
+  overflow-x: auto;
+}
+
+.pipeline-results-table {
+  width: 100%;
+}
+
+.pipeline-results-table td:not(.pipeline-results-word) {
+  white-space: nowrap;
+}
+
+.pipeline-saved {
+  opacity: 0.6;
+}
+
+.pipeline-popover .bp6-popover-content {
+  padding: 1rem;
+  max-width: min(90vw, 56rem);
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.pipeline-popover .pipeline-try-word:first-child .pipeline-try-result {
+  margin-top: 0;
+}
+
+.pipeline-results-odd td {
+  background: color-mix(in srgb, var(--bp-palette-gray-1) 15%, transparent);
+}
+
+.pipeline-results-table .pipeline-results-subrow td {
+  box-shadow: none;
+}
+
+.pipeline-results-word {
+  vertical-align: top;
+}

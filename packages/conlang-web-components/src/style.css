@@ -4,7 +4,12 @@
 @import "./pages/ConfigPage.css";
 @import "./components/richText.css";
 @import "./pages/PipelinesPage.css";
-@import "./components/pipelineSource.css";
+@import "./components/pipeline/shared.css";
+@import "./components/pipeline/data.css";
+@import "./components/pipeline/checks.css";
+@import "./components/pipeline/source.css";
+@import "./components/pipeline/trace.css";
+@import "./components/pipeline/results.css";
 @import "./components/dictionary.css";
 @import "./components/searchHelp.css";
 @import "./components/PendingFieldset.css";

@@ -1,0 +1,21 @@
+.pipeline-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pipeline-check-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.pipeline-check-header .pipeline-name {
+  flex: 1 1 auto;
+}
+
+.pipeline-check-failures {
+  padding-left: 1.25rem;
+}

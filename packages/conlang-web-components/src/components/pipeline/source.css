@@ -1,3 +1,11 @@
+.pipeline-editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
 :root {
   --ps-background: rgb(17 20 24 / 0.3);
   --ps-border: rgb(255 255 255 / 0.2);

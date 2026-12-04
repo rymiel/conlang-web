@@ -1,0 +1,42 @@
+.pipeline-new {
+  margin: 0;
+}
+
+.pipeline-code,
+.pipeline-code input {
+  font-family: monospace;
+}
+
+.pipeline-name {
+  margin: 0;
+}
+
+:root {
+  --pipeline-error-color: #fa999c;
+}
+
+.pipeline-error {
+  color: var(--pipeline-error-color);
+  font-size: 0.9em;
+}
+
+.pipeline-errors {
+  margin-bottom: 0.5rem;
+}
+
+.pipeline-errors ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.pipeline-summary {
+  font-weight: 600;
+}
+
+.pipeline-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

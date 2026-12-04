@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { entryPoints } from "../../src/lang/pipeline/preview";
+import {
+  cachedRows,
+  compareRows,
+  Comparison,
+  comparisonSummary,
+  entryPoints,
+  hasChanges,
+  pairSubs,
+  PhraseRun,
+  ResultRow,
+  runPhrase,
+  runRow,
+  SubRow,
+} from "../../src/lang/pipeline/preview";
 import { PipelineSet } from "../../src/lang/pipeline/set";
 import { load } from "./helpers";
 
@@ -101,5 +114,176 @@ describe("entry points", () => {
         ["romanize"],
       ),
     ).toEqual(["phonemic", "romanize", "phonetic", "prepare"]);
+  });
+});
+
+const SAVED = {
+  inner: "a -> b",
+  twice: "@call inner\n@call inner",
+  skip: "@if z\n@call inner",
+  loop: "@call inner\n@call loop",
+};
+
+/** Each sub-row as its input, output and number of changes, or its kind. */
+function subs(row: ResultRow) {
+  return row.subs.map((s) =>
+    s.kind === "notCalled" ? s.kind : [s.kind, s.run.runs[0].word, s.run.end, s.run.changes],
+  );
+}
+
+describe("running a phrase", () => {
+  it("runs each word, and joins the results", () => {
+    const run = runPhrase(load(SAVED), "inner", "aa  xa", {});
+    expect(run.runs.map((r) => [r.word, r.end])).toEqual([
+      ["aa", "bb"],
+      ["xa", "xb"],
+    ]);
+    expect([run.end, run.changes]).toEqual(["bb xb", 2]);
+  });
+
+  it("has no result when a word fails", () => {
+    const run = runPhrase(load(SAVED), "loop", "a", {});
+    expect(run.end).toBeNull();
+    expect(run.runs[0].error?.message).toMatch(/more than/);
+  });
+});
+
+describe("result rows", () => {
+  const row = { key: "k", text: "ab" };
+
+  it("run the pipeline directly, as one sub-row", () => {
+    const result = runRow(load(SAVED), "inner", null, row, {});
+    expect([result.key, result.word, result.end]).toEqual(["k", "ab", undefined]);
+    expect(subs(result)).toEqual([["run", "ab", "bb", 1]]);
+  });
+
+  it("have a sub-row per call of a step, changed or not, and the caller's result", () => {
+    const result = runRow(load(SAVED), "inner", "twice", row, {});
+    expect(subs(result)).toEqual([
+      ["run", "ab", "bb", 1],
+      ["run", "bb", "bb", 0],
+    ]);
+    expect(result.end).toBe("bb");
+  });
+
+  it("say so when the caller doesn't call the step", () => {
+    const result = runRow(load(SAVED), "inner", "skip", row, {});
+    expect(subs(result)).toEqual(["notCalled"]);
+    expect(result.end).toBe("ab");
+  });
+
+  it("show the caller's own run when the caller fails", () => {
+    const result = runRow(load(SAVED), "inner", "loop", row, {});
+    expect(result.subs.map((s) => [s.kind, s.kind === "notCalled" ? null : s.run.pipeline])).toEqual([
+      ["callerError", "loop"],
+    ]);
+    expect(result.end).toBeNull();
+  });
+
+  it("are run once per caller, and missing for a caller the set doesn't have", () => {
+    const set = load(SAVED);
+    const calls = vi.spyOn(set, "calls");
+    const rowsFor = cachedRows(set, "inner", [row, { key: "l", text: "x" }], {});
+    expect(rowsFor("twice")).toBe(rowsFor("twice"));
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(rowsFor("nowhere")).toBeNull();
+    expect(cachedRows(null, "inner", [row], {})("twice")).toBeNull();
+  });
+});
+
+describe("comparing with saved", () => {
+  const inputs = [
+    { key: "k", text: "ab" },
+    { key: "l", text: "xy" },
+  ];
+  const compare = (draft: Record<string, string>, caller: string | null, resultsOnly = false) => {
+    const rows = cachedRows(load({ ...SAVED, ...draft }), "inner", inputs, {})(caller)!;
+    const savedRows = cachedRows(load(SAVED), "inner", inputs, {})(caller)!;
+    const { differing, changed, total } = compareRows(rows, savedRows, caller !== null, resultsOnly);
+    return { words: differing.map((p) => p.draft.word), changed, total };
+  };
+
+  it("lists the words that differ, counting each word once when run directly", () => {
+    expect(compare({ inner: "a -> c" }, null)).toEqual({ words: ["ab"], changed: 1, total: 2 });
+  });
+
+  it("counts each call of a step, the larger of saved and draft", () => {
+    expect(compare({ inner: "a -> c" }, "twice")).toEqual({ words: ["ab"], changed: 2, total: 4 });
+  });
+
+  it("compares the whole trace, or only the results", () => {
+    const sameResult = { inner: "a -> c\nc -> b" };
+    expect(compare(sameResult, "twice")).toEqual({ words: ["ab"], changed: 2, total: 4 });
+    expect(compare(sameResult, "twice", true)).toEqual({ words: [], changed: 0, total: 2 });
+    expect(compare({ inner: "a -> c" }, "twice", true)).toEqual({ words: ["ab"], changed: 1, total: 2 });
+  });
+});
+
+describe("comparison summaries", () => {
+  const counted = (changed: number, total: number): Comparison => ({ differing: [], changed, total });
+
+  it("count words for a pipeline run directly, and inputs through a caller", () => {
+    expect(comparisonSummary(new Map([[null, counted(1, 2)]]), null, false)).toBe(
+      "1 of 2 words differ from the saved pipelines.",
+    );
+    expect(comparisonSummary(new Map([[null, counted(0, 2)]]), null, false)).toBe(
+      "None of the 2 words differ from the saved pipelines.",
+    );
+    expect(comparisonSummary(new Map([["twice", counted(2, 4)]]), "twice", false)).toBe(
+      "2 of 4 inputs through twice differ from the saved pipelines.",
+    );
+    expect(comparisonSummary(new Map([[null, counted(1, 2)]]), null, true)).toBe(
+      "1 of 2 results differ from the saved pipelines.",
+    );
+  });
+
+  it("sum every caller, then give the chosen one's share, leaving out new callers", () => {
+    const comparisons = new Map<string | null, Comparison | null>([
+      [null, counted(3, 10)],
+      ["b", counted(1, 5)],
+      ["c", null],
+    ]);
+    expect(comparisonSummary(comparisons, "b", false)).toBe(
+      "4 of 15 inputs differ from the saved pipelines, 1 of 5 through b.",
+    );
+    expect(comparisonSummary(comparisons, null, true)).toBe(
+      "4 of 15 results differ from the saved pipelines, 3 of 10 directly.",
+    );
+    expect(comparisonSummary(comparisons, "c", false)).toBe("4 of 15 inputs differ from the saved pipelines.");
+  });
+});
+
+describe("sub-rows", () => {
+  const phrase = (word: string, changes: number, end: string | null = word): PhraseRun => ({
+    pipeline: "p",
+    runs: [{ word, trace: null, end, error: null }],
+    end,
+    changes,
+  });
+  const run = (word: string, changes: number, end: string | null = word): SubRow => ({
+    kind: "run",
+    run: phrase(word, changes, end),
+  });
+  const row = (...subs: SubRow[]): ResultRow => ({ key: "k", word: "w", subs });
+
+  it("pair saved and draft by position when there are as many, otherwise list the saved ones first", () => {
+    const [a, b, c] = [run("a", 0), run("b", 0), run("c", 0)];
+    expect(pairSubs(row(a, b), row(c, a))).toEqual([
+      [a, c],
+      [b, a],
+    ]);
+    expect(pairSubs(row(a), row(b, c))).toEqual([
+      [a, null],
+      [null, b],
+      [null, c],
+    ]);
+  });
+
+  it("have changes when a call changed the word, failed, or its caller failed", () => {
+    expect(hasChanges(row(run("a", 0), run("b", 0)))).toBe(false);
+    expect(hasChanges(row(run("a", 0), run("b", 1)))).toBe(true);
+    expect(hasChanges(row(run("a", 0, null)))).toBe(true);
+    expect(hasChanges(row({ kind: "callerError", run: phrase("a", 0) }))).toBe(true);
+    expect(hasChanges(row({ kind: "notCalled" }))).toBe(false);
   });
 });

@@ -1,0 +1,62 @@
+.pipeline-groups-scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.pipeline-groups-table {
+  width: 100%;
+}
+
+.pipeline-groups-table td {
+  vertical-align: top;
+}
+
+.pipeline-groups-table td:nth-child(3) {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.pipeline-groups-table .pipeline-name input {
+  width: 12ch;
+}
+
+.pipeline-groups .pipeline-new {
+  max-width: 24rem;
+}
+
+.pipeline-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pipeline-table-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.pipeline-table-header .pipeline-name input {
+  width: 16ch;
+}
+
+.pipeline-table .pipeline-groups-scroll {
+  margin-bottom: 0;
+}
+
+.pipeline-table-grid th,
+.pipeline-table-grid td {
+  vertical-align: top;
+}
+
+.pipeline-table-column {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.pipeline-table-grid .pipeline-name input,
+.pipeline-cell input {
+  width: 9ch;
+}
