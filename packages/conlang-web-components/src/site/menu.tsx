@@ -69,9 +69,10 @@ function PublicItems({ close }: { close: () => void }) {
 }
 
 function PrivateItems({ close }: { close: () => void }) {
-  const { privatePages } = useSite();
-  const links: RouteLink[] = [
+  const { id, privatePages } = useSite();
+  const links: readonly (RouteLink | false)[] = [
     ...privatePages.map(({ path, title, icon }) => ({ to: path, text: title, icon })),
+    descendancyOf(id).length > 0 && { to: "/correspondence", text: "Correspondence", icon: "comparison" },
     { to: "/pipelines", text: "Pipelines", icon: "flow-linear" },
     { to: "/generate", text: "Generate", icon: "random" },
     { to: "/config", text: "Config", icon: "cog" },

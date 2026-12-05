@@ -30,6 +30,7 @@
 @import "./pages/EditPage.css";
 @import "./pages/NewPage.css";
 @import "./pages/UsagesPage.css";
+@import "./pages/CorrespondencePage.css";
 
 @font-face {
   font-family: "Lemma";

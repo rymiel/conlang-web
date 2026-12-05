@@ -1,0 +1,66 @@
+.correspondence-page .bp6-tab-list {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.correspondence {
+  margin-top: 12px;
+}
+
+.correspondence-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "ancestor prediction descendant";
+  column-gap: 1rem;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(143, 153, 168, 0.3);
+  overflow-wrap: anywhere;
+}
+
+.correspondence-with-problems .correspondence-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr);
+  grid-template-areas: "ancestor prediction descendant problems";
+}
+
+.correspondence-head {
+  font-size: 0.85em;
+}
+
+.correspondence-ancestor {
+  grid-area: ancestor;
+}
+
+.correspondence-prediction {
+  grid-area: prediction;
+}
+
+.correspondence-descendant {
+  grid-area: descendant;
+}
+
+.correspondence-problems {
+  grid-area: problems;
+}
+
+.correspondence-gloss {
+  font-size: 0.85em;
+}
+
+.correspondence-problem {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.correspondence-problem .bp6-icon {
+  align-self: center;
+}
+
+@media (max-width: 690px) {
+  .correspondence-with-problems .correspondence-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "ancestor prediction descendant"
+      "problems problems problems";
+  }
+}

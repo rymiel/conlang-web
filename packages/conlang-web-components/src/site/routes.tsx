@@ -31,6 +31,14 @@ function lazyPage(key: string, load: () => Promise<{ default: ComponentType }>):
 
 const configPage = lazyPage("config", () => import("../pages/ConfigPage"));
 const pipelinesPage = lazyPage("pipelines", () => import("../pages/PipelinesPage"));
+const correspondencePage = lazyPage("correspondence", () => import("../pages/CorrespondencePage"));
+
+/** On a site with descendants. */
+export const CORRESPONDENCE_ROUTE: RouteObject = {
+  path: "/correspondence/:descendant?/:tab?",
+  handle: { title: "Correspondence" } satisfies RouteHandle,
+  element: <UserOnly error>{correspondencePage}</UserOnly>,
+};
 
 export const SHARED_ROUTES: readonly RouteObject[] = [
   {

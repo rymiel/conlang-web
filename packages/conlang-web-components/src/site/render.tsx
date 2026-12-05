@@ -19,8 +19,9 @@ import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
 import { UserProvider } from "../providers/user";
 import { SiteContext, useSite } from "./context";
+import { descendancyOf } from "./lineage";
 import { SiteMenu } from "./menu";
-import { PAGE_SPINNER, SHARED_ROUTES } from "./routes";
+import { CORRESPONDENCE_ROUTE, PAGE_SPINNER, SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
 import { PrivatePage, RouteHandle, Site } from "./types";
 
@@ -125,7 +126,11 @@ export function renderSite(site: Site) {
       errorElement: <App>
         <ErrorPage />
       </App>,
-      children: [...SHARED_ROUTES, ...site.privatePages.map(privateRoute)],
+      children: [
+        ...SHARED_ROUTES,
+        ...(descendancyOf(site.id).length > 0 ? [CORRESPONDENCE_ROUTE] : []),
+        ...site.privatePages.map(privateRoute),
+      ],
     },
   ]);
 
