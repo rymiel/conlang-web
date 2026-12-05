@@ -25,15 +25,21 @@ describe("draftFromQuery", () => {
   });
 
   it("starts the word with the given sections", () => {
-    const draft = draftFromQuery(query({}), {}, [{ title: "etymology", content: "" }]);
+    const draft = draftFromQuery(query({}), [], [{ title: "etymology", content: "" }]);
     expect(draft.sections.map((s) => s.fields)).toEqual([{ title: "etymology", content: "" }]);
     expect(draft.meanings[0].sections).toEqual([]);
   });
 
-  it("reads the fields and the site's own", () => {
-    const draft = draftFromQuery(query({ lemma: "wii", part: "N", gloss: "" }), { extra: 1 } as object);
-    expect(draft.fields).toEqual({ lemma: "wii", part: "N", gloss: undefined, extra: 1 });
+  it("reads the fields", () => {
+    const draft = draftFromQuery(query({ lemma: "wii", part: "N", gloss: "" }));
+    expect(draft.fields).toEqual({ lemma: "wii", part: "N", gloss: undefined });
     expect(draftFromQuery(query({ gloss: "GEN" })).fields.gloss).toBe("GEN");
+  });
+
+  it("links the given descendants' words", () => {
+    const draft = draftFromQuery(query({ fengrim: "x", solerian: "y" }), ["fengrim"]);
+    expect(draft.fields.descendants).toEqual({ fengrim: { word: "x" } });
+    expect(draftFromQuery(query({ fengrim: "" }), ["fengrim"]).fields).not.toHaveProperty("descendants");
   });
 
   it("splits the English into meanings, with their prefixes", () => {
@@ -60,8 +66,8 @@ describe("sameDraft", () => {
   });
 
   it("compares the sections", () => {
-    const a = draftFromQuery(query({ eng: "a" }), {}, [{ title: "etymology", content: "" }]);
-    const b = draftFromQuery(query({ eng: "a" }), {}, [{ title: "etymology", content: "" }]);
+    const a = draftFromQuery(query({ eng: "a" }), [], [{ title: "etymology", content: "" }]);
+    const b = draftFromQuery(query({ eng: "a" }), [], [{ title: "etymology", content: "" }]);
     expect(sameDraft(a, b)).toBe(true);
     const section = sectionDraft({ title: "usage", content: "" });
     expect(sameDraft(a, { ...b, sections: [...b.sections, section] })).toBe(false);

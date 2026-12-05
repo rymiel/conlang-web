@@ -1,6 +1,7 @@
 import { AnyApiWord, DescentLink } from "../apiTypes";
-import { DESCENT, Descent, LanguageId } from "./languages";
-import { AnyEntry } from "./types";
+import { DESCENT, Descent, LanguageId, LANGUAGES } from "./languages";
+import { type SearchKeyword } from "./search";
+import { AnyEntry, EntryStatus } from "./types";
 
 type LinkedWord = Pick<AnyEntry, "hash" | "stored">;
 
@@ -24,6 +25,50 @@ export function descentState(word: AnyApiWord, descendant: LanguageId): DescentS
   if (link === undefined) return "unknown";
   if (link === null) return "none";
   return link.expected === undefined ? "linked" : "irregular";
+}
+
+/** The status icon of a word's link to its word in `descendant`. */
+export function descentStatus(word: AnyApiWord, descendant: LanguageId): EntryStatus {
+  const name = LANGUAGES[descendant].name;
+  switch (descentState(word, descendant)) {
+    case "linked":
+      return { icon: "link", intent: "success", title: `linked to ${name} word`, label: `Linked to ${name} word` };
+    case "irregular":
+      return {
+        icon: "flow-branch",
+        intent: "primary",
+        title: `irregularly linked to ${name} word`,
+        label: `Linked to ${name} word, irregularly`,
+      };
+    case "none":
+      return { icon: "unlink", intent: "warning", title: `no ${name} descendant`, label: `No ${name} descendant` };
+    case "unknown":
+      return {
+        icon: "help",
+        intent: "danger",
+        title: `unknown ${name} descendant`,
+        label: `${name} descendant unknown`,
+      };
+  }
+}
+
+/** The search keyword named after `descendant`, such as `fengrim:irregular`. */
+export function descentKeyword<E extends { stored: AnyApiWord }>(descendant: LanguageId): SearchKeyword<E> {
+  const is =
+    (...states: DescentState[]) =>
+    (e: E) =>
+      states.includes(descentState(e.stored, descendant));
+  return {
+    names: [descendant],
+    kind: "value",
+    description: `The ${LANGUAGES[descendant].name} word: linked (including irregular), irregular, none or unknown.`,
+    values: {
+      linked: is("linked", "irregular"),
+      irregular: is("irregular"),
+      none: is("none"),
+      unknown: is("unknown"),
+    },
+  };
 }
 
 /**

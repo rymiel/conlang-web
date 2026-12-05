@@ -18,7 +18,7 @@ import {
 import { canSaveWord, WordForm } from "../components/wordForm";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
-import { ancestryOf } from "../site/lineage";
+import { ancestryOf, descendancyOf } from "../site/lineage";
 import {
   createDraft,
   cullSections,
@@ -105,11 +105,17 @@ function NewSections({
 
 export default function NewPage() {
   const site = useSite();
-  const { id, api, queryFields } = site;
+  const { id, api } = site;
   const { refresh } = useData();
   const navigate = useNavigate();
   const [query] = useSearchParams();
-  const [initial] = useState(() => draftFromQuery(query, queryFields(query), [emptySection(SectionTitle.ETYMOLOGY)]));
+  const [initial] = useState(() =>
+    draftFromQuery(
+      query,
+      descendancyOf(id).map((d) => d.descendant),
+      [emptySection(SectionTitle.ETYMOLOGY)],
+    ),
+  );
   const [links] = useState<readonly PendingLink[]>(() =>
     ancestryOf(id).flatMap((descent) => {
       const hash = query.get(descent.ancestor);

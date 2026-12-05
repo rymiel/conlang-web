@@ -8,16 +8,16 @@ import {
   descentState,
   DescentState,
   Entry,
+  LANGUAGES,
   Meaning,
   Phonetic,
   uri,
   useData,
+  useEntryPoint,
   useRelated,
 } from "@rymiel/conlang-web-components";
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
-
-import { FENGRIM, useEntryPoint } from "lang/descent";
 
 type RowKey = "from" | "to" | "roman" | "target" | "status" | "mfrom" | "mto";
 function Row(props: { [K in RowKey]?: ReactNode }) {
@@ -107,7 +107,9 @@ function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
     }
     to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={roman}
-    target={add ? <Link to={FENGRIM + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined}
+    target={
+      add ? <Link to={LANGUAGES.fengrim.url + uri`/new?lemma=${roman}&proto-fengrim=${e.hash}`}>[ + ]</Link> : undefined
+    }
     status={add ? <Icon intent="danger" icon="help" size={20} /> : <Icon intent="warning" icon="unlink" size={20} />}
     mfrom={meaning(e.meanings)}
   />;
@@ -115,7 +117,7 @@ function EmptyProtoEntry({ from: e, add }: { from: Entry; add?: boolean }) {
 
 function EmptyModernEntry({ to: m, status }: { to: AnyEntry; status?: ReactNode }) {
   return <Row
-    roman={<Link to={uri`/new?fid=${m.hash}`}>[ + ]</Link>}
+    roman={<Link to={uri`/new?fengrim=${m.hash}`}>[ + ]</Link>}
     target={<Link to={m.link}>{m.lemma}</Link>}
     mto={meaning(m.meanings)}
     status={status}

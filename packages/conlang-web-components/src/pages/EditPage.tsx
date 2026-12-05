@@ -28,7 +28,7 @@ import {
 } from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
-import { canSaveWord, WORD_FORM_KEYS, WordForm } from "../components/wordForm";
+import { canSaveWord, WordForm, wordFormKeys } from "../components/wordForm";
 import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
 import { partName } from "../config";
 import { useData, useSite } from "../site/context";
@@ -284,10 +284,10 @@ function Meanings({ entry }: { entry: Entry }) {
 const SHOWN_DERIVED: ReadonlySet<string> = new Set(["disp", "phonemic", "phonetic", "script", "class"]);
 
 function Details({ entry }: { entry: Entry }) {
-  const { deriveEntry, wordFormKeys } = useSite();
+  const site = useSite();
   const { config } = useData();
-  const derived = Object.entries(deriveEntry(config, entry.stored)).filter(([key]) => !SHOWN_DERIVED.has(key));
-  const edited: readonly string[] = [...WORD_FORM_KEYS, ...wordFormKeys];
+  const derived = Object.entries(site.deriveEntry(config, entry.stored)).filter(([key]) => !SHOWN_DERIVED.has(key));
+  const edited = wordFormKeys(site);
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
 
   return <HTMLTable compact className="edit-details-table">

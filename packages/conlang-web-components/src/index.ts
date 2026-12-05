@@ -22,7 +22,7 @@ export type {
   SlotValues,
   PipelineInputs,
 } from "./site/types";
-export { useData } from "./site/context";
+export { useData, useEntryPoint } from "./site/context";
 export { ReverseEntry } from "./site/display";
 export { defineSite } from "./site/define";
 export { shortPartName } from "./config";

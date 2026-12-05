@@ -173,8 +173,6 @@ interface SiteOptions {
   readonly onPartChange?: (draft: WordFields, from: string) => WordFields;
   /** Read-only lines in the edit page's header, never on the word page. */
   readonly HeaderDetails?: FC<{ entry: Entry }>;
-  /** The site's own fields a new word starts with, from the new page's query. */
-  readonly queryFields?: (query: URLSearchParams) => Partial<WordFields>;
   readonly entryStatus?: (entry: Entry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: Entry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;

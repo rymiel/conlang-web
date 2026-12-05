@@ -6,6 +6,7 @@ import {
   ancestryOf,
   checkDescent,
   descendancyOf,
+  descentKeyword,
   descentState,
   findAncestors,
   findDescendants,
@@ -17,8 +18,8 @@ function word(hash: string, fields: Record<string, unknown> = {}) {
 }
 
 const DESCENT: readonly Descent[] = [
-  { ancestor: "proto-fengrim", descendant: "fengrim" },
-  { ancestor: "fengrim", descendant: "solerian" },
+  { ancestor: "proto-fengrim", descendant: "fengrim", predict: "romanize" },
+  { ancestor: "fengrim", descendant: "solerian", predict: "solerian" },
 ];
 
 describe("relations", () => {
@@ -45,6 +46,26 @@ describe("descentState", () => {
 
   it("reads only the given language", () => {
     expect(descentState(word("a", { descendants: { fengrim: null } }).stored, "solerian")).toBe("unknown");
+  });
+});
+
+describe("descentKeyword", () => {
+  const keyword = descentKeyword("fengrim");
+  const words = [
+    word("u"),
+    word("n", { descendants: { fengrim: null } }),
+    word("l", { descendants: { fengrim: { word: "x" } } }),
+    word("i", { descendants: { fengrim: { word: "x", expected: "tji" } } }),
+  ];
+
+  it("is named after the descendant and matches each state, linked including irregular", () => {
+    expect(keyword.names).toEqual(["fengrim"]);
+    if (keyword.kind !== "value") throw new Error("not a value keyword");
+    const matching = (value: string) => words.filter(keyword.values[value]).map((w) => w.hash);
+    expect(matching("linked")).toEqual(["l", "i"]);
+    expect(matching("irregular")).toEqual(["i"]);
+    expect(matching("none")).toEqual(["n"]);
+    expect(matching("unknown")).toEqual(["u"]);
   });
 });
 

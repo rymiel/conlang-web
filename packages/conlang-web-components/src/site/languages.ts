@@ -27,6 +27,8 @@ export function displayLemma(language: LanguageInfo, disp: string): string {
 export interface Descent {
   readonly ancestor: LanguageId;
   readonly descendant: LanguageId;
+  /** The ancestor's pipeline that turns its lemma into the descendant's, declared as an entry point. */
+  readonly predict: string;
 }
 
-export const DESCENT: readonly Descent[] = [{ ancestor: "proto-fengrim", descendant: "fengrim" }];
+export const DESCENT: readonly Descent[] = [{ ancestor: "proto-fengrim", descendant: "fengrim", predict: "romanize" }];

@@ -1,4 +1,4 @@
-import { createContext, use, useContext } from "react";
+import { createContext, use, useContext, useMemo } from "react";
 
 import { type LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
@@ -34,4 +34,17 @@ export function useSite(): Site {
     throw new Error("No site context provided");
   }
   return site;
+}
+
+/** One of the site's entry points, run on each space-separated word of a lemma. */
+export function useEntryPoint(name: string): (lemma: string) => string {
+  const { config } = useData();
+  return useMemo(() => {
+    const transform = config.transform(name);
+    return (lemma) =>
+      lemma
+        .split(" ")
+        .map((word) => transform(word))
+        .join(" ");
+  }, [config, name]);
 }

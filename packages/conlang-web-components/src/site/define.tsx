@@ -5,6 +5,7 @@ import { uri } from "../util";
 import { useData } from "./context";
 import { ReverseEntry } from "./display";
 import { LANGUAGES } from "./languages";
+import { descendancyOf, descentKeyword, descentStatus } from "./lineage";
 import { createDeriveEntry, createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import {
   DerivedFields,
@@ -58,11 +59,17 @@ export function defineSite({
   entryStatus = () => [],
   transcriptionFlags = () => ({}),
   entryPoints = [],
+  searchKeywords = [],
   script,
   ...site
 }: SiteDefinition): Site {
   const language = LANGUAGES[site.id];
-  const declared = [...KNOWN_PIPELINES, ...entryPoints];
+  const descendancy = descendancyOf(site.id);
+  const declared = [...new Set([...KNOWN_PIPELINES, ...descendancy.map((d) => d.predict), ...entryPoints])];
+  const statuses = (entry: Entry) => [
+    ...entryStatus(entry),
+    ...descendancy.map((d) => descentStatus(entry.stored, d.descendant)),
+  ];
   const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
   return {
     privatePages: [],
@@ -72,15 +79,14 @@ export function defineSite({
     draftProblems: () => [],
     onPartChange: (draft) => draft,
     HeaderDetails: () => null,
-    queryFields: () => ({}),
     EntryContent: () => null,
     useReverseLookup: useDirectReverseLookup,
     useValidationCandidates: useEntryValidationCandidates,
     validateLocal: () => [],
-    searchKeywords: [],
     usePipelineInputs: () => NO_PIPELINE_INPUTS,
     ...site,
-    entryStatus: (entry) => (entry.obsolete ? [...entryStatus(entry), OBSOLETE] : entryStatus(entry)),
+    searchKeywords: [...descendancy.map((d) => descentKeyword<Entry>(d.descendant)), ...searchKeywords],
+    entryStatus: (entry) => (entry.obsolete ? [...statuses(entry), OBSOLETE] : statuses(entry)),
     entryPoints: declared,
     language: language.name,
     hasReverseLookup: site.useReverseLookup !== undefined,

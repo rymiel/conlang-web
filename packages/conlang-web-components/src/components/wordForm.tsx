@@ -3,18 +3,30 @@ import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } f
 
 import { ApiWord } from "../apiTypes";
 import { KeyValue, partName, shortPartName } from "../config";
-import { useData, useSite } from "../site/context";
+import { useData, useEntryPoint, useSite } from "../site/context";
 import { groupedEntries, useConversions } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
-import { ancestryOf, findAncestors } from "../site/lineage";
+import { Descent, LANGUAGES } from "../site/languages";
+import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
 import { RelatedWord } from "./lineage";
+import { RelatedWordField } from "./relatedWordField";
 import { Validity } from "./validity";
 import { Transcriptions } from "./wordView";
 
-/** The stored fields this form edits for every language. */
-export const WORD_FORM_KEYS: readonly string[] = ["lemma", "part", "convertedFrom", "gloss", "obsolete"];
+/** The stored fields the word form edits on the site. */
+export function wordFormKeys(site: Site): readonly string[] {
+  return [
+    "lemma",
+    "part",
+    "convertedFrom",
+    "gloss",
+    "obsolete",
+    ...(descendancyOf(site.id).length > 0 ? ["descendants"] : []),
+    ...site.wordFormKeys,
+  ];
+}
 
 export function canSaveWord(site: Site, draft: WordFields): boolean {
   return draft.lemma.trim() !== "" && draft.part !== "" && site.draftProblems(draft).length === 0;
@@ -162,6 +174,30 @@ function ConvertedFrom({
   </>;
 }
 
+function DescendantRow({
+  descent,
+  value,
+  onChange,
+  hash,
+}: {
+  descent: Descent;
+  value: WordFields;
+  onChange: Dispatch<SetStateAction<WordFields>>;
+  hash: string;
+}) {
+  const predict = useEntryPoint(descent.predict);
+  const { descendant } = descent;
+  return <FormRow label={`${LANGUAGES[descendant].name} word`}>
+    <RelatedWordField
+      language={descendant}
+      hash={hash}
+      value={value.descendants?.[descendant]}
+      predicted={predict(value.lemma)}
+      onChange={(link) => onChange((d) => ({ ...d, descendants: { ...d.descendants, [descendant]: link } }))}
+    />
+  </FormRow>;
+}
+
 /** Controlled form for a word's own fields, with a preview of what they derive. */
 export const WordForm = memo(function WordForm({
   value,
@@ -237,6 +273,13 @@ export const WordForm = memo(function WordForm({
           onValueChange={(gloss) => set({ gloss: gloss === "" ? undefined : gloss })}
         />
       </FormRow>
+      {descendancyOf(site.id).map((descent) => <DescendantRow
+        key={descent.descendant}
+        descent={descent}
+        value={value}
+        onChange={onChange}
+        hash={preview.hash}
+      />)}
       <SiteWordForm value={value} onChange={onChange} entry={preview} />
       <FormRow>
         <Checkbox

@@ -1,6 +1,7 @@
-import { ApiBase } from "../apiTypes";
+import { ApiBase, Descendants } from "../apiTypes";
 import { prefixSplit } from "../dictionary";
 import { sameFields } from "../util";
+import { type LanguageId } from "./languages";
 import { MeaningFields, SectionFields, WordFields } from "./types";
 
 /** `key` keeps a row's identity while rows are added and removed. */
@@ -43,21 +44,26 @@ function readMeanings(eng: string | null): MeaningDraft[] {
 
 /**
  * The draft a new word starts with, from the page's query: `lemma`, `part`, `gloss`, and `eng` with one meaning per
- * `;`-separated part, each with an optional `(prefix)`. Without `eng`, it has one empty meaning. The word starts with
- * `sections`.
+ * `;`-separated part, each with an optional `(prefix)`. Without `eng`, it has one empty meaning. Each of `descendants`
+ * is a parameter named after it, with the hash of the word to link. The word starts with `sections`.
  */
 export function draftFromQuery(
   query: URLSearchParams,
-  siteFields: Partial<WordFields> = {},
+  descendants: readonly LanguageId[] = [],
   sections: readonly SectionFields[] = [],
 ): NewWordDraft {
   const gloss = query.get("gloss");
+  const links: Descendants = {};
+  for (const id of descendants) {
+    const word = query.get(id);
+    if (word) links[id] = { word };
+  }
   return {
     fields: {
       lemma: query.get("lemma") ?? "",
       part: query.get("part") ?? "",
       gloss: gloss === null || gloss === "" ? undefined : gloss,
-      ...siteFields,
+      ...(Object.keys(links).length > 0 && { descendants: links }),
     },
     sections: sections.map(sectionDraft),
     meanings: readMeanings(query.get("eng")),
