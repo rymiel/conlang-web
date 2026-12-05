@@ -87,12 +87,7 @@ function EntryRow({ from: e, link, to: m, root }: EntryRowProps) {
     status={
       <>
         {matchStatus(link, m, r)}
-        {root !== m && <Icon
-          intent="warning"
-          icon="warning-sign"
-          size={20}
-          title="Not linked to a root"
-        />}
+        {root !== m && <Icon intent="warning" icon="warning-sign" size={20} title="Not linked to a root" />}
       </>
     }
     mfrom={meaning(e.meanings)}
