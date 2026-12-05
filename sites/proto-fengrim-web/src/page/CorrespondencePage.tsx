@@ -2,6 +2,7 @@ import { Icon } from "@blueprintjs/core";
 import {
   AnyEntry,
   checkDescent,
+  conversionsOf,
   DescentLink,
   descentLink,
   descentState,
@@ -62,7 +63,15 @@ function matchStatus(link: DescentLink, target: AnyEntry | undefined, predicted:
   }
 }
 
-function EntryRow({ from: e, link, to: m }: { from: Entry; link: DescentLink; to: AnyEntry | undefined }) {
+interface EntryRowProps {
+  readonly from: Entry;
+  readonly link: DescentLink;
+  readonly to: AnyEntry | undefined;
+  /** The root of `to`'s group. */
+  readonly root: AnyEntry | undefined;
+}
+
+function EntryRow({ from: e, link, to: m, root }: EntryRowProps) {
   const romanize = useEntryPoint("romanize");
   const fengrim = useEntryPoint("fengrim");
   const r = lexeme(romanize(e.lemma));
@@ -75,7 +84,17 @@ function EntryRow({ from: e, link, to: m }: { from: Entry; link: DescentLink; to
     to={<Phonetic>{fengrim(e.lemma)}</Phonetic>}
     roman={r}
     target={m && <Link to={m.link}>{lexeme(m.lemma)}</Link>}
-    status={matchStatus(link, m, r)}
+    status={
+      <>
+        {matchStatus(link, m, r)}
+        {root !== m && <Icon
+          intent="warning"
+          icon="warning-sign"
+          size={20}
+          title="Not linked to a root"
+        />}
+      </>
+    }
     mfrom={meaning(e.meanings)}
     mto={m && meaning(m.meanings)}
   />;
@@ -111,7 +130,10 @@ function EmptyModernEntry({ to: m, status }: { to: AnyEntry; status?: ReactNode 
 const ORDER: readonly DescentState[] = ["unknown", "linked", "irregular", "none"];
 function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly AnyEntry[] }) {
   const state = (e: Entry) => descentState(e.stored, "fengrim");
-  const linked = new Set(proto.map((e) => descentLink(e.stored, "fengrim")?.word));
+  const conversions = conversionsOf(modern);
+  const byHash = new Map(modern.map((m) => [m.hash, m]));
+  const target = (e: Entry) => byHash.get(descentLink(e.stored, "fengrim")?.word ?? "");
+  const linked = new Set(proto.flatMap((e) => target(e) ?? []).map((m) => conversions.root(m)));
   return <div className="correspondence">
     {[...proto]
       .sort((a, b) => ORDER.indexOf(state(a)) - ORDER.indexOf(state(b)))
@@ -119,11 +141,12 @@ function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly 
         const link = descentLink(e.stored, "fengrim");
         if (link === undefined) return <EmptyProtoEntry key={e.hash} from={e} add />;
         if (link === null) return <EmptyProtoEntry key={e.hash} from={e} />;
-        return <EntryRow key={e.hash} from={e} link={link} to={modern.find((m) => m.hash === link.word)} />;
+        const m = target(e);
+        return <EntryRow key={e.hash} from={e} link={link} to={m} root={m && conversions.root(m)} />;
       })}
-    {modern.map(
-      (m) => !linked.has(m.hash) && <EmptyModernEntry key={m.hash} to={m} status={<Icon icon="help" size={20} />} />,
-    )}
+    {modern
+      .filter((m) => conversions.root(m) === m && !linked.has(m))
+      .map((m) => <EmptyModernEntry key={m.hash} to={m} status={<Icon icon="help" size={20} />} />)}
   </div>;
 }
 
