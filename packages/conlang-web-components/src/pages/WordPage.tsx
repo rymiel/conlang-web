@@ -2,12 +2,13 @@ import { H3, NonIdealState } from "@blueprintjs/core";
 import { Link, Navigate, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
-import { Ancestry, Descendants, RelatedTerms } from "../components/lineage";
+import { Descendants, Origin, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
 import { HeaderLines, MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { partName, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
+import { groupedEntries, useConversions } from "../site/conversions";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { sharesHeader } from "../site/transform";
@@ -55,8 +56,8 @@ function WordPageContent({
         </dl>}
       </li>)}
     </ol>
-    {etymology === undefined && <Ancestry entry={entry} heading={<SectionHeading kind={ETYMOLOGY_SECTION} />} />}
-    {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} ancestry={s === etymology} />)}
+    {etymology === undefined && <Origin entry={entry} heading={<SectionHeading kind={ETYMOLOGY_SECTION} />} />}
+    {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} origin={s === etymology} />)}
     <DerivedTerms entry={entry} />
     <RelatedTerms entry={entry} />
     <Descendants entry={entry} />
@@ -71,16 +72,19 @@ export default function WordPage() {
   const { entries, config: lang } = useData();
   const { word, num } = useParams() as { word: string; num?: string };
   const target = useHashTarget();
+  const conversions = useConversions();
 
-  const matching = entries.filter((e) => e.lemma === word);
+  const stored = entries.filter((e) => e.lemma === word);
 
-  if (matching.length === 0) {
+  if (stored.length === 0) {
     return <NonIdealState icon="error" title="Unknown word" description={word} />; // TODO
   }
 
   if (num !== undefined) {
-    return <Navigate to={matching[Number(num) - 1]?.link ?? uri`/w/${word}`} replace />;
+    return <Navigate to={stored[Number(num) - 1]?.link ?? uri`/w/${word}`} replace />;
   }
+
+  const matching = groupedEntries(conversions, stored);
 
   const shared = sharesHeader(matching);
 

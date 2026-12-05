@@ -1,17 +1,20 @@
-import { Checkbox, HTMLSelect, InputGroup, Tag } from "@blueprintjs/core";
+import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
 import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
-import { partName } from "../config";
+import { KeyValue, partName, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
+import { groupedEntries, useConversions } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
+import { ancestryOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
+import { RelatedWord } from "./lineage";
 import { Validity } from "./validity";
 import { Transcriptions } from "./wordView";
 
 /** The stored fields this form edits for every language. */
-export const WORD_FORM_KEYS: readonly string[] = ["lemma", "part", "gloss", "obsolete"];
+export const WORD_FORM_KEYS: readonly string[] = ["lemma", "part", "convertedFrom", "gloss", "obsolete"];
 
 export function canSaveWord(site: Site, draft: WordFields): boolean {
   return draft.lemma.trim() !== "" && draft.part !== "" && site.draftProblems(draft).length === 0;
@@ -60,18 +63,103 @@ export function FormRow({
   </>;
 }
 
-function Homonyms({ lemma, hash }: { lemma: string; hash?: string }) {
+function SameLemma({ lemma, hash }: { lemma: string; hash?: string }) {
   const { entries, config } = useData();
   const homonyms = entries.filter((e) => e.lemma === lemma && e.hash !== hash);
   if (homonyms.length === 0) return null;
   return <FormRow>
-    Homonyms:{" "}
+    Same lemma:{" "}
     <WordLinks
       entries={homonyms}
       to={(e) => uri`/edit/${e.hash}`}
       after={(e) => ` (${partName(config.parts, e.part, e.class)})`}
     />
   </FormRow>;
+}
+
+function entryLabel(parts: KeyValue, entry: Entry): string {
+  const name = partName(parts, entry.part, entry.class);
+  const gloss = entry.meanings[0]?.eng;
+  return gloss === undefined ? name : `${name} (“${gloss}”)`;
+}
+
+function FormWarning({ children }: PropsWithChildren) {
+  return <FormRow>
+    <div className="word-form-warning">
+      <Icon icon="warning-sign" intent="warning" />
+      <span>{children}</span>
+    </div>
+  </FormRow>;
+}
+
+/** The ancestor words linked to the entry, which should link to its group's root instead. */
+function LinkedAncestors({ entry, root }: { entry: Entry; root: string | undefined }) {
+  const { id } = useSite();
+  const { related } = useData();
+  const ancestors = ancestryOf(id).flatMap((descent) => {
+    const language = related.get(descent.ancestor);
+    if (language == null) return [];
+    return findAncestors(entry, language.entries, descent.descendant).map((a) => [language, a] as const);
+  });
+  return ancestors.map(([language, ancestor]) => <FormWarning key={`${language.id}/${ancestor.hash}`}>
+    {language.language.name} <RelatedWord entry={ancestor} /> links to this entry, but should link to the root
+    {root === undefined ? "" : `, the ${root}`}.
+  </FormWarning>);
+}
+
+/** The entry with the same lemma this one was converted from, leaving out those converted from this one. */
+function ConvertedFrom({
+  value,
+  lemma,
+  hash,
+  onChange,
+}: {
+  value: string | undefined;
+  lemma: string;
+  hash: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const { entries, config } = useData();
+  const conversions = useConversions();
+  const id = useId();
+  const self = entries.find((e) => e.hash === hash);
+  const own = new Set(self === undefined ? [] : conversions.subtree(self).map((e) => e.hash));
+  const candidates = groupedEntries(
+    conversions,
+    entries.filter((e) => e.lemma === lemma),
+  ).filter((e) => !own.has(e.hash));
+  if (candidates.length === 0 && value === undefined) return null;
+
+  const source = entries.find((e) => e.hash === value);
+  let problem: string | undefined;
+  if (value !== undefined && !candidates.some((e) => e.hash === value)) {
+    if (source === undefined) problem = `There's no entry ${value}.`;
+    else if (source.lemma !== lemma) problem = `That entry's lemma is ${source.lemma}.`;
+    else problem = "That entry is converted from this one.";
+  }
+  const root = source && conversions.root(source);
+
+  return <>
+    <FormRow label="Converted from" htmlFor={`${id}-from`}>
+      <HTMLSelect
+        id={`${id}-from`}
+        value={value ?? ""}
+        onChange={(e) => onChange(e.currentTarget.value === "" ? undefined : e.currentTarget.value)}
+        fill
+      >
+        <option value="">Nothing</option>
+        {problem !== undefined && <option value={value}>{source ? entryLabel(config.parts, source) : value}</option>}
+        {candidates.map((e) => <option key={e.hash} value={e.hash}>
+          {entryLabel(config.parts, e)}
+        </option>)}
+      </HTMLSelect>
+    </FormRow>
+    {problem !== undefined && <FormWarning>{problem}</FormWarning>}
+    {value !== undefined && self !== undefined && <LinkedAncestors
+      entry={self}
+      root={root && shortPartName(config.parts, root.part).toLowerCase()}
+    />}
+  </>;
 }
 
 /** Controlled form for a word's own fields, with a preview of what they derive. */
@@ -123,7 +211,15 @@ export const WordForm = memo(function WordForm({
         </bdi>}
         <Transcriptions entry={preview} />
       </FormRow>}
-      {lemma !== "" && <Homonyms lemma={lemma} hash={entry?.hash} />}
+      {lemma !== "" && <>
+        <SameLemma lemma={lemma} hash={entry?.hash} />
+        <ConvertedFrom
+          value={value.convertedFrom}
+          lemma={lemma}
+          hash={entry?.hash}
+          onChange={(convertedFrom) => set({ convertedFrom })}
+        />
+      </>}
       <FormRow label="Part" htmlFor={`${id}-part`}>
         <HTMLSelect id={`${id}-part`} value={part} onChange={(e) => setPart(e.currentTarget.value)} fill>
           {part === "" && <option value="" disabled>

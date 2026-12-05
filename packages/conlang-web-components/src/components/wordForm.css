@@ -31,3 +31,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.word-form-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

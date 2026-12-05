@@ -1,8 +1,11 @@
 import { Blockquote, Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { Fragment, ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { DescentLink } from "../apiTypes";
+import { KeyValue, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
+import { conversionsOf, useConversions } from "../site/conversions";
 import { WordLink } from "../site/display";
 import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, descentLink, findAncestors, findDescendants } from "../site/lineage";
@@ -10,40 +13,65 @@ import { RelatedLanguage, useRelated } from "../site/related";
 import { SectionTitle } from "../site/sections";
 import { AnyEntry, Entry } from "../site/types";
 import { derivedTerms, flattenDerivations, relatedLinkIndex, sharedRoots, useLinkIndex } from "../site/usages";
+import { uri } from "../util";
 import { RichText } from "./richText";
 
 interface Relative {
   readonly descent: Descent;
   readonly related: RelatedLanguage;
   readonly entry: AnyEntry;
+  /** The entry's group, when it's a descendant's root. */
+  readonly group: readonly AnyEntry[];
   readonly link: DescentLink;
 }
 
+type ShownWord = Pick<AnyEntry, "link" | "disp" | "meanings" | "part">;
+
+function glossOf(entry: Pick<AnyEntry, "meanings">): string {
+  return entry.meanings.map((m) => m.eng).join("; ");
+}
+
 export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" | "meanings"> }) {
-  const gloss = entry.meanings.map((m) => m.eng).join("; ");
+  const gloss = glossOf(entry);
   return <>
     <WordLink entry={entry} />
     {gloss && ` (“${gloss}”)`}
   </>;
 }
 
+/** A word with its group's meanings, each after its part when the group has several entries. */
+function GroupWord({ group, parts }: { group: readonly ShownWord[]; parts: KeyValue }) {
+  if (group.length === 1) return <RelatedWord entry={group[0]} />;
+  const glosses = group.map((e) => `${shortPartName(parts, e.part).toLowerCase()} “${glossOf(e)}”`);
+  return <>
+    <WordLink entry={group[0]} /> ({glosses.join("; ")})
+  </>;
+}
+
+/**
+ * The entry's relatives in each neighbour: the ancestor words linked to any entry of its group, or the roots of the
+ * descendant words it's linked to.
+ */
 function useRelatives(entry: Entry, side: "ancestor" | "descendant"): Relative[] {
   const { id } = useSite();
   const languages = useData().related;
+  const group = useConversions().group(entry);
   const found: Relative[] = [];
   for (const descent of side === "ancestor" ? ancestryOf(id) : descendancyOf(id)) {
     const related = languages.get(descent[side]);
     if (related == null) continue;
     if (side === "ancestor") {
-      for (const ancestor of findAncestors(entry, related.entries, descent.descendant)) {
+      for (const ancestor of group.flatMap((e) => findAncestors(e, related.entries, descent.descendant))) {
         const link = descentLink(ancestor.stored, descent.descendant);
-        if (link) found.push({ descent, related, entry: ancestor, link });
+        if (link) found.push({ descent, related, entry: ancestor, group: [ancestor], link });
       }
     } else {
       const link = descentLink(entry.stored, descent.descendant);
       if (!link) continue;
+      const conversions = conversionsOf(related.entries);
       for (const descendant of findDescendants(entry, related.entries, descent.descendant)) {
-        found.push({ descent, related, entry: descendant, link });
+        const root = conversions.root(descendant);
+        found.push({ descent, related, entry: root, group: conversions.group(root), link });
       }
     }
   }
@@ -76,12 +104,28 @@ function Ancestor({ relative: { descent, related, entry, link } }: { relative: R
   </>;
 }
 
-export function Ancestry({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
+function Ancestry({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
   const ancestors = useRelatives(entry, "ancestor");
   if (ancestors.length === 0) return null;
   return <>
     {heading}
     {ancestors.map((a) => <Ancestor key={relativeKey(a)} relative={a} />)}
+  </>;
+}
+
+/**
+ * Where the entry comes from, at the top of its Etymology: the entry it was converted from, or for a group's root,
+ * the ancestors of the whole group.
+ */
+export function Origin({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
+  const { config } = useData();
+  const parent = useConversions().parent(entry);
+  if (parent === undefined) return <Ancestry entry={entry} heading={heading} />;
+  return <>
+    {heading}
+    <p>
+      From the <Link to={uri`#${parent.anchor}`}>{shortPartName(config.parts, parent.part).toLowerCase()}</Link>.
+    </p>
   </>;
 }
 
@@ -94,7 +138,7 @@ export function Descendants({ entry }: { entry: Entry }) {
     </H4>
     <ul>
       {descendants.map((d) => <li key={relativeKey(d)}>
-        {d.related.language.name}: <RelatedWord entry={d.entry} />
+        {d.related.language.name}: <GroupWord group={d.group} parts={d.related.config.parts} />
         <Irregular descent={d.descent} link={d.link} />
       </li>)}
     </ul>
@@ -105,29 +149,33 @@ export function InlineDescendants({ entry }: { entry: Entry }) {
   const descendants = useRelatives(entry, "descendant");
   return descendants.map((d) => <Fragment key={relativeKey(d)}>
     {" → "}
-    {d.related.language.name} <RelatedWord entry={d.entry} />
+    {d.related.language.name} <GroupWord group={d.group} parts={d.related.config.parts} />
   </Fragment>);
 }
 
-type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, members: readonly Entry[]];
+type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, words: readonly Entry[]];
 
+/** For a group's root: the other words from its ancestors' roots, left out those the group's Derived terms list. */
 function useRelatedGroups(entry: Entry): RelatedGroup[] {
   const { id } = useSite();
   const { entries, related: languages } = useData();
-  const derived = flattenDerivations(derivedTerms(useLinkIndex(), id, entry));
+  const conversions = useConversions();
+  const linkIndex = useLinkIndex();
+  if (conversions.root(entry) !== entry) return [];
+  const group = conversions.group(entry);
+  const left = new Set(group.flatMap((e) => [e, ...flattenDerivations(derivedTerms(linkIndex, id, e))]));
   const groups: RelatedGroup[] = [];
   for (const descent of ancestryOf(id)) {
     const related = languages.get(descent.ancestor);
     if (related == null) continue;
     const index = relatedLinkIndex(related);
-    for (const ancestor of findAncestors(entry, related.entries, descent.descendant)) {
+    for (const ancestor of group.flatMap((e) => findAncestors(e, related.entries, descent.descendant))) {
       for (const { root, members } of sharedRoots(index, related.id, ancestor, related.entries)) {
-        const words = new Map(
-          members.flatMap((m) => findDescendants(m, entries, descent.descendant)).map((w) => [w.hash, w] as const),
+        const words = new Set(
+          members.flatMap((m) => findDescendants(m, entries, descent.descendant)).map((w) => conversions.root(w)),
         );
-        words.delete(entry.hash);
-        for (const d of derived) words.delete(d.hash);
-        if (words.size > 0) groups.push([related, root, [...words.values()]]);
+        for (const w of left) words.delete(w);
+        if (words.size > 0) groups.push([related, root, [...words]]);
       }
     }
   }
@@ -135,6 +183,8 @@ function useRelatedGroups(entry: Entry): RelatedGroup[] {
 }
 
 export function RelatedTerms({ entry }: { entry: Entry }) {
+  const { config } = useData();
+  const conversions = useConversions();
   const groups = useRelatedGroups(entry);
   if (groups.length === 0) return null;
   return <>
@@ -146,7 +196,7 @@ export function RelatedTerms({ entry }: { entry: Entry }) {
         From {related.language.name} <RelatedWord entry={root} />
         <ul>
           {words.map((w) => <li key={w.hash}>
-            <RelatedWord entry={w} />
+            <GroupWord group={conversions.group(w)} parts={config.parts} />
           </li>)}
         </ul>
       </li>)}

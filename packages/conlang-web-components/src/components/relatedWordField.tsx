@@ -1,13 +1,16 @@
 import { Button, Classes, Code, Icon, Spinner, SpinnerSize } from "@blueprintjs/core";
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 
 import { DescentLink } from "../apiTypes";
+import { shortPartName } from "../config";
 import { useData } from "../site/context";
+import { conversionsOf } from "../site/conversions";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
 import { checkDescent, comparableForm, findAncestors } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
 import { useLanguageSearch } from "../site/search";
+import { AnyEntry } from "../site/types";
 import { RelatedWord } from "./lineage";
 import { EntrySelect } from "./wordSelect";
 
@@ -24,8 +27,13 @@ interface RelatedWordFieldProps {
   readonly predicted?: string;
 }
 
+/** Offers only the roots of groups. */
 function Picker({ related, onSelect }: { related: RelatedLanguage; onSelect: (hash: string) => void }) {
-  const { entries, config } = related;
+  const { config } = related;
+  const entries = useMemo(() => {
+    const conversions = conversionsOf(related.entries);
+    return related.entries.filter((e) => conversions.root(e) === e);
+  }, [related.entries]);
   const search = useLanguageSearch(entries, config.parts, config.pipelines);
   return <EntrySelect entries={entries} search={search} onSelect={(e) => onSelect(e.hash)}>
     <Button size="small" icon="search" text="Pick" />
@@ -38,6 +46,27 @@ function AlsoLinked({ language, hash, word }: { language: LanguageId; hash: stri
   if (others.length === 0) return null;
   return <div className={Classes.TEXT_MUTED}>
     Also linked from <WordLinks entries={others} />
+  </div>;
+}
+
+function NotRoot({
+  related,
+  linked,
+  onLink,
+}: {
+  related: RelatedLanguage;
+  linked: AnyEntry;
+  onLink: (word: string) => void;
+}) {
+  const root = conversionsOf(related.entries).root(linked);
+  if (root === linked) return null;
+  const part = (e: AnyEntry) => shortPartName(related.config.parts, e.part).toLowerCase();
+  return <div className="related-word-check">
+    <Icon icon="warning-sign" intent="warning" />
+    <span>
+      The {part(linked)} is not the root, the {part(root)} is.
+    </span>
+    <Button size="small" text="Link the root" onClick={() => onLink(root.hash)} />
   </div>;
 }
 
@@ -124,6 +153,11 @@ function Field({ language, hash, value, onChange, predicted }: RelatedWordFieldP
       lemma={linked.lemma}
       predicted={predicted}
       onChange={onChange}
+    />}
+    {value && linked && related && <NotRoot
+      related={related}
+      linked={linked}
+      onLink={(word) => onChange({ ...value, word })}
     />}
     {value && <AlsoLinked language={language} hash={hash} word={value.word} />}
   </>;

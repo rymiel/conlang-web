@@ -5,7 +5,7 @@ import { useSite } from "../site/context";
 import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
 import { TranslationGloss } from "./gloss";
-import { Ancestry } from "./lineage";
+import { Origin } from "./lineage";
 import { RichText } from "./richText";
 import { Phonemic, Phonetic } from "./transcription";
 
@@ -18,12 +18,13 @@ export function SectionHeading({ kind }: { kind: SectionKind }) {
 export function SectionContent({
   entry,
   section,
-  ancestry = false,
+  origin = false,
   links = true,
 }: {
   entry: Entry;
   section: ApiSection;
-  ancestry?: boolean;
+  /** Start with where the entry comes from (`Origin`), in its first Etymology. */
+  origin?: boolean;
   /** Show the logged-in `[ edit ]` links beside a translation. */
   links?: boolean;
 }) {
@@ -33,7 +34,7 @@ export function SectionContent({
   } else if (simple !== undefined) {
     return <>
       <SectionHeading kind={simple} />
-      {ancestry && <Ancestry entry={entry} />}
+      {origin && <Origin entry={entry} />}
       <RichText text={section.content} on={entry.hash} />
     </>;
   } else {

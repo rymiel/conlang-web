@@ -27,6 +27,7 @@ export { ReverseEntry } from "./site/display";
 export { defineSite } from "./site/define";
 export { shortPartName } from "./config";
 export { LANGUAGES } from "./site/languages";
+export { conversionsOf } from "./site/conversions";
 export { checkDescent, type DescentCheck, descentLink, descentState, type DescentState } from "./site/lineage";
 export { useRelated } from "./site/related";
 export { type SearchKeyword } from "./site/search";
