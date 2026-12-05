@@ -97,7 +97,7 @@ export const CORRESPONDENCE_TABS: readonly {
 }[] = [
   {
     id: "attention",
-    title: "Needs attention",
+    title: "Issues",
     intent: "danger",
     test: (r) => r.kind === "ancestor" && r.problems.length > 0,
   },
