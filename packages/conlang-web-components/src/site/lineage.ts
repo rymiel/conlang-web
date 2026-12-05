@@ -108,3 +108,52 @@ export function findDescendants<T extends LinkedWord>(
   const link = descentLink(entry.stored, descendant);
   return link ? descendants.filter((d) => d.hash === link.word) : [];
 }
+
+/** The hashes of `id`'s words that an ancestor word links to. */
+export function ancestorLinks(
+  id: LanguageId,
+  related: ReadonlyMap<LanguageId, { readonly entries: readonly { readonly stored: AnyApiWord }[] } | null>,
+  descent: readonly Descent[] = DESCENT,
+): Set<string> {
+  const linked = new Set<string>();
+  for (const { ancestor, descendant } of ancestryOf(id, descent)) {
+    for (const a of related.get(ancestor)?.entries ?? []) {
+      const link = descentLink(a.stored, descendant);
+      if (link) linked.add(link.word);
+    }
+  }
+  return linked;
+}
+
+/**
+ * A conversion group's inheritance: `linked` when an ancestor links any of its entries, `notInherited` when its root,
+ * the first entry, is marked so. Both at once is a contradiction.
+ */
+export interface Inheritance {
+  readonly linked: boolean;
+  readonly notInherited: boolean;
+}
+
+export function inheritance(group: readonly LinkedWord[], linked: ReadonlySet<string>): Inheritance {
+  return {
+    linked: group.some((e) => linked.has(e.hash)),
+    notInherited: group[0]?.stored.inherited === false,
+  };
+}
+
+/** The `inherited:` search keyword; a contradiction matches both `yes` and `no`. */
+export function inheritedKeyword<E>(of: (entry: E) => Inheritance): SearchKeyword<E> {
+  return {
+    names: ["inherited"],
+    kind: "value",
+    description: "Inheritance from an ancestor word: yes (linked), no (marked not inherited) or unknown.",
+    values: {
+      yes: (e) => of(e).linked,
+      no: (e) => of(e).notInherited,
+      unknown: (e) => {
+        const { linked, notInherited } = of(e);
+        return !linked && !notInherited;
+      },
+    },
+  };
+}

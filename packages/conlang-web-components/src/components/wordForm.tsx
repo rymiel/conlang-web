@@ -1,5 +1,5 @@
 import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
-import { Dispatch, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
+import { Dispatch, Fragment, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
 import { KeyValue, partName, shortPartName } from "../config";
@@ -24,6 +24,7 @@ export function wordFormKeys(site: Site): readonly string[] {
     "gloss",
     "obsolete",
     ...(descendancyOf(site.id).length > 0 ? ["descendants"] : []),
+    ...(ancestryOf(site.id).length > 0 ? ["inherited"] : []),
     ...site.wordFormKeys,
   ];
 }
@@ -119,6 +120,56 @@ function LinkedAncestors({ entry, root }: { entry: Entry; root: string | undefin
   </FormWarning>);
 }
 
+/** On a root, its group's ancestor words or else the "Not inherited" box, which also shows while set, to clear it. */
+function InheritedRows({
+  value,
+  entry,
+  pendingLinks,
+  onChange,
+}: {
+  value: WordFields;
+  entry: Entry | undefined;
+  pendingLinks: boolean;
+  onChange: (inherited: false | undefined) => void;
+}) {
+  const { id } = useSite();
+  const { entries, config, related } = useData();
+  const conversions = useConversions();
+  const root = value.convertedFrom === undefined;
+  const source = entries.find((e) => e.hash === value.convertedFrom);
+  const sourceRoot = source && conversions.root(source);
+  const group = root && entry !== undefined ? conversions.subtree(entry) : [];
+  const rows = ancestryOf(id).flatMap((descent) => {
+    const language = related.get(descent.ancestor);
+    if (language == null) return [];
+    const ancestors = group.flatMap((e) => findAncestors(e, language.entries, descent.descendant));
+    return ancestors.length === 0 ? [] : [{ language, ancestors }];
+  });
+  const linked = rows.length > 0 || pendingLinks;
+  const set = value.inherited === false;
+
+  return <>
+    {rows.map(({ language, ancestors }) => <FormRow key={language.id} label={`${language.language.name} word`}>
+      {ancestors.map((a, i) => <Fragment key={a.hash}>
+        {i > 0 && ", "}
+        <RelatedWord entry={a} />
+      </Fragment>)}
+    </FormRow>)}
+    {(set || (root && !linked)) && <FormRow>
+      <Checkbox
+        checked={set}
+        onChange={(e) => onChange(e.currentTarget.checked ? false : undefined)}
+        label="Not inherited"
+      />
+    </FormRow>}
+    {set && !root && <FormWarning>
+      Belongs on the root
+      {sourceRoot && `, the ${shortPartName(config.parts, sourceRoot.part).toLowerCase()}`}.
+    </FormWarning>}
+    {set && root && linked && <FormWarning>Contradicts the ancestor link.</FormWarning>}
+  </>;
+}
+
 /** The entry with the same lemma this one was converted from, leaving out those converted from this one. */
 function ConvertedFrom({
   value,
@@ -192,7 +243,7 @@ function DescendantRow({
       language={descendant}
       hash={hash}
       value={value.descendants?.[descendant]}
-      predicted={predict(value.lemma)}
+      predicted={value.lemma === "" ? undefined : predict(value.lemma)}
       onChange={(link) => onChange((d) => ({ ...d, descendants: { ...d.descendants, [descendant]: link } }))}
     />
   </FormRow>;
@@ -203,11 +254,14 @@ export const WordForm = memo(function WordForm({
   value,
   onChange,
   entry,
+  pendingLinks = false,
 }: {
   value: WordFields;
   onChange: Dispatch<SetStateAction<WordFields>>;
   /** The entry being edited, if any. */
   entry?: Entry;
+  /** Whether an ancestor word will link the new word once it's saved. */
+  pendingLinks?: boolean;
 }) {
   const site = useSite();
   const { language, tag, onPartChange, draftProblems, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;
@@ -273,6 +327,12 @@ export const WordForm = memo(function WordForm({
           onValueChange={(gloss) => set({ gloss: gloss === "" ? undefined : gloss })}
         />
       </FormRow>
+      {ancestryOf(site.id).length > 0 && <InheritedRows
+        value={value}
+        entry={entry}
+        pendingLinks={pendingLinks}
+        onChange={(inherited) => set({ inherited })}
+      />}
       {descendancyOf(site.id).map((descent) => <DescendantRow
         key={descent.descendant}
         descent={descent}

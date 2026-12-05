@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AnyApiWord } from "../src/apiTypes";
 import { Descent } from "../src/site/languages";
 import {
+  ancestorLinks,
   ancestryOf,
   checkDescent,
   descendancyOf,
@@ -10,6 +11,8 @@ import {
   descentState,
   findAncestors,
   findDescendants,
+  inheritance,
+  inheritedKeyword,
 } from "../src/site/lineage";
 
 function word(hash: string, fields: Record<string, unknown> = {}) {
@@ -122,5 +125,42 @@ describe("findDescendants", () => {
     expect(findDescendants(linked(null), descendants, "fengrim")).toEqual([]);
     expect(findDescendants(word("a"), descendants, "fengrim")).toEqual([]);
     expect(findDescendants(linked({ word: "z" }), descendants, "fengrim")).toEqual([]);
+  });
+});
+
+describe("inheritance", () => {
+  const link = (hash: string) => ({ descendants: { fengrim: { word: hash } } });
+  const related = new Map([
+    ["proto-fengrim" as const, { entries: [word("a", link("x")), word("b", { descendants: { fengrim: null } })] }],
+    ["solerian" as const, null],
+  ]);
+  const linked = ancestorLinks("fengrim", related, DESCENT);
+  const root = word("r", { inherited: false });
+
+  it("collects the words the ancestors link", () => {
+    expect([...linked]).toEqual(["x"]);
+    expect(ancestorLinks("proto-fengrim", related, DESCENT).size).toBe(0);
+  });
+
+  it("is linked through any entry of the group, and not inherited through its root", () => {
+    expect(inheritance([word("y"), word("x")], linked)).toEqual({ linked: true, notInherited: false });
+    expect(inheritance([root, word("y")], linked)).toEqual({ linked: false, notInherited: true });
+    expect(inheritance([word("y"), word("z", { inherited: false })], linked)).toEqual({
+      linked: false,
+      notInherited: false,
+    });
+  });
+
+  it("matches a contradiction as both yes and no", () => {
+    const keyword = inheritedKeyword((group: ReturnType<typeof word>[]) => inheritance(group, linked));
+    if (keyword.kind !== "value") throw new Error("not a value keyword");
+    const groups = { linked: [word("x")], not: [root], both: [word("x", { inherited: false })], neither: [word("y")] };
+    const matching = (value: string) =>
+      Object.entries(groups)
+        .filter(([, g]) => keyword.values[value](g))
+        .map(([k]) => k);
+    expect(matching("yes")).toEqual(["linked", "both"]);
+    expect(matching("no")).toEqual(["not", "both"]);
+    expect(matching("unknown")).toEqual(["neither"]);
   });
 });

@@ -70,6 +70,14 @@ function NotRoot({
   </div>;
 }
 
+function NotInherited({ related, linked }: { related: RelatedLanguage; linked: AnyEntry }) {
+  if (conversionsOf(related.entries).root(linked).stored.inherited !== false) return null;
+  return <div className="related-word-check">
+    <Icon icon="warning-sign" intent="warning" />
+    <span>Marked not inherited.</span>
+  </div>;
+}
+
 interface RegularityProps {
   readonly link: DescentLink;
   readonly lemma: string;
@@ -159,6 +167,7 @@ function Field({ language, hash, value, onChange, predicted }: RelatedWordFieldP
       linked={linked}
       onLink={(word) => onChange({ ...value, word })}
     />}
+    {linked && related && <NotInherited related={related} linked={linked} />}
     {value && <AlsoLinked language={language} hash={hash} word={value.word} />}
   </>;
 }

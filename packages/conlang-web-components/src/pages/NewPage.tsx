@@ -174,7 +174,7 @@ export default function NewPage() {
       <PendingFieldset pending={saving}>
         <OpenBlock id="word">
           <PendingFieldset pending={draft.hash !== undefined}>
-            <WordForm value={draft.fields} onChange={setFields} />
+            <WordForm value={draft.fields} onChange={setFields} pendingLinks={links.length > 0} />
           </PendingFieldset>
           <PendingLinks links={links} />
         </OpenBlock>

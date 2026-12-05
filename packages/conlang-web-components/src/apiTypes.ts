@@ -28,6 +28,8 @@ export interface AnyApiWord extends ApiBase {
   obsolete?: boolean;
   gloss?: string;
   descendants?: Descendants;
+  /** Purposefully not linked to an ancestor. */
+  inherited?: false;
   /** The entry with the same lemma this one was converted from, as another part of speech. */
   convertedFrom?: string;
   meanings: string[];
