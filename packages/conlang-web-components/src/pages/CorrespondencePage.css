@@ -3,8 +3,12 @@
   row-gap: 4px;
 }
 
-.correspondence {
-  margin-top: 12px;
+.correspondence-sticky {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+  padding-top: 4px;
+  background-color: #252a31;
 }
 
 .correspondence-row {
@@ -23,6 +27,7 @@
 }
 
 .correspondence-head {
+  margin-top: 12px;
   font-size: 0.85em;
 }
 

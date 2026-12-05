@@ -183,41 +183,37 @@ function Correspondence({ descent, tab, related }: { descent: Descent; tab: stri
   if (current === undefined) return <Navigate to={uri`/correspondence/${descent.descendant}`} replace />;
   const shown = rows.filter(current.test);
 
-  return <div className="page-content correspondence-page">
-    <Tabs
-      id="correspondence-tabs"
-      animate={false}
-      selectedTabId={current.id}
-      onChange={(id) => navigate(uri`/correspondence/${descent.descendant}/${String(id)}`)}
-    >
-      {CORRESPONDENCE_TABS.map((t) => <Tab
-        key={t.id}
-        id={t.id}
-        title={t.title}
-        tagContent={rows.filter(t.test).length}
-        tagProps={{ intent: t.intent }}
-      />)}
-    </Tabs>
+  const withProblems = shown.some((r) => r.kind === "ancestor" && r.problems.length > 0);
+
+  return <div className={`page-content correspondence-page${withProblems ? " correspondence-with-problems" : ""}`}>
+    <div className="correspondence-sticky">
+      <Tabs
+        id="correspondence-tabs"
+        animate={false}
+        selectedTabId={current.id}
+        onChange={(id) => navigate(uri`/correspondence/${descent.descendant}/${String(id)}`)}
+      >
+        {CORRESPONDENCE_TABS.map((t) => <Tab
+          key={t.id}
+          id={t.id}
+          title={t.title}
+          tagContent={rows.filter(t.test).length}
+          tagProps={{ intent: t.intent }}
+        />)}
+      </Tabs>
+      {shown.length > 0 && <div className={`correspondence-row correspondence-head ${Classes.TEXT_MUTED}`}>
+        <div className="correspondence-ancestor">{LANGUAGES[descent.ancestor].name}</div>
+        <div className="correspondence-prediction">Predicted</div>
+        <div className="correspondence-descendant">{related.language.name}</div>
+      </div>}
+    </div>
     {shown.length === 0 ? (
       <NonIdealState
         icon={current.id === "attention" ? "tick-circle" : "search"}
         title={current.id === "attention" ? "Nothing needs attention" : "No words"}
       />
     ) : (
-      <div
-        className={
-          shown.some((r) => r.kind === "ancestor" && r.problems.length > 0)
-            ? "correspondence correspondence-with-problems"
-            : "correspondence"
-        }
-      >
-        <div className={`correspondence-row correspondence-head ${Classes.TEXT_MUTED}`}>
-          <div className="correspondence-ancestor">{LANGUAGES[descent.ancestor].name}</div>
-          <div className="correspondence-prediction">Predicted</div>
-          <div className="correspondence-descendant">{related.language.name}</div>
-        </div>
-        {shown.map((row) => <Row key={rowKey(row)} row={row} descent={descent} related={related} />)}
-      </div>
+      shown.map((row) => <Row key={rowKey(row)} row={row} descent={descent} related={related} />)
     )}
   </div>;
 }
