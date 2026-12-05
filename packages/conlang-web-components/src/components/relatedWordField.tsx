@@ -156,12 +156,14 @@ function Field({ language, hash, value, onChange, predicted }: RelatedWordFieldP
       {value !== null && <Button size="small" text="None" onClick={() => onChange(null)} />}
       {value !== undefined && <Button size="small" text="Clear" onClick={() => onChange(undefined)} />}
     </div>
-    {value && linked && predicted !== undefined && <Regularity
-      link={value}
-      lemma={linked.lemma}
-      predicted={predicted}
-      onChange={onChange}
-    />}
+    {predicted !== undefined &&
+      (value && linked ? (
+        <Regularity link={value} lemma={linked.lemma} predicted={predicted} onChange={onChange} />
+      ) : (
+        <div className={Classes.TEXT_MUTED}>
+          The sound changes give <i>{comparableForm(predicted)}</i>.
+        </div>
+      ))}
     {value && linked && related && <NotRoot
       related={related}
       linked={linked}
