@@ -142,7 +142,7 @@ function Content({ proto, modern }: { proto: readonly Entry[]; modern: readonly 
         return <EntryRow key={e.hash} from={e} link={link} to={m} root={m && conversions.root(m)} />;
       })}
     {modern
-      .filter((m) => conversions.root(m) === m && !linked.has(m))
+      .filter((m) => conversions.root(m) === m && !linked.has(m) && m.stored.inherited !== false)
       .map((m) => <EmptyModernEntry key={m.hash} to={m} status={<Icon icon="help" size={20} />} />)}
   </div>;
 }
