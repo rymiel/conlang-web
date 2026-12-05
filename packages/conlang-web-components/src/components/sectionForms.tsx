@@ -63,7 +63,7 @@ export function AddSectionButton({ onSelect }: { onSelect: (title: SectionTitle)
   />;
 }
 
-const wordLink = (word: Entry) => `[${word.hash}] (“${word.meanings[0]?.eng}”)`;
+const wordLink = (word: Entry) => `[${word.hash}]`;
 
 interface SectionFormProps {
   value: SectionFields;
