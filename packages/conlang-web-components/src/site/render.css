@@ -34,6 +34,8 @@ header {
   flex: 1;
   min-width: 0;
   position: relative;
+  /* Keeps the hidden measuring copy from widening the page. */
+  overflow-x: clip;
 }
 
 .header-titles-row,
