@@ -18,3 +18,14 @@
 .new-saved p {
   margin-bottom: 8px;
 }
+
+.new-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.new-section .section-form {
+  flex: 1;
+  min-width: 0;
+}

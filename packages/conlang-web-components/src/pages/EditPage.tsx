@@ -1,14 +1,4 @@
-import {
-  Button,
-  Callout,
-  Code,
-  HTMLTable,
-  Menu,
-  MenuItem,
-  NonIdealState,
-  PopoverNext as Popover,
-  Tag,
-} from "@blueprintjs/core";
+import { Button, Callout, Code, HTMLTable, NonIdealState, Tag } from "@blueprintjs/core";
 import { ReactNode, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
@@ -29,7 +19,13 @@ import {
 } from "../components/editSession";
 import { Abbr } from "../components/interlinear";
 import { canSaveMeaning, MeaningForm } from "../components/meaningForm";
-import { canSaveSection, emptySection, SectionForm, UnknownSection } from "../components/sectionForms";
+import {
+  AddSectionButton,
+  canSaveSection,
+  emptySection,
+  SectionForm,
+  UnknownSection,
+} from "../components/sectionForms";
 import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
 import { canSaveWord, WORD_FORM_KEYS, WordForm } from "../components/wordForm";
@@ -37,7 +33,7 @@ import { MeaningText, SectionContent, WordPageHeader } from "../components/wordV
 import { partName } from "../config";
 import { useData, useSite } from "../site/context";
 import { StatusTags } from "../site/display";
-import { allSections, SECTION_KINDS, sectionKind, SectionTitle } from "../site/sections";
+import { allSections, sectionKind, SectionTitle } from "../site/sections";
 import { Entry, Meaning, MeaningFields } from "../site/types";
 import { plural, sameFields, uri } from "../util";
 
@@ -238,20 +234,7 @@ function AddSection({ entry, to }: { entry: Entry; to: string }) {
     </OpenBlock>;
   }
 
-  return <Popover
-    placement="bottom-start"
-    content={
-      <Menu>
-        {SECTION_KINDS.map((k) => <MenuItem
-          key={k.title}
-          text={k.name}
-          icon={k.icon}
-          onClick={() => openBlock("add", { to, kind: k.title })}
-        />)}
-      </Menu>
-    }
-    renderTarget={({ isOpen, ...targetProps }) => <AddButton {...targetProps} text="Section" active={isOpen} />}
-  />;
+  return <AddSectionButton onSelect={(kind) => openBlock("add", { to, kind })} />;
 }
 
 function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {

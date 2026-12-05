@@ -1,9 +1,10 @@
 import { Button, H4, InputGroup, Menu, MenuItem, PopoverNext as Popover, Pre, TextArea } from "@blueprintjs/core";
 import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
-import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { SECTION_KINDS, sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
-import { SectionFields } from "../site/types";
+import { Entry, SectionFields } from "../site/types";
+import { AddButton } from "./editSession";
 import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import { RichText } from "./richText";
@@ -27,23 +28,64 @@ export function canSaveSection({ title, content }: SectionFields): boolean {
   return content.trim() !== "";
 }
 
+/** Whether a section has nothing filled in, so the new page can leave it out. */
+export function isEmptySection({ title, content }: SectionFields): boolean {
+  if (title === SectionTitle.TRANSLATION) {
+    return parseInterlinear(content).every((line) => line.replaceAll(/[“”]/g, "").trim() === "");
+  }
+  return content.trim() === "";
+}
+
+/** "+ Section", with a menu of the kinds. */
+export function AddSectionButton({ onSelect }: { onSelect: (title: SectionTitle) => void }) {
+  const chosen = useRef<SectionTitle | null>(null);
+  // The menu holds focus until it has closed, so the new section's form can only take focus after that.
+  const added = () => {
+    if (chosen.current === null) return;
+    onSelect(chosen.current);
+    chosen.current = null;
+  };
+  return <Popover
+    placement="bottom-start"
+    shouldReturnFocusOnClose={false}
+    onClosed={added}
+    content={
+      <Menu>
+        {SECTION_KINDS.map((k) => <MenuItem
+          key={k.title}
+          text={k.name}
+          icon={k.icon}
+          onClick={() => (chosen.current = k.title)}
+        />)}
+      </Menu>
+    }
+    renderTarget={({ isOpen, ...targetProps }) => <AddButton {...targetProps} text="Section" active={isOpen} />}
+  />;
+}
+
+const wordLink = (word: Entry) => `[${word.hash}] (“${word.meanings[0]?.eng}”)`;
+
 interface SectionFormProps {
   value: SectionFields;
   onChange: Dispatch<SetStateAction<SectionFields>>;
-  /** The word the section belongs to. */
-  on: string;
+  /** The word the section belongs to, unless it's unsaved. */
+  on?: string;
   /** The saved section's hash, for the docs embed. */
   hash?: string;
+  autoFocus?: boolean;
+  /** Shows "Compound" in an etymology, which appends a word to it and calls this with the word. */
+  onCompound?: (word: Entry) => void;
 }
 
 interface ContentFormProps {
   value: string;
   onChange: Setter;
-  on: string;
+  on?: string;
+  autoFocus: boolean;
 }
 
 /** Controlled form for a section. */
-export function SectionForm({ value, onChange, on, hash }: SectionFormProps) {
+export function SectionForm({ value, onChange, on, hash, autoFocus = true, onCompound }: SectionFormProps) {
   const kind = sectionKind(value.title);
   const setContent: Setter = (action) =>
     onChange((s) => ({ ...s, content: typeof action === "function" ? action(s.content) : action }));
@@ -52,9 +94,17 @@ export function SectionForm({ value, onChange, on, hash }: SectionFormProps) {
   return <div className="section-form">
     {kind && <SectionHeading kind={kind} />}
     {value.title === SectionTitle.TRANSLATION ? (
-      <TranslationForm value={value.content} onChange={setContent} on={on} hash={hash} />
+      <TranslationForm value={value.content} onChange={setContent} on={on} hash={hash} autoFocus={autoFocus} />
     ) : (
-      <TextForm value={value.content} onChange={setContent} on={on} title={value.title} onTitleChange={setTitle} />
+      <TextForm
+        value={value.content}
+        onChange={setContent}
+        on={on}
+        autoFocus={autoFocus}
+        title={value.title}
+        onTitleChange={setTitle}
+        onCompound={value.title === SectionTitle.ETYMOLOGY ? onCompound : undefined}
+      />
     )}
   </div>;
 }
@@ -63,9 +113,15 @@ function TextForm({
   value,
   onChange,
   on,
+  autoFocus,
   title,
   onTitleChange,
-}: ContentFormProps & { title: string; onTitleChange: (title: string) => void }) {
+  onCompound,
+}: ContentFormProps & {
+  title: string;
+  onTitleChange: (title: string) => void;
+  onCompound?: (word: Entry) => void;
+}) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [telephone, setTelephone] = useState(false);
 
@@ -86,6 +142,16 @@ function TextForm({
     }
   };
 
+  const compound = (word: Entry) => {
+    const element = area.current;
+    if (element === null) return;
+    const text = element.value;
+    const separator = text.trim() === "" ? "" : /\s$/.test(text) ? "+ " : " + ";
+    element.setSelectionRange(text.length, text.length);
+    insert(separator + wordLink(word));
+    onCompound?.(word);
+  };
+
   return <>
     <TextArea
       inputRef={area}
@@ -95,12 +161,21 @@ function TextForm({
       fill
       autoResize
       rows={4}
-      autoFocus
+      autoFocus={autoFocus}
     />
     <div className="section-form-tools">
-      <WordSelect onSelect={(t) => insert(`[${t.hash}] (“${t.meanings[0]?.eng}”)`)}>
+      <WordSelect onSelect={(t) => insert(wordLink(t))}>
         <Button size="small" icon="add" text="Word link" onMouseDown={keepFocus} />
       </WordSelect>
+      {onCompound && <WordSelect onSelect={compound}>
+        <Button
+          size="small"
+          icon="plus"
+          text="Compound"
+          title="Add a word to the end of the etymology and the lemma"
+          onMouseDown={keepFocus}
+        />
+      </WordSelect>}
       <Button
         size="small"
         icon="chat"
@@ -130,7 +205,7 @@ function TextForm({
 /** Prevents a click on a button from taking focus from the text area. */
 const keepFocus = (e: MouseEvent) => e.preventDefault();
 
-function TranslationForm({ value, onChange, on, hash }: ContentFormProps & { hash?: string }) {
+function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormProps & { hash?: string }) {
   const lines = parseInterlinear(value);
   const setLine =
     (index: number): Setter =>
@@ -143,7 +218,14 @@ function TranslationForm({ value, onChange, on, hash }: ContentFormProps & { has
   const [setSource, setGloss, setTranslation] = [setLine(0), setLine(1), setLine(2)];
 
   return <>
-    <InputGroup value={lines[0]} onValueChange={setSource} placeholder="Source" aria-label="Source" autoFocus fill />
+    <InputGroup
+      value={lines[0]}
+      onValueChange={setSource}
+      placeholder="Source"
+      aria-label="Source"
+      autoFocus={autoFocus}
+      fill
+    />
     <InputGroup value={lines[1]} onValueChange={setGloss} placeholder="Gloss" aria-label="Gloss" />
     <InputGroup value={lines[2]} onValueChange={setTranslation} placeholder="Translation" aria-label="Translation" />
     <div className="section-form-tools">

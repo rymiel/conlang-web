@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { createDraft, CreateRecord, draftFromQuery, meaningDraft, NewWordDraft, sameDraft } from "../src/site/newWord";
+import {
+  createDraft,
+  CreateRecord,
+  cullSections,
+  draftFromQuery,
+  meaningDraft,
+  NewWordDraft,
+  sameDraft,
+  sectionDraft,
+} from "../src/site/newWord";
 
 function query(params: Record<string, string>): URLSearchParams {
   return new URLSearchParams(params);
@@ -11,7 +20,14 @@ describe("draftFromQuery", () => {
     const draft = draftFromQuery(query({}));
     expect(draft.fields).toEqual({ lemma: "", part: "", gloss: undefined });
     expect(draft.meanings.map((m) => m.fields)).toEqual([{ eng: "" }]);
+    expect(draft.sections).toEqual([]);
     expect(draft.hash).toBeUndefined();
+  });
+
+  it("starts the word with the given sections", () => {
+    const draft = draftFromQuery(query({}), {}, [{ title: "etymology", content: "" }]);
+    expect(draft.sections.map((s) => s.fields)).toEqual([{ title: "etymology", content: "" }]);
+    expect(draft.meanings[0].sections).toEqual([]);
   });
 
   it("reads the fields and the site's own", () => {
@@ -41,6 +57,32 @@ describe("sameDraft", () => {
     expect(sameDraft(a, b)).toBe(true);
     expect(sameDraft(a, { ...b, meanings: [...b.meanings, meaningDraft()] })).toBe(false);
     expect(sameDraft(a, { ...b, fields: { ...b.fields, lemma: "x" } })).toBe(false);
+  });
+
+  it("compares the sections", () => {
+    const a = draftFromQuery(query({ eng: "a" }), {}, [{ title: "etymology", content: "" }]);
+    const b = draftFromQuery(query({ eng: "a" }), {}, [{ title: "etymology", content: "" }]);
+    expect(sameDraft(a, b)).toBe(true);
+    const section = sectionDraft({ title: "usage", content: "" });
+    expect(sameDraft(a, { ...b, sections: [...b.sections, section] })).toBe(false);
+    const meanings = b.meanings.map((m) => ({ ...m, sections: [section] }));
+    expect(sameDraft(a, { ...b, meanings })).toBe(false);
+  });
+});
+
+describe("cullSections", () => {
+  it("drops the unsaved sections it's told to", () => {
+    const empty = sectionDraft({ title: "etymology", content: "" });
+    const full = sectionDraft({ title: "usage", content: "x" });
+    const saved = { ...sectionDraft({ title: "usage", content: "" }), hash: "s1" };
+    const draft: NewWordDraft = {
+      ...draftFromQuery(query({})),
+      sections: [empty, full, saved],
+      meanings: [{ ...meaningDraft(), sections: [full, empty] }],
+    };
+    const culled = cullSections(draft, (s) => s.content === "");
+    expect(culled.sections).toEqual([full, saved]);
+    expect(culled.meanings[0].sections).toEqual([full]);
   });
 });
 
@@ -87,6 +129,45 @@ describe("createDraft", () => {
     expect(await createDraft(saved, second.create, (d) => (saved = d))).toBe("h1");
     expect(second.calls).toEqual(['/meaning {"to":"h1"} {"eng":"b"} -> h1']);
     expect(saved.meanings.map((m) => m.hash)).toEqual(["h2", "h1"]);
+  });
+
+  const withSections: NewWordDraft = {
+    ...draft,
+    sections: [sectionDraft({ title: "etymology", content: "e" })],
+    meanings: draft.meanings.map((m, i) => ({
+      ...m,
+      sections: i === 0 ? [sectionDraft({ title: "usage", content: "u" })] : [],
+    })),
+  };
+
+  it("creates each section after its parent", async () => {
+    const { calls, create } = recorder();
+    let saved = withSections;
+    expect(await createDraft(withSections, create, (d) => (saved = d))).toBe("h1");
+    expect(calls).toEqual([
+      '/word {} {"lemma":"wii","part":"N"} -> h1',
+      '/section {"to":"h1"} {"title":"etymology","content":"e"} -> h2',
+      '/meaning {"to":"h1"} {"eng":"a"} -> h3',
+      '/section {"to":"h3"} {"title":"usage","content":"u"} -> h4',
+      '/meaning {"to":"h1"} {"eng":"b"} -> h5',
+    ]);
+    expect(saved.sections.map((s) => s.hash)).toEqual(["h2"]);
+    expect(saved.meanings.map((m) => [m.hash, ...m.sections.map((s) => s.hash)])).toEqual([["h3", "h4"], ["h5"]]);
+  });
+
+  it("finishes a meaning's sections after a failure", async () => {
+    const first = recorder(4);
+    let saved = withSections;
+    await expect(createDraft(withSections, first.create, (d) => (saved = d))).rejects.toThrow("failed");
+    expect(saved.meanings[0].hash).toBe("h3");
+    expect(saved.meanings[0].sections[0].hash).toBeUndefined();
+
+    const second = recorder();
+    await createDraft(saved, second.create, (d) => (saved = d));
+    expect(second.calls).toEqual([
+      '/section {"to":"h3"} {"title":"usage","content":"u"} -> h1',
+      '/meaning {"to":"h1"} {"eng":"b"} -> h2',
+    ]);
   });
 
   it("leaves the draft alone when the word fails", async () => {
