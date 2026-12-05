@@ -1,4 +1,4 @@
-import { hideEscapes, showEscapes, WORD_LINK } from "./links";
+import { hideEscapes, linkMeaning, readWordLink, showEscapes, WORD_LINK } from "./links";
 
 /** The order of a word's meanings and sections, as the layout endpoint takes it. */
 export interface Layout {
@@ -61,13 +61,23 @@ export function canMoveSection(layout: Layout, hash: string, dir: Direction): bo
   return moveSection(layout, hash, dir) !== layout;
 }
 
-/** A text section's first line, with each word link replaced by its label, or by what `word` gives for its hash. */
-export function textSummary(content: string, word: (hash: string) => string | undefined): string {
+export interface SummaryWord {
+  readonly disp: string;
+  readonly meanings: readonly { readonly hash: string; readonly eng: string }[];
+}
+
+/** A text section's first line, with each word link replaced by its label or word, and its meaning. */
+export function textSummary(content: string, word: (hash: string) => SummaryWord | undefined): string {
   const line = hideEscapes(content.split("\n").find((l) => l.trim()) ?? "");
   return showEscapes(
-    line.replaceAll(WORD_LINK, (link, language: string | undefined, hash: string, label: string | undefined) => {
-      if (label !== undefined) return label;
-      return (language === undefined ? word(hash) : undefined) ?? link;
+    line.replaceAll(WORD_LINK, (whole: string, ...groups: (string | undefined)[]) => {
+      const link = readWordLink([whole, ...groups]);
+      const entry = link.language === undefined ? word(link.hash) : undefined;
+      if (entry === undefined) return link.label ?? whole;
+      const meaning = linkMeaning(link, entry.meanings);
+      if (meaning === null) return whole;
+      const text = link.label ?? entry.disp;
+      return meaning === undefined ? text : `${text} (“${meaning}”)`;
     }),
   ).trim();
 }

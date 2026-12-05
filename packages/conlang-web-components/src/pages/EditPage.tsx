@@ -113,7 +113,7 @@ function HeaderBlock({ entry }: { entry: Entry }) {
   </EditBlock>;
 }
 
-function MeaningEditForm({ to, existing, index }: { to?: string; existing?: Meaning; index: number }) {
+function MeaningEditForm({ entry, existing, index }: { entry: Entry; existing?: Meaning; index: number }) {
   const { api } = useSite();
   const initial: MeaningFields = existing === undefined ? { eng: "" } : clientFields(existing);
   const [draft, setDraft] = useState(initial);
@@ -123,7 +123,9 @@ function MeaningEditForm({ to, existing, index }: { to?: string; existing?: Mean
   const label = existing === undefined ? "the new meaning" : `meaning ${index + 1}`;
 
   const save = () =>
-    runSave(() => api.lang("/meaning", "POST", existing === undefined ? { to } : { as: existing.hash }, draft));
+    runSave(() =>
+      api.lang("/meaning", "POST", existing === undefined ? { to: entry.hash } : { as: existing.hash }, draft),
+    );
 
   const sections = existing?.sections.length ?? 0;
 
@@ -143,6 +145,7 @@ function MeaningEditForm({ to, existing, index }: { to?: string; existing?: Mean
       <p>
         Delete meaning {index + 1}, “{existing.eng}”{sections > 0 && `, with its ${plural(sections, "section")}`}?
       </p>
+      <LinkWarning entry={entry} meaning={existing.hash} />
     </ConfirmDelete>}
   </BlockForm>;
 }
@@ -248,7 +251,7 @@ function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning
         </div>
       }
     >
-      <MeaningEditForm existing={meaning} index={index} />
+      <MeaningEditForm entry={entry} existing={meaning} index={index} />
     </EditBlock>
     <div className="edit-meaning-sections">
       {meaning.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
@@ -267,7 +270,7 @@ function Meanings({ entry }: { entry: Entry }) {
       {entry.meanings.map((m, i) => <MeaningItem key={m.hash} entry={entry} meaning={m} index={i} />)}
       {addingMeaning && <li>
         <OpenBlock id="add">
-          <MeaningEditForm to={entry.hash} index={entry.meanings.length} />
+          <MeaningEditForm entry={entry} index={entry.meanings.length} />
         </OpenBlock>
       </li>}
     </ol>

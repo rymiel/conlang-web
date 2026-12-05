@@ -11,7 +11,7 @@ import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
 import { LanguageId, LANGUAGES } from "../site/languages";
-import { hideEscapes, parseWordLinks, showEscapes, WORD_LINK } from "../site/links";
+import { hideEscapes, linkMeaning, parseWordLinks, readWordLink, showEscapes, WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { Entry } from "../site/types";
 import { GlossEmbed } from "./gloss";
@@ -40,7 +40,7 @@ function glossHashes(value: string): string[] {
 
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 
-type LinkTarget = Pick<Entry, "hash" | "link" | "disp">;
+type LinkTarget = Pick<Entry, "hash" | "link" | "disp" | "meanings">;
 type Dictionaries = ReadonlyMap<LanguageId, readonly LinkTarget[]>;
 
 function isLanguageId(id: string): id is LanguageId {
@@ -88,22 +88,25 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
   return function (tree) {
     findAndReplace(tree, [
       WORD_LINK,
-      (m: string, prefix: string | undefined, id: string, label: string | undefined) => {
+      (m: string, ...groups: (string | undefined)[]): PhrasingContent | PhrasingContent[] => {
+        const link = readWordLink([m, ...groups]);
+        const prefix = link.language;
         const language = prefix === undefined ? base : isLanguageId(prefix) ? prefix : undefined;
-        const entry = language && dictionaries.get(language)?.find((i) => i.hash === id);
-        if (!entry) {
+        const entry = language && dictionaries.get(language)?.find((i) => i.hash === link.hash);
+        const meaning = entry && linkMeaning(link, entry.meanings);
+        if (!entry || meaning === null) {
           return { type: "missing", value: m };
         }
 
         const linkText: PhrasingContent[] = [
-          { type: "emphasis", children: [{ type: "text", value: label ?? entry.disp }] },
+          { type: "emphasis", children: [{ type: "text", value: link.label ?? entry.disp }] },
         ];
+        const word: PhrasingContent =
+          language === base && link.hash === on
+            ? { type: "strong", children: linkText }
+            : { type: "link", url: entry.link, children: linkText };
 
-        if (language === base && id === on) {
-          return { type: "strong", children: linkText };
-        }
-
-        return { type: "link", url: entry.link, children: linkText };
+        return meaning === undefined ? word : [word, { type: "text", value: ` (“${meaning}”)` }];
       },
     ]);
     restoreEscapes(tree);

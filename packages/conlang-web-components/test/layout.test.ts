@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { canMoveSection, Layout, layoutOf, moveMeaning, moveSection, textSummary } from "../src/site/layout";
+import {
+  canMoveSection,
+  Layout,
+  layoutOf,
+  moveMeaning,
+  moveSection,
+  SummaryWord,
+  textSummary,
+} from "../src/site/layout";
 
 const base: Layout = {
   meanings: [
@@ -113,17 +121,30 @@ describe("moveSection", () => {
 });
 
 describe("textSummary", () => {
-  const word = (hash: string) => ({ abc: "wii" })[hash];
+  const words: Record<string, SummaryWord> = {
+    abc: {
+      disp: "wii",
+      meanings: [
+        { hash: "m1", eng: "water (fresh)" },
+        { hash: "m2", eng: "rain" },
+      ],
+    },
+    bare: { disp: "-í", meanings: [] },
+  };
+  const word = (hash: string) => words[hash];
 
   it("takes a text section's first non-empty line", () => {
     expect(textSummary("\n  \nFirst line.\nSecond.", word)).toBe("First line.");
   });
 
-  it("replaces word links with their labels or the word", () => {
-    expect(textSummary("From [abc] and [xyz(other)].", word)).toBe("From wii and other.");
+  it("replaces word links with their labels or the word, and their meaning", () => {
+    expect(textSummary("From [abc] and [xyz(other)].", word)).toBe("From wii (“water”) and other.");
+    expect(textSummary("From [abc#m2(wi)] + [abc!] + [bare]", word)).toBe("From wi (“rain”) + wii + -í");
   });
 
   it("keeps links it can't name, and escaped brackets", () => {
-    expect(textSummary("From [proto-fengrim:abc] [zzz] \\[abc]", word)).toBe("From [proto-fengrim:abc] [zzz] [abc]");
+    expect(textSummary("From [proto-fengrim:abc] [zzz] [abc#zzz] \\[abc]", word)).toBe(
+      "From [proto-fengrim:abc] [zzz] [abc#zzz] [abc]",
+    );
   });
 });

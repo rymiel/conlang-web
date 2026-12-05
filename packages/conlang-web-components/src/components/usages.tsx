@@ -30,15 +30,17 @@ export function DerivedTerms({ entry }: { entry: Entry }) {
   </>;
 }
 
-export function LinkWarning({ entry }: { entry: Entry }) {
+/** What links to the entry, or to one of its meanings when given, which deleting it would break. */
+export function LinkWarning({ entry, meaning }: { entry: Entry; meaning?: string }) {
   const { id } = useSite();
   const index = useLinkIndex();
-  const linking = [...new Map(mentionsOf(index, id, entry).map((m) => [m.entry.hash, m.entry])).values()];
-  const docs = index.docs.has(linkKey(id, entry.hash));
+  const linking = [...new Map(mentionsOf(index, id, entry, meaning).map((m) => [m.entry.hash, m.entry])).values()];
+  const docs = index.docs.has(linkKey(id, entry.hash, meaning));
   if (linking.length === 0 && !docs) return null;
   return <Callout intent="warning" compact>
     Linked from <WordLinks entries={linking} />
-    {docs && (linking.length > 0 ? " and the grammar docs" : "the grammar docs")}. Deleting this entry leaves missing
-    links there. <Link to={uri`/usages/${entry.hash}`}>All usages</Link>
+    {docs && (linking.length > 0 ? " and the grammar docs" : "the grammar docs")}. Deleting this{" "}
+    {meaning === undefined ? "entry" : "meaning"} leaves missing links there.{" "}
+    <Link to={uri`/usages/${entry.hash}`}>All usages</Link>
   </Callout>;
 }

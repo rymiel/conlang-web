@@ -48,12 +48,18 @@ const PUNCTUATION = /[“”(),?!.]/g;
 const LEADING_PUNCTUATION = /^[“(]*/;
 const INFIX = /<([^>]*)>/g;
 
-export function linkKey(language: string, hash: string): string {
-  return `${language}:${hash}`;
+/** The index key of a word, or of one of its meanings when given. */
+export function linkKey(language: string, hash: string, meaning?: string): string {
+  return meaning === undefined ? `${language}:${hash}` : `${language}:${hash}#${meaning}`;
 }
 
 function linkKeys(text: string, language: string): Set<string> {
-  return new Set(parseWordLinks(text).map((link) => linkKey(link.language ?? language, link.hash)));
+  const keys = new Set<string>();
+  for (const link of parseWordLinks(text)) {
+    keys.add(linkKey(link.language ?? language, link.hash));
+    if (link.meaning !== undefined) keys.add(linkKey(link.language ?? language, link.hash, link.meaning));
+  }
+  return keys;
 }
 
 export function indexLinks<E extends AnyEntry>(entries: readonly E[], docs: string, language: string): LinkIndex<E> {
@@ -80,8 +86,10 @@ export function mentionsOf<E extends AnyEntry>(
   index: LinkIndex<E>,
   language: string,
   entry: Pick<AnyEntry, "hash">,
+  meaning?: string,
 ): readonly Mention<E>[] {
-  return (index.sections.get(linkKey(language, entry.hash)) ?? []).filter((m) => m.entry.hash !== entry.hash);
+  const mentions = index.sections.get(linkKey(language, entry.hash, meaning)) ?? [];
+  return mentions.filter((m) => m.entry.hash !== entry.hash);
 }
 
 export function derivedTerms<E extends AnyEntry>(

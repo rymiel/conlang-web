@@ -3,7 +3,15 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiSection } from "../apiTypes";
 import { useData, useSite } from "../site/context";
-import { canMoveSection, Direction, layoutOf, moveMeaning, moveSection, textSummary } from "../site/layout";
+import {
+  canMoveSection,
+  Direction,
+  layoutOf,
+  moveMeaning,
+  moveSection,
+  SummaryWord,
+  textSummary,
+} from "../site/layout";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
 import { Entry } from "../site/types";
 import { sameFields, uri } from "../util";
@@ -50,7 +58,7 @@ function Arrows({
   </span>;
 }
 
-function summary(section: ApiSection, word: (hash: string) => string | undefined): string {
+function summary(section: ApiSection, word: (hash: string) => SummaryWord | undefined): string {
   if (section.title === SectionTitle.TRANSLATION) {
     const { srcText, engText } = coalesceInterlinearData(parseInterlinear(section.content));
     return `${srcText} ${engText}`;
@@ -69,7 +77,7 @@ export function ArrangeForm({ entry }: { entry: Entry }) {
 
   const meanings = useMemo(() => new Map(entry.meanings.map((m) => [m.hash, m])), [entry]);
   const sections = useMemo(() => new Map(allSections(entry).map((s) => [s.hash, s])), [entry]);
-  const disp = useMemo(() => new Map(entries.map((e) => [e.hash, e.disp])), [entries]);
+  const byHash = useMemo(() => new Map(entries.map((e) => [e.hash, e])), [entries]);
 
   const rows: Row[] = [
     ...layout.meanings.flatMap((m, index): Row[] => [
@@ -127,7 +135,7 @@ export function ArrangeForm({ entry }: { entry: Entry }) {
         <Icon className="arrange-icon" icon={kind?.icon ?? "document"} />
         <span className="arrange-text">
           <span className="arrange-kind">{name}</span>
-          {summary(section, (hash) => disp.get(hash))}
+          {summary(section, (hash) => byHash.get(hash))}
         </span>
         <Arrows
           name={name.toLowerCase()}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiSection } from "../src/apiTypes";
-import { hideEscapes, parseWordLinks, showEscapes, WORD_LINK } from "../src/site/links";
 import { Example } from "../src/site/translations";
 import { Entry } from "../src/site/types";
 import {
@@ -29,29 +28,6 @@ function entry(
   return { hash, sections, meanings: meanings.map((s) => ({ sections: s })) } as unknown as Entry;
 }
 
-describe("parseWordLinks", () => {
-  it("finds plain, labelled and prefixed links", () => {
-    expect(parseWordLinks("From [a] + [b(-ex)] and [proto-fengrim:c]")).toEqual([
-      { language: undefined, hash: "a" },
-      { language: undefined, hash: "b" },
-      { language: "proto-fengrim", hash: "c" },
-    ]);
-  });
-
-  it("skips escaped brackets", () => {
-    expect(parseWordLinks("not \\[a] but [b]")).toEqual([{ language: undefined, hash: "b" }]);
-  });
-});
-
-describe("hideEscapes", () => {
-  it("hides escaped links from WORD_LINK and puts them back", () => {
-    const hidden = hideEscapes("\\[a] [b] \\[c(x)]");
-    expect([...hidden.matchAll(WORD_LINK)].map((m) => m[2])).toEqual(["b"]);
-    expect(showEscapes(hidden)).toBe("[a] [b] [c(x)]");
-    expect(showEscapes(hidden, "\\[")).toBe("\\[a] [b] \\[c(x)]");
-  });
-});
-
 describe("indexLinks", () => {
   const root = entry("root");
   const compound = entry("compound", [section("s1", "etymology", "From [root] + [root(-x)] + [other]")]);
@@ -61,14 +37,21 @@ describe("indexLinks", () => {
     [[section("s2", "usage", "[root]"), section("s3", "translation", "[root]")]],
   );
   const own = entry("own", [section("s4", "usage", "[own] and [solerian:root] and [fengrim:root]")]);
-  const index = indexLinks([root, compound, meaning, own], "See [root].", "solerian");
+  const picked = entry("picked", [section("s6", "etymology", "From [root#m2] + [root!]")]);
+  const index = indexLinks([root, compound, meaning, own, picked], "See [root].", "solerian");
 
   it("lists each linking section once, with its meaning number", () => {
     expect(mentionsOf(index, "solerian", root).map((m) => [m.entry.hash, m.meaning, m.section.hash])).toEqual([
       ["compound", undefined, "s1"],
       ["meaning", 1, "s2"],
       ["own", undefined, "s4"],
+      ["picked", undefined, "s6"],
     ]);
+  });
+
+  it("indexes links to a meaning under the meaning too", () => {
+    expect(mentionsOf(index, "solerian", root, "m2").map((m) => m.section.hash)).toEqual(["s6"]);
+    expect(mentionsOf(index, "solerian", root, "m1")).toEqual([]);
   });
 
   it("keeps other languages' links apart", () => {

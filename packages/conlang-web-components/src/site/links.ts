@@ -1,4 +1,4 @@
-export const WORD_LINK = /\[(?:([a-z-]+):)?([A-Za-z0-9_-]+)(?:\(([^)]+)\))?\]/g;
+export const WORD_LINK = /\[(?:([a-z-]+):)?([A-Za-z0-9_-]+)(?:#([A-Za-z0-9_-]+)|(!))?(?:\(([^)]+)\))?\]/g;
 
 const ESCAPED_BRACKET = "\uE000";
 
@@ -15,8 +15,36 @@ export function showEscapes(text: string, as = "["): string {
 export interface ParsedWordLink {
   readonly language: string | undefined;
   readonly hash: string;
+  /** The hash of the meaning to show, instead of the first. */
+  readonly meaning: string | undefined;
+  /** `!`: show no meaning. */
+  readonly bare: boolean;
+  readonly label: string | undefined;
+}
+
+/** A `WORD_LINK` match: the whole match, then its groups. */
+type WordLinkMatch = readonly (string | undefined)[];
+
+export function readWordLink([, language, hash, meaning, bang, label]: WordLinkMatch): ParsedWordLink {
+  return { language, hash: hash!, meaning, bare: bang !== undefined, label };
 }
 
 export function parseWordLinks(text: string): ParsedWordLink[] {
-  return [...hideEscapes(text).matchAll(WORD_LINK)].map(([, language, hash]) => ({ language, hash }));
+  return [...hideEscapes(text).matchAll(WORD_LINK)].map(readWordLink);
+}
+
+/** A meaning as a link shows it: without one trailing parenthetical, unless that's all there is. */
+export function shortMeaning(eng: string): string {
+  return eng.replace(/\s*\([^()]*\)$/, "") || eng;
+}
+
+/** What a link shows after the word: `undefined` for nothing, `null` for an unknown meaning. */
+export function linkMeaning(
+  link: Pick<ParsedWordLink, "meaning" | "bare">,
+  meanings: readonly { readonly hash: string; readonly eng: string }[],
+): string | undefined | null {
+  if (link.bare) return undefined;
+  if (link.meaning === undefined) return meanings[0] && shortMeaning(meanings[0].eng);
+  const meaning = meanings.find((m) => m.hash === link.meaning);
+  return meaning ? shortMeaning(meaning.eng) : null;
 }
