@@ -10,7 +10,7 @@ import remarkGfm from "remark-gfm";
 import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
-import { LanguageId, LANGUAGES } from "../site/languages";
+import { displayLemma, LanguageId, LANGUAGES } from "../site/languages";
 import { hideEscapes, linkMeaning, parseWordLinks, readWordLink, showEscapes, WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { Entry } from "../site/types";
@@ -88,25 +88,34 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
   return function (tree) {
     findAndReplace(tree, [
       WORD_LINK,
-      (m: string, ...groups: (string | undefined)[]): PhrasingContent | PhrasingContent[] => {
+      (m: string, ...groups: (string | undefined)[]): PhrasingContent[] => {
         const link = readWordLink([m, ...groups]);
         const prefix = link.language;
         const language = prefix === undefined ? base : isLanguageId(prefix) ? prefix : undefined;
         const entry = language && dictionaries.get(language)?.find((i) => i.hash === link.hash);
         const meaning = entry && linkMeaning(link, entry.meanings);
         if (!entry || meaning === null) {
-          return { type: "missing", value: m };
+          return [{ type: "missing", value: m }];
         }
 
-        const linkText: PhrasingContent[] = [
-          { type: "emphasis", children: [{ type: "text", value: link.label ?? entry.lemma }] },
-        ];
-        const word: PhrasingContent =
-          language === base && link.hash === on
-            ? { type: "strong", children: linkText }
-            : { type: "link", url: entry.link, children: linkText };
+        const label = link.label ?? entry.lemma;
+        const linkText = language !== base ? displayLemma(LANGUAGES[language], label) : label;
+        const linkChildren: PhrasingContent[] = [{ type: "emphasis", children: [{ type: "text", value: linkText }] }];
+        const word: PhrasingContent[] = [];
+        if (language === base) {
+          if (link.hash === on) {
+            word.push({ type: "strong", children: linkChildren });
+          } else {
+            word.push({ type: "link", url: entry.link, children: linkChildren });
+          }
+        } else {
+          word.push(
+            { type: "text", value: LANGUAGES[language].name + " " },
+            { type: "link", url: entry.link, children: linkChildren },
+          );
+        }
 
-        return meaning === undefined ? word : [word, { type: "text", value: ` (“${meaning}”)` }];
+        return meaning === undefined ? word : [...word, { type: "text", value: ` (“${meaning}”)` }];
       },
     ]);
     restoreEscapes(tree);
@@ -163,7 +172,7 @@ const components: Components & { gloss: ComponentType<GlossProps> } = {
       if (url.host !== document.location.host && !SITE_ORIGINS.has(url.origin)) {
         return <a {...rest} href={href} rel="external nofollow noreferrer" target="_blank">
           {children}
-          <Icon icon="share" size={18} />
+          <Icon icon="share" />
         </a>;
       }
       if (url.host !== document.location.host) {
