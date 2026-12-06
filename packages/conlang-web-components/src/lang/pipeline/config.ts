@@ -5,6 +5,7 @@ export interface PipelineCheck {
   readonly require?: string;
   readonly forbid?: string;
   readonly syllable?: string;
+  readonly unchanged?: true;
   readonly except?: string;
   readonly message: string;
 }

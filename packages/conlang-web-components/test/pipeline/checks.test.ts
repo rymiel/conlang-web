@@ -25,8 +25,8 @@ describe("checks", () => {
     });
     expect(set.errors.map((e) => [e.check, e.message])).toEqual([
       ["a-b", '"a-b" isn\'t a valid check name. Use letters, digits and _.'],
-      ["both", 'A check needs exactly one of "require", "forbid" and "syllable".'],
-      ["neither", 'A check needs exactly one of "require", "forbid" and "syllable".'],
+      ["both", 'A check needs exactly one of "require", "forbid", "syllable" and "unchanged".'],
+      ["neither", 'A check needs exactly one of "require", "forbid", "syllable" and "unchanged".'],
       ["noMessage", "A check needs a message."],
       ["input", 'There\'s no pipeline called "gone".'],
       ["group", "Unknown group {nope}."],
@@ -115,7 +115,7 @@ describe("syllable checks", () => {
       ["numbered", "A syllable regex can't use numbered backreferences. Name the group, and use \\k<name>."],
       ["dollar", 'The part name "v$" can\'t contain $.'],
       ["empty", "A syllable can't be empty, but this regex matches an empty string."],
-      ["both", 'A check needs exactly one of "require", "forbid" and "syllable".'],
+      ["both", 'A check needs exactly one of "require", "forbid", "syllable" and "unchanged".'],
       ["duplicate", expect.stringContaining("Duplicate capture group name")],
       ["blank", '"syllable" is empty.'],
     ]);
@@ -193,6 +193,36 @@ describe("syllable checks", () => {
     const set = checks({ r: { require: "x", message: "m" } });
     expect(() => set.syllables("nope", "x")).toThrow('There\'s no check called "nope".');
     expect(() => set.syllables("r", "x")).toThrow('"r" isn\'t a syllable check.');
+  });
+});
+
+describe("unchanged checks", () => {
+  const pipelines = { strip: "@flag !keep\nh -> ∅", same: "x -> x" };
+
+  it("fail a word that the input pipeline changes, with the given flags", () => {
+    const set = checks({ plain: { input: "strip", unchanged: true, message: "has h" } }, pipelines);
+    expect(set.errors).toEqual([]);
+    expect(set.checks.get("plain")).toMatchObject({ kind: "unchanged", regex: null });
+    expect(set.check("ta")).toEqual([]);
+    expect(set.check("ha")).toEqual([{ check: "plain", message: "has h" }]);
+    expect(set.check("ha", { keep: true })).toEqual([]);
+  });
+
+  it("exempt a word whose output the except regex matches", () => {
+    const set = checks({ plain: { input: "strip", unchanged: true, except: "^a", message: "m" } }, pipelines);
+    expect(set.check("ha")).toEqual([]);
+    expect(set.check("hi")).toEqual([{ check: "plain", message: "m" }]);
+  });
+
+  it("need an input, and true as the value", () => {
+    const set = checks(
+      { none: { unchanged: true, message: "m" }, text: { input: "same", unchanged: "yes", message: "m" } },
+      pipelines,
+    );
+    expect(set.errors.map((e) => [e.check, e.message])).toEqual([
+      ["none", "An unchanged check needs an input pipeline, whose output it compares with the word."],
+      ["text", '"unchanged" must be true.'],
+    ]);
   });
 });
 

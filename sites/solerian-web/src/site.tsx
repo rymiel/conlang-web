@@ -6,7 +6,7 @@ import { usePipelineInputs } from "lang/inflEntries";
 import { useReverseLookup } from "lang/reverse";
 import { scriptMultiUnicode } from "lang/script";
 import { STATS_SECTIONS } from "lang/stats";
-import { useValidationCandidates, validateLocal } from "lang/validation";
+import { useValidationCandidates } from "lang/validation";
 import NumbersPage from "page/NumbersPage";
 
 export const SITE = defineSite({
@@ -25,6 +25,5 @@ export const SITE = defineSite({
   HeaderDetails,
   useReverseLookup,
   useValidationCandidates,
-  validateLocal,
   usePipelineInputs,
 });

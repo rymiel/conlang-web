@@ -82,7 +82,6 @@ export function defineSite({
     EntryContent: () => null,
     useReverseLookup: useDirectReverseLookup,
     useValidationCandidates: useEntryValidationCandidates,
-    validateLocal: () => [],
     usePipelineInputs: () => NO_PIPELINE_INPUTS,
     ...site,
     searchKeywords: [...descendancy.map((d) => descentKeyword<Entry>(d.descendant)), ...searchKeywords],

@@ -1,4 +1,4 @@
-import { CheckFailure, CheckLookup, loadCheck, LoadedCheck, splitSyllables } from "./checks";
+import { CheckFailure, CheckLookup, loadCheck, LoadedCheck, passes, splitSyllables } from "./checks";
 import { FLAG_NAME, isObject, isStringList, PIPELINE_NAME, PipelineError, PipelinesConfig } from "./config";
 import { GroupExpander, LoadedTable, loadGroups, loadTables } from "./groups";
 import { ParsedPipeline, PipelineParser } from "./parse";
@@ -105,9 +105,7 @@ export class PipelineSet {
       }
       if (text instanceof Error) {
         failures.push({ check: name, message: `error in ${check.input}: ${text.message}` });
-      } else if (check.except?.test(text)) {
-        continue;
-      } else if (check.regex.test(text) !== (check.kind !== "forbid")) {
+      } else if (!passes(check, word, text)) {
         failures.push({ check: name, message: check.message });
       }
     }

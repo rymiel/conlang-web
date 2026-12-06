@@ -18,7 +18,6 @@ export type {
   ReverseLookup,
   EntryStatus,
   ValidationCandidate,
-  ValidationFailure,
   SlotValues,
   PipelineInputs,
 } from "./site/types";

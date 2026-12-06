@@ -1,18 +1,30 @@
 import { PIPELINE_NAME, PipelineError } from "./config";
 import { compile, GroupExpander } from "./groups";
 
-const CHECK_FIELDS: readonly string[] = ["input", "require", "forbid", "syllable", "except", "message"];
-export const CHECK_KINDS = ["require", "forbid", "syllable"] as const;
+const CHECK_FIELDS: readonly string[] = ["input", "require", "forbid", "syllable", "unchanged", "except", "message"];
+export const CHECK_KINDS = ["require", "forbid", "syllable", "unchanged"] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 
-export interface LoadedCheck {
+interface CheckBase {
   readonly input: string | null;
-  readonly kind: CheckKind;
-  readonly regex: RegExp;
   readonly except: RegExp | null;
   readonly splitter: RegExp | null;
   readonly parts: readonly string[];
   readonly message: string;
+}
+
+/** An `unchanged` check has no regex: it compares the input's output with the word. */
+export type LoadedCheck = CheckBase &
+  (
+    | { readonly kind: Exclude<CheckKind, "unchanged">; readonly regex: RegExp }
+    | { readonly kind: "unchanged"; readonly regex: null }
+  );
+
+/** Whether a word passes the check, given `text`, what the check reads of it. */
+export function passes(check: LoadedCheck, word: string, text: string): boolean {
+  if (check.except?.test(text)) return true;
+  if (check.kind === "unchanged") return text === word;
+  return check.regex.test(text) === (check.kind !== "forbid");
 }
 
 export interface CheckFailure {
@@ -96,11 +108,15 @@ export function loadCheck(
   else if (input !== undefined && !pipelines.has(input)) error(`There's no pipeline called "${input}".`);
   if (typeof message !== "string" || message.trim() === "") error("A check needs a message.");
   const kinds = CHECK_KINDS.filter((k) => check[k] !== undefined);
-  if (kinds.length !== 1) error('A check needs exactly one of "require", "forbid" and "syllable".');
+  if (kinds.length !== 1) error('A check needs exactly one of "require", "forbid", "syllable" and "unchanged".');
   const kind = kinds[0] ?? "require";
   const pattern = check[kind];
   let expanded: string | null = null;
-  if (pattern !== undefined && typeof pattern !== "string") error(`"${kind}" must be a string.`);
+  if (kind === "unchanged") {
+    if (pattern !== true) error('"unchanged" must be true.');
+    if (input === undefined)
+      error("An unchanged check needs an input pipeline, whose output it compares with the word.");
+  } else if (pattern !== undefined && typeof pattern !== "string") error(`"${kind}" must be a string.`);
   else if (pattern === "") error(`"${kind}" is empty.`);
   else if (pattern !== undefined) expanded = groups.pattern(pattern, error);
   let regex: RegExp | null = null;
@@ -124,21 +140,22 @@ export function loadCheck(
   if (except !== undefined && typeof except !== "string") error('"except" must be a string.');
   else if (except === "") error('"except" is empty.');
   else if (except !== undefined) exceptRegex = groups.regex(except, "", error);
-  if (errors.length > before || regex === null) return null;
-  return {
+  if (errors.length > before) return null;
+  const base = {
     input: (input as string | undefined) ?? null,
-    kind,
-    regex,
     except: exceptRegex,
     splitter,
     parts,
     message: message as string,
   };
+  if (kind === "unchanged") return { ...base, kind, regex: null };
+  if (regex === null) return null;
+  return { ...base, kind, regex };
 }
 
 export function splitSyllables(check: LoadedCheck, word: string): RegExpExecArray[] | null {
   const splitter = check.splitter;
-  if (splitter === null || !check.regex.test(word)) return null;
+  if (splitter === null || check.regex === null || !check.regex.test(word)) return null;
   const syllables: RegExpExecArray[] = [];
   splitter.lastIndex = 0;
   while (splitter.lastIndex < word.length) {

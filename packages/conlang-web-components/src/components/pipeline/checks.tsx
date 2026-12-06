@@ -16,11 +16,16 @@ function checkKind(check: PipelineCheck): CheckKind {
   return CHECK_KINDS.find((k) => check[k] !== undefined) ?? "require";
 }
 
-const CHECK_PLACEHOLDERS: Record<CheckKind, string> = {
+const CHECK_PLACEHOLDERS: Record<Exclude<CheckKind, "unchanged">, string> = {
   require: "Regex the whole word must match",
   forbid: "Regex that must match nowhere",
   syllable: "Regex for one syllable, with a named group for each part",
 };
+
+/** The check's kind field, with the regex for a kind that has one. */
+function kindField(kind: CheckKind, pattern: string): Partial<PipelineCheck> {
+  return kind === "unchanged" ? { unchanged: true } : { [kind]: pattern };
+}
 
 interface CheckEditorProps {
   name: string;
@@ -34,9 +39,9 @@ interface CheckEditorProps {
 }
 function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRename, onDelete }: CheckEditorProps) {
   const kind = checkKind(check);
-  const pattern = check[kind] ?? "";
+  const pattern = kind === "unchanged" ? "" : (check[kind] ?? "");
   const inputs = check.input === undefined || pipelines.includes(check.input) ? pipelines : [...pipelines, check.input];
-  const { input: _, require: __, forbid: ___, syllable: ____, ...rest } = check;
+  const { input: _, require: __, forbid: ___, syllable: ____, unchanged: _____, ...rest } = check;
   const { except: _except, ...withoutExcept } = check;
 
   return <Card compact className="pipeline-check">
@@ -50,7 +55,7 @@ function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRe
         aria-label="Input"
         onChange={(e) => {
           const input = e.currentTarget.value;
-          setCheck({ ...rest, [kind]: pattern, ...(input === "" ? {} : { input }) });
+          setCheck({ ...rest, ...kindField(kind, pattern), ...(input === "" ? {} : { input }) });
         }}
       >
         <option value="">Spelling</option>
@@ -65,23 +70,24 @@ function CheckEditor({ name, check, errors, pipelines, nameCheck, setCheck, onRe
           setCheck({
             ...rest,
             ...(check.input === undefined ? {} : { input: check.input }),
-            [e.currentTarget.value]: pattern,
+            ...kindField(e.currentTarget.value as CheckKind, pattern),
           })
         }
       >
         <option value="require">require (whole word)</option>
         <option value="forbid">forbid (anywhere)</option>
         <option value="syllable">syllable (each syllable)</option>
+        <option value="unchanged">unchanged (input gives the word back)</option>
       </HTMLSelect>
     </div>
-    <InputGroup
+    {kind !== "unchanged" && <InputGroup
       className="pipeline-code"
       value={pattern}
       placeholder={CHECK_PLACEHOLDERS[kind]}
       fill
       spellCheck={false}
       onValueChange={(v) => setCheck({ ...check, [kind]: v })}
-    />
+    />}
     <InputGroup
       className="pipeline-code"
       value={check.except ?? ""}
@@ -138,9 +144,9 @@ interface ChecksPanelProps {
   draft: PipelinesConfig;
   set: PipelineSet;
 }
-/** Runs the draft's checks and the site's own rules on every word. */
+/** Runs the draft's checks on every word. */
 export function ChecksPanel({ draft, set }: ChecksPanelProps) {
-  const { useValidationCandidates, validateLocal, transformConfig } = useSite();
+  const { useValidationCandidates, transformConfig } = useSite();
   const { config } = useData();
   const candidates = useValidationCandidates();
   const [result, setResult] = useState<{ set: PipelineSet; failures: readonly Failure[] } | null>(null);
@@ -159,7 +165,7 @@ export function ChecksPanel({ draft, set }: ChecksPanelProps) {
       <ul className="pipeline-check-failures">
         {result.failures.slice(0, limit).map(({ candidate: c, message, check }, i) => <li key={i}>
           {c.link === undefined ? c.label : <Link to={c.link}>{c.label}</Link>}: {message}
-          {check !== null && <span className={Classes.TEXT_MUTED}> ({check})</span>}
+          <span className={Classes.TEXT_MUTED}> ({check})</span>
         </li>)}
       </ul>
       <MoreRows
@@ -180,7 +186,7 @@ export function ChecksPanel({ draft, set }: ChecksPanelProps) {
       onClick={() => {
         const lang = transformConfig({ ...config.config, pipelines: draft });
         setLimit(PAGE_ROWS);
-        setResult({ set, failures: validate(candidates, lang, validateLocal) });
+        setResult({ set, failures: validate(candidates, lang) });
       }}
     />
     {set.errors.length > 0 && <p className={Classes.TEXT_MUTED}>

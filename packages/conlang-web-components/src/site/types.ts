@@ -127,8 +127,6 @@ export interface ValidationCandidate {
   readonly entry?: BasicWord;
 }
 
-export type ValidationFailure = readonly [candidate: ValidationCandidate, reason: string];
-
 export type SlotValues = Readonly<Record<string, string>>;
 
 /** A site-only page for logged-in users, listed in the private menu. */
@@ -186,7 +184,6 @@ interface SiteOptions {
   readonly EntryContent?: FC<{ entry: Entry }>;
   readonly useReverseLookup?: (entries: readonly Entry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
-  readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
   /** The pipelines the site's own code runs by name, which the Pipelines editor previews as entry points. */
   readonly entryPoints?: readonly string[];
   /** Additional inputs which can be used for pipeline previewing */
