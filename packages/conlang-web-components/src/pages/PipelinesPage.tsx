@@ -1,11 +1,12 @@
 import { Alert, Button, Callout, Classes, Code, Divider, FormGroup, HTMLSelect, Icon, Tag } from "@blueprintjs/core";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { useDiscardGuard } from "../components/editSession";
 import PendingFieldset from "../components/PendingFieldset";
 import { ChecksEditor, ChecksPanel } from "../components/pipeline/checks";
 import { GroupsEditor, TablesEditor } from "../components/pipeline/data";
+import { FlagsEditor } from "../components/pipeline/flags";
 import { ResultsTable } from "../components/pipeline/results";
 import { nameCheck, Named, NewName, renameKey, withoutKey } from "../components/pipeline/shared";
 import { PipelineEditor } from "../components/pipeline/source";
@@ -24,7 +25,7 @@ import { plural, sameFields, uri } from "../util";
 type Config = Required<PipelinesConfig>;
 
 /** What the main area shows: one of the shared parts of the key, or a pipeline. */
-type View = "groups" | "tables" | "checks" | { readonly pipeline: string };
+type View = "groups" | "tables" | "checks" | "flags" | { readonly pipeline: string };
 
 /** `/pipelines` shows the groups; the other parts are under `-`. */
 function viewPath(view: View): string {
@@ -37,6 +38,7 @@ function pathView(path: string): View {
   if (path === "") return "groups";
   if (path === "-/tables") return "tables";
   if (path === "-/checks") return "checks";
+  if (path === "-/flags") return "flags";
   return { pipeline: path };
 }
 
@@ -45,7 +47,8 @@ function sameConfig(a: Config, b: Config): boolean {
     sameFields(a.groups, b.groups) &&
     sameFields(a.tables, b.tables) &&
     sameFields(a.pipelines, b.pipelines) &&
-    sameFields(a.checks, b.checks)
+    sameFields(a.checks, b.checks) &&
+    sameFields(a.flags, b.flags)
   );
 }
 
@@ -69,6 +72,9 @@ function Status({ modified, errors }: { modified: boolean; errors: number }) {
 }
 
 const PREVIEW_DELAY = 300;
+
+/** The Try panel's part select while the flags bar doesn't match the chosen part's flags. */
+const CUSTOM_FLAGS = "\0custom";
 
 function useSettled<T>(value: T, delay: number): T {
   const [settled, setSettled] = useState(value);
@@ -101,11 +107,13 @@ function Content({ saved }: { saved: Config }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [tryInput, setTryInput] = useState("");
   const [flags, setFlags] = useState<Flags>({});
+  const [tryPart, setTryPart] = useState("");
+  const id = useId();
   const [pageInput, setPageInput] = useState<string>("dictionary");
   const [chosenCallers, setChosenCallers] = useState<Named<string | null>>({});
   const [resultsOnly, setResultsOnly] = useState(false);
   const [saving, runSave] = useAction();
-  const { refresh, entries } = useData();
+  const { refresh, entries, config } = useData();
   const { api, entryPoints: declared, usePipelineInputs } = useSite();
   const sitePipelineInputs = usePipelineInputs();
 
@@ -133,10 +141,11 @@ function Content({ saved }: { saved: Config }) {
   const previewSet = preview.set;
   const errorsFor = (name: string) => set.errors.filter((e) => e.pipeline === name);
   const groupErrors = set.errors.filter(
-    (e) => e.pipeline === undefined && e.check === undefined && e.table === undefined,
+    (e) => e.pipeline === undefined && e.check === undefined && e.table === undefined && e.part === undefined,
   );
   const tableErrors = set.errors.filter((e) => e.table !== undefined);
   const checkErrors = set.errors.filter((e) => e.check !== undefined);
+  const flagErrors = set.errors.filter((e) => e.part !== undefined);
   const names = Object.keys(draft.pipelines);
   const current = typeof view === "object" && view.pipeline in draft.pipelines ? view.pipeline : null;
   const section = typeof view === "string" ? view : current === null ? "groups" : null;
@@ -167,6 +176,8 @@ function Content({ saved }: { saved: Config }) {
     current !== null && !runnable && set.errors.length > 0
       ? `Fix ${plural(set.errors.length, "error")} to try the pipeline.`
       : null;
+
+  const flagsPart = sameFields(tryPart === "" ? {} : previewSet.partFlags(tryPart), flags) ? tryPart : CUSTOM_FLAGS;
 
   const selectPipeline = useCallback(
     (name: string) => previewSet.has(name) && setView({ pipeline: name }),
@@ -277,6 +288,15 @@ function Content({ saved }: { saved: Config }) {
             endIcon={<Status modified={!sameFields(draft.checks, saved.checks)} errors={checkErrors.length} />}
             onClick={() => setView("checks")}
           />
+          <Button
+            alignText="start"
+            fill
+            icon="flag"
+            text="Flags"
+            active={section === "flags"}
+            endIcon={<Status modified={!sameFields(draft.flags, saved.flags)} errors={flagErrors.length} />}
+            onClick={() => setView("flags")}
+          />
           <div className={`pipelines-nav-heading ${Classes.TEXT_MUTED}`}>Pipelines</div>
           {names.map((name) => <Button
             key={name}
@@ -312,6 +332,13 @@ function Content({ saved }: { saved: Config }) {
             />
             <ChecksPanel draft={draft} set={set} />
           </div>
+        ) : section === "flags" ? (
+          <FlagsEditor
+            flags={draft.flags}
+            errors={flagErrors}
+            readers={set.flagReaders()}
+            setFlags={(flags) => setDraft((d) => ({ ...d, flags }))}
+          />
         ) : section === "tables" ? (
           <TablesEditor
             tables={draft.tables}
@@ -341,10 +368,33 @@ function Content({ saved }: { saved: Config }) {
             />
             <div className={`pipeline-output${preview === lastGood ? "" : " pipeline-output-pending"}`}>
               <div className="pipeline-output-header">
-                <FormGroup inline label="Input" className="pipeline-page-input">
-                  <HTMLSelect value={pageInput} onChange={(e) => setPageInput(e.currentTarget.value)}>
+                <FormGroup inline label="Input" labelFor={`${id}-input`} className="pipeline-page-input">
+                  <HTMLSelect
+                    id={`${id}-input`}
+                    value={pageInput}
+                    onChange={(e) => setPageInput(e.currentTarget.value)}
+                  >
                     {Object.entries(pipelineInputs).map(([value, { name }]) => <option key={value} value={value}>
                       {name}
+                    </option>)}
+                  </HTMLSelect>
+                </FormGroup>
+                <FormGroup inline label="Flags of" labelFor={`${id}-flags`} className="pipeline-page-input">
+                  <HTMLSelect
+                    id={`${id}-flags`}
+                    value={flagsPart}
+                    onChange={(e) => {
+                      const part = e.currentTarget.value;
+                      setTryPart(part);
+                      setFlags(part === "" ? {} : previewSet.partFlags(part));
+                    }}
+                  >
+                    {flagsPart === CUSTOM_FLAGS && <option value={CUSTOM_FLAGS} disabled>
+                      Custom
+                    </option>}
+                    <option value="">No part</option>
+                    {Object.keys(config.parts).map((part) => <option key={part} value={part}>
+                      {config.parts[part]}
                     </option>)}
                   </HTMLSelect>
                 </FormGroup>
@@ -381,7 +431,6 @@ function Content({ saved }: { saved: Config }) {
                 caller={caller}
                 callers={callers}
                 setCaller={setCaller}
-                flags={flags}
                 note={comparison.note}
                 resultsOnly={resultsOnly}
                 setResultsOnly={setResultsOnly}
@@ -412,8 +461,8 @@ function Content({ saved }: { saved: Config }) {
 export default function PipelinesPage() {
   const { config } = useData();
   const saved = useMemo((): Config => {
-    const { groups, tables, pipelines, checks } = configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES);
-    return { groups, tables: tables ?? {}, pipelines, checks: checks ?? {} };
+    const { groups, tables, pipelines, checks, flags } = configOrEmpty(config.config.pipelines, DEFAULT_PIPELINES);
+    return { groups, tables: tables ?? {}, pipelines, checks: checks ?? {}, flags: flags ?? {} };
   }, [config.config.pipelines]);
 
   return <div className="page-content">

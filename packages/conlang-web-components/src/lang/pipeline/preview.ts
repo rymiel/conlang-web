@@ -37,10 +37,11 @@ export function entryPoints(set: PipelineSet, declared: readonly string[]): Entr
   return set.names.filter((n) => points.has(n)).map((name) => ({ name, reach: reach.get(name)! }));
 }
 
-/** A word the Results table runs, such as a lemma. */
+/** A word the Results table runs, such as a lemma, with the part whose flags it runs with. */
 interface InputRow {
   readonly key: string;
   readonly text: string;
+  readonly entry: { readonly part: string };
 }
 
 export interface WordRun {
@@ -155,14 +156,17 @@ export function runRow(set: PipelineSet, name: string, caller: string | null, ro
 
 type RowsFor = (caller: string | null) => readonly ResultRow[] | null;
 
-/** Each caller's rows, run the first time they're asked for; `null` for a caller the set doesn't have. */
-export function cachedRows(set: PipelineSet | null, name: string, inputs: readonly InputRow[], flags: Flags): RowsFor {
+/**
+ * Each caller's rows, run the first time they're asked for, each with its part's flags in `set`; `null` for a caller the
+ * set doesn't have.
+ */
+export function cachedRows(set: PipelineSet | null, name: string, inputs: readonly InputRow[]): RowsFor {
   const cache = new Map<string | null, readonly ResultRow[]>();
   return (caller) => {
     if (set === null || (caller !== null && !set.has(caller))) return null;
     let rows = cache.get(caller);
     if (rows === undefined) {
-      rows = inputs.map((i) => runRow(set, name, caller, i, flags));
+      rows = inputs.map((i) => runRow(set, name, caller, i, set.partFlags(i.entry.part)));
       cache.set(caller, rows);
     }
     return rows;

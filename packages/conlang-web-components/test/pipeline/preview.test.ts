@@ -165,7 +165,7 @@ describe("running a phrase", () => {
 });
 
 describe("result rows", () => {
-  const row = { key: "k", text: "ab" };
+  const row = { key: "k", text: "ab", entry: { part: "N" } };
 
   it("run the pipeline directly, as one sub-row", () => {
     const result = runRow(load(SAVED), "inner", null, row, {});
@@ -183,7 +183,7 @@ describe("result rows", () => {
   });
 
   it("split words as the sites do, calling the caller on each word with letters", () => {
-    const result = runRow(load(SAVED), "inner", "twice", { key: "k", text: "-a / a, a" }, {});
+    const result = runRow(load(SAVED), "inner", "twice", { key: "k", text: "-a / a, a", entry: { part: "N" } }, {});
     expect(subs(result).map((s) => s[1])).toEqual(["a", "b", "a", "b", "a", "b"]);
     expect(result.end).toBe("b / b | b");
   });
@@ -205,28 +205,45 @@ describe("result rows", () => {
   it("are run once per caller, and missing for a caller the set doesn't have", () => {
     const set = load(SAVED);
     const calls = vi.spyOn(set, "calls");
-    const rowsFor = cachedRows(set, "inner", [row, { key: "l", text: "x" }], {});
+    const rowsFor = cachedRows(set, "inner", [row, { key: "l", text: "x", entry: { part: "N" } }]);
     expect(rowsFor("twice")).toBe(rowsFor("twice"));
     expect(calls).toHaveBeenCalledTimes(2);
     expect(rowsFor("nowhere")).toBeNull();
-    expect(cachedRows(null, "inner", [row], {})("twice")).toBeNull();
+    expect(cachedRows(null, "inner", [row])("twice")).toBeNull();
+  });
+
+  it("run each word with its part's flags", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: { p: "@flag x\na -> b" }, flags: { V: ["x"] } });
+    const rows = cachedRows(set, "p", [row, { ...row, key: "l", entry: { part: "V" } }])(null)!;
+    expect(rows.map((r) => subs(r))).toEqual([[["run", "ab", "ab", 0]], [["run", "ab", "bb", 1]]]);
   });
 });
 
 describe("comparing with saved", () => {
   const inputs = [
-    { key: "k", text: "ab" },
-    { key: "l", text: "xy" },
+    { key: "k", text: "ab", entry: { part: "N" } },
+    { key: "l", text: "xy", entry: { part: "V" } },
   ];
   const compare = (draft: Record<string, string>, caller: string | null, resultsOnly = false) => {
-    const rows = cachedRows(load({ ...SAVED, ...draft }), "inner", inputs, {})(caller)!;
-    const savedRows = cachedRows(load(SAVED), "inner", inputs, {})(caller)!;
+    const rows = cachedRows(load({ ...SAVED, ...draft }), "inner", inputs)(caller)!;
+    const savedRows = cachedRows(load(SAVED), "inner", inputs)(caller)!;
     const { differing, changed, total } = compareRows(rows, savedRows, caller !== null, resultsOnly);
     return { words: differing.map((p) => p.draft.word), changed, total };
   };
 
   it("lists the words that differ, counting each word once when run directly", () => {
     expect(compare({ inner: "a -> c" }, null)).toEqual({ words: ["ab"], changed: 1, total: 2 });
+  });
+
+  it("lists the words whose part's flags change what they give", () => {
+    const pipelines = { p: "@flag x\na -> b" };
+    const rows = cachedRows(new PipelineSet({ groups: {}, pipelines, flags: { V: ["x"] } }), "p", inputs)(null)!;
+    const savedRows = cachedRows(new PipelineSet({ groups: {}, pipelines }), "p", inputs)(null)!;
+    expect(compareRows(rows, savedRows, false, false).differing.map((p) => p.draft.word)).toEqual([]);
+    const both = [...inputs, { key: "m", text: "ba", entry: { part: "V" } }];
+    const draft = cachedRows(new PipelineSet({ groups: {}, pipelines, flags: { V: ["x"] } }), "p", both)(null)!;
+    const saved = cachedRows(new PipelineSet({ groups: {}, pipelines }), "p", both)(null)!;
+    expect(compareRows(draft, saved, false, false).differing.map((p) => p.draft.word)).toEqual(["ba"]);
   });
 
   it("counts each call of a step, the larger of saved and draft", () => {

@@ -1,5 +1,5 @@
 import { CheckLookup, LoadedCheck } from "./checks";
-import { EMPTY, PipelineError } from "./config";
+import { EMPTY, FLAG_NAME, PipelineError } from "./config";
 import {
   badEscape,
   GroupExpander,
@@ -8,8 +8,6 @@ import {
   WHOLE_COLUMN_REFERENCE,
   WHOLE_GROUP_REFERENCE,
 } from "./groups";
-
-const FLAG_NAME = /^[A-Za-z0-9_]+$/;
 
 export const DIRECTIVE = /^@(\S*)(?:\s+(.*))?$/;
 const CONTEXT_FOCUS = /(?<=^| )_(?= |$)/g;

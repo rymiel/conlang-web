@@ -1,5 +1,5 @@
 import { CheckFailure, CheckLookup, loadCheck, LoadedCheck, splitSyllables } from "./checks";
-import { isObject, PIPELINE_NAME, PipelineError, PipelinesConfig } from "./config";
+import { FLAG_NAME, isObject, isStringList, PIPELINE_NAME, PipelineError, PipelinesConfig } from "./config";
 import { GroupExpander, LoadedTable, loadGroups, loadTables } from "./groups";
 import { ParsedPipeline, PipelineParser } from "./parse";
 import { CallsRun, Flags, PipelineRunner, Trace, TraceStep, Watch } from "./run";
@@ -8,11 +8,33 @@ export type WordTransform = (word: string, flags?: Flags) => string;
 
 type SyllableParts = Readonly<Record<string, string>>;
 
+function loadFlags(raw: unknown, errors: PipelineError[]): Map<string, Flags> {
+  const flags = new Map<string, Flags>();
+  if (raw === undefined) return flags;
+  if (!isObject(raw)) {
+    errors.push({ part: "", message: '"flags" must be an object.' });
+    return flags;
+  }
+  for (const [part, names] of Object.entries(raw)) {
+    if (!isStringList(names)) {
+      errors.push({ part, message: "A part's flags must be a list of names." });
+      continue;
+    }
+    const invalid = names.filter((name) => !FLAG_NAME.test(name));
+    for (const name of invalid) {
+      errors.push({ part, message: `"${name}" isn't a valid flag name. Use letters, digits and _.` });
+    }
+    if (invalid.length === 0) flags.set(part, Object.fromEntries(names.map((name) => [name, true])));
+  }
+  return flags;
+}
+
 export class PipelineSet {
   readonly #pipelines = new Map<string, ParsedPipeline>();
   readonly #checks = new Map<string, LoadedCheck>();
   readonly #groups: GroupExpander;
   readonly #tables: ReadonlyMap<string, LoadedTable | null>;
+  readonly #flags: ReadonlyMap<string, Flags>;
   readonly errors: readonly PipelineError[];
 
   constructor(config: PipelinesConfig) {
@@ -47,6 +69,7 @@ export class PipelineSet {
     }
     if (!checksValid) errors.push({ message: '"checks" must be an object.' });
     errors.push(...checkErrors);
+    this.#flags = loadFlags(config.flags, errors);
     this.errors = errors;
   }
 
@@ -124,6 +147,27 @@ export class PipelineSet {
       }
     }
     return [...names].sort();
+  }
+
+  /** The flags a word of `part` runs with. */
+  public partFlags(part: string): Flags {
+    return this.#flags.get(part) ?? {};
+  }
+
+  /** Every flag any pipeline reads, sorted, with the pipelines that read it themselves, in config order. */
+  public flagReaders(): ReadonlyMap<string, readonly string[]> {
+    const readers = new Map<string, string[]>();
+    for (const [name, pipeline] of this.#pipelines) {
+      for (const step of pipeline.steps) {
+        for (const condition of step.conditions) {
+          if (condition.kind !== "flag") continue;
+          const list = readers.get(condition.name) ?? [];
+          if (!list.includes(name)) list.push(name);
+          readers.set(condition.name, list);
+        }
+      }
+    }
+    return new Map([...readers].sort(([a], [b]) => (a < b ? -1 : 1)));
   }
 
   /** The pipelines `name` runs through `@call`, directly or not. */

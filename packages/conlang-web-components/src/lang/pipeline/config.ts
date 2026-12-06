@@ -19,12 +19,15 @@ export interface PipelinesConfig {
   readonly tables?: { readonly [name: string]: PipelineTable };
   readonly pipelines: { readonly [name: string]: string };
   readonly checks?: { readonly [name: string]: PipelineCheck };
+  /** Each part's flags, passed to every pipeline run on a word of that part. */
+  readonly flags?: { readonly [part: string]: readonly string[] };
 }
 
-export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipelines: {}, checks: {} };
+export const DEFAULT_PIPELINES: PipelinesConfig = { groups: {}, tables: {}, pipelines: {}, checks: {}, flags: {} };
 
 export const PIPELINE_NAME = /^[A-Za-z0-9_]+$/;
 export const GROUP_NAME = /^[A-Za-z_]+$/;
+export const FLAG_NAME = /^[A-Za-z0-9_]+$/;
 
 export const EMPTY = "∅";
 
@@ -33,6 +36,8 @@ export interface PipelineError {
   readonly group?: string;
   readonly table?: string;
   readonly check?: string;
+  /** The part of a `flags` entry, or "" for the field itself. */
+  readonly part?: string;
   readonly line?: number;
   readonly message: string;
 }

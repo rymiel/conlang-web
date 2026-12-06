@@ -7,6 +7,7 @@
 @import "./components/pipeline/shared.css";
 @import "./components/pipeline/data.css";
 @import "./components/pipeline/checks.css";
+@import "./components/pipeline/flags.css";
 @import "./components/pipeline/source.css";
 @import "./components/pipeline/trace.css";
 @import "./components/pipeline/results.css";

@@ -34,6 +34,35 @@ describe("the pipeline set", () => {
     expect(set.flags("nowhere")).toEqual([]);
   });
 
+  it("gives each part's flags, and none for a part without an entry", () => {
+    const set = new PipelineSet({ groups: {}, pipelines: {}, flags: { NAME: ["nostress", "Name"], N: [] } });
+    expect(set.errors).toEqual([]);
+    expect(set.partFlags("NAME")).toEqual({ nostress: true, Name: true });
+    expect(set.partFlags("N")).toEqual({});
+    expect(set.partFlags("V")).toEqual({});
+  });
+
+  it("reports bad flags by part, and loads the other parts", () => {
+    const flags = { a: "x", b: ["ok", "no-dash"], c: ["y"] } as unknown as Record<string, string[]>;
+    const set = new PipelineSet({ groups: {}, pipelines: {}, flags });
+    expect(set.errors).toEqual([
+      { part: "a", message: "A part's flags must be a list of names." },
+      { part: "b", message: '"no-dash" isn\'t a valid flag name. Use letters, digits and _.' },
+    ]);
+    expect(set.partFlags("b")).toEqual({});
+    expect(set.partFlags("c")).toEqual({ y: true });
+    const bad = new PipelineSet({ groups: {}, pipelines: {}, flags: [] as unknown as Record<string, string[]> });
+    expect(bad.errors).toEqual([{ part: "", message: '"flags" must be an object.' }]);
+  });
+
+  it("lists every flag read, sorted, with the pipelines that read it themselves", () => {
+    const set = load({ a: "@flag x\n@flag !beta\na -> b\n@call b", b: "@flag !x\nc -> d\n@flag x\nd -> e" });
+    expect([...set.flagReaders()]).toEqual([
+      ["beta", ["a"]],
+      ["x", ["a", "b"]],
+    ]);
+  });
+
   it("gives each pipeline's parsed steps", () => {
     const set = load({ a: "x -> y" });
     expect(set.has("a")).toBe(true);

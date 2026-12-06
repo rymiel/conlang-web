@@ -1,0 +1,21 @@
+.pipeline-flags-table {
+  width: 100%;
+}
+
+.pipeline-flags-table td {
+  vertical-align: top;
+}
+
+.pipeline-flags-table td:first-child {
+  white-space: nowrap;
+}
+
+.pipeline-flags-table td:nth-child(2) {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.pipeline-warning {
+  color: var(--pipeline-warning-color);
+  font-size: 0.9em;
+}

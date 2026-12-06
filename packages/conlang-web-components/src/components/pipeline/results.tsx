@@ -11,7 +11,6 @@ import {
   subInput,
   SubRow,
 } from "../../lang/pipeline/preview";
-import { Flags } from "../../lang/pipeline/run";
 import { PipelineSet } from "../../lang/pipeline/set";
 import { RowInput } from "../../site/types";
 import { plural } from "../../util";
@@ -164,15 +163,13 @@ interface ResultsTableProps {
   caller: string | null;
   callers: readonly (string | null)[];
   setCaller: (value: string) => void;
-  flags: Flags;
   note: string | null;
   resultsOnly: boolean;
   setResultsOnly: (value: boolean) => void;
   onCall: (name: string) => void;
 }
 export const ResultsTable = memo(function ResultsTable(props: ResultsTableProps) {
-  const { inputs, set, savedSet, name, caller, callers, setCaller, flags, note, resultsOnly, setResultsOnly, onCall } =
-    props;
+  const { inputs, set, savedSet, name, caller, callers, setCaller, note, resultsOnly, setResultsOnly, onCall } = props;
   const step = caller !== null;
   const [ignoreNoChanges, setIgnoreNoChanges] = useState(false);
   const [limit, setLimit] = useState(PAGE_ROWS);
@@ -182,8 +179,8 @@ export const ResultsTable = memo(function ResultsTable(props: ResultsTableProps)
     setLimit(PAGE_ROWS);
   }
 
-  const rowsFor = useMemo(() => cachedRows(set, name, inputs, flags), [set, name, inputs, flags]);
-  const savedRowsFor = useMemo(() => cachedRows(savedSet, name, inputs, flags), [savedSet, name, inputs, flags]);
+  const rowsFor = useMemo(() => cachedRows(set, name, inputs), [set, name, inputs]);
+  const savedRowsFor = useMemo(() => cachedRows(savedSet, name, inputs), [savedSet, name, inputs]);
   const comparisons = useMemo(() => {
     if (savedSet === null) return null;
     return new Map(
