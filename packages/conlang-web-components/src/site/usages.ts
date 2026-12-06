@@ -102,6 +102,7 @@ export function derivedTerms<E extends AnyEntry>(
     const derived: Derivation<E>[] = [];
     for (const { entry, section } of mentionsOf(index, language, from)) {
       if (section.title !== SectionTitle.ETYMOLOGY || path.has(entry.hash) || seen.has(entry.hash)) continue;
+      if (!sources(section, language).includes(from.hash)) continue;
       seen.add(entry.hash);
       derived.push({ entry, children: visit(entry, new Set([...path, entry.hash])) });
     }
@@ -122,12 +123,18 @@ export function flattenDerivations<E extends AnyEntry>(tree: readonly Derivation
   return [...found.values()];
 }
 
+/** The words an Etymology derives its word from: those on its first line. Later lines, such as an analogy, only mention words. */
+function sources(section: ApiSection, language: string): string[] {
+  return parseWordLinks(section.content.split("\n", 1)[0])
+    .filter((link) => (link.language ?? language) === language)
+    .map((link) => link.hash);
+}
+
 export function etymologyLinks(entry: AnyEntry, language: string): string[] {
   const hashes = allSections(entry)
     .filter((s) => s.title === SectionTitle.ETYMOLOGY)
-    .flatMap((s) => parseWordLinks(s.content))
-    .filter((link) => (link.language ?? language) === language && link.hash !== entry.hash)
-    .map((link) => link.hash);
+    .flatMap((s) => sources(s, language))
+    .filter((hash) => hash !== entry.hash);
   return [...new Set(hashes)];
 }
 

@@ -104,6 +104,14 @@ describe("derivedTerms", () => {
     expect(etymologyLinks(words[3], "solerian")).toEqual(["b"]);
   });
 
+  it("derives only from an etymology's first line", () => {
+    const analogy = [entry("root"), entry("n", etymology("n", "From [a]\n\nBy analogy with [root]")), entry("a")];
+    const analogyIndex = indexLinks(analogy, "", "solerian");
+    expect(etymologyLinks(analogy[1], "solerian")).toEqual(["a"]);
+    expect(derivedTerms(analogyIndex, "solerian", entry("root"))).toEqual([]);
+    expect(hashes(flattenDerivations(derivedTerms(analogyIndex, "solerian", entry("a"))))).toEqual(["n"]);
+  });
+
   it("groups the other words from each root", () => {
     const groups = sharedRoots(index, "solerian", words[2], words);
     expect(groups.map((g) => [g.root.hash, hashes(g.members)])).toEqual([
