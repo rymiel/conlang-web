@@ -3,17 +3,12 @@ import { useMemo } from "react";
 
 import { useInflEntries } from "lang/inflEntries";
 
-function isAffix(lemma: string): boolean {
-  return lemma.includes("-");
-}
-
 export function useValidationCandidates(): readonly ValidationCandidate[] {
   const { entries } = useData();
   const infl = useInflEntries();
   return useMemo(
     () => [
       ...entries
-        .filter((e) => !isAffix(e.lemma))
         .map((e) => ({
           key: e.hash,
           label: `"${e.lemma}"`,
@@ -22,7 +17,7 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
           entry: e,
         })),
       ...infl
-        .filter((i) => !i.old && !isAffix(i.word))
+        .filter((i) => !i.old)
         .map((i) => ({
           key: `"${i.original.hash}"-${i.form}`,
           label: `"${i.word}" (${i.form} of ${i.original.lemma})`,
