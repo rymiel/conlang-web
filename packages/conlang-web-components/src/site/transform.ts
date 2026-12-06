@@ -117,7 +117,7 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
       sections: word.sections.map((s) => sections.get(s)!),
       meanings: word.meanings.map((m) => meanings.get(m)!),
     }))
-    .sort(entrySort);
+    .sort(entrySort(parts));
   const homonyms = new Map<string, number>();
   for (const word of words) homonyms.set(word.lemma, (homonyms.get(word.lemma) ?? 0) + 1);
   const anchors = partAnchors(words, parts);
