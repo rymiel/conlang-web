@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
 import { StatusIcons } from "../site/display";
+import { useHasOrigin } from "../site/lineage";
 import { useSearch, useSearchKeywords } from "../site/search";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
@@ -28,7 +29,7 @@ function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
   });
 }
 
-function EnglishCell({ entry }: { entry: Entry }) {
+function EnglishCell({ entry, origin }: { entry: Entry; origin: boolean }) {
   return <span>
     <span className="dictionary-icons dictionary-icons-before">
       <StatusIcons entry={entry} />
@@ -40,7 +41,7 @@ function EnglishCell({ entry }: { entry: Entry }) {
         title="has a translation"
       />}
       {SIMPLE_SECTIONS.map((k) =>
-        entry.sections.some((s) => s.title === k.title) ? (
+        entry.sections.some((s) => s.title === k.title) || (origin && k.title === SectionTitle.ETYMOLOGY) ? (
           <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
         ) : undefined,
       )}
@@ -86,7 +87,7 @@ function useRowClick() {
   );
 }
 
-function DictionaryRow({ entry }: { entry: Entry }) {
+function DictionaryRow({ entry, origin }: { entry: Entry; origin: boolean }) {
   return <tr>
     <td>
       <a href={entry.link} className="dictionary-row-link">
@@ -95,7 +96,7 @@ function DictionaryRow({ entry }: { entry: Entry }) {
     </td>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        <EnglishCell entry={entry} />
+        <EnglishCell entry={entry} origin={origin} />
       </a>
     </td>
     <td>
@@ -139,10 +140,11 @@ export function DictionaryList({ entries }: { entries: readonly Entry[] }) {
   const deferredQuery = useDeferredValue(query);
   const search = useSearch(entries);
   const keywords = useSearchKeywords(entries);
+  const hasOrigin = useHasOrigin();
 
   const rows = useMemo(
-    () => new Map(entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} />])),
-    [entries],
+    () => new Map(entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} origin={hasOrigin(e)} />])),
+    [entries, hasOrigin],
   );
   const onRowClick = useRowClick();
   const browse = useMemo(

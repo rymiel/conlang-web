@@ -283,6 +283,12 @@ describe("search", () => {
       expect(lemmas(entries, "is:obsolete")).toEqual(["tak"]);
     });
 
+    it("matches a generated etymology as has:etymology", () => {
+      const keywords = searchKeywords(standardKeywords(entries, {}, (e) => e.lemma === "tak"));
+      const found = search(prepareSearch(entries, keywords), "has:etymology", { folds: [], keywords, phonetic: true });
+      expect(found.entries?.map((e) => e.lemma)).toEqual(["tak", "lem"]);
+    });
+
     it("registers class: only when an entry has a class", () => {
       const keywords = searchKeywords(standardKeywords([word("a")], {}));
       expect(keywords.byName.has("class")).toBe(false);

@@ -1,7 +1,10 @@
 import { AnyApiWord, DescentLink } from "../apiTypes";
+import { cached } from "../util";
+import { useData, useSite } from "./context";
+import { useConversions, type Conversions } from "./conversions";
 import { DESCENT, Descent, LanguageId, LANGUAGES } from "./languages";
 import { type SearchKeyword } from "./search";
-import { AnyEntry, EntryStatus } from "./types";
+import { AnyEntry, Entry, EntryStatus } from "./types";
 
 type LinkedWord = Pick<AnyEntry, "hash" | "stored">;
 
@@ -139,6 +142,39 @@ export function inheritance(group: readonly LinkedWord[], linked: ReadonlySet<st
     linked: group.some((e) => linked.has(e.hash)),
     notInherited: group[0]?.stored.inherited === false,
   };
+}
+
+/**
+ * Whether the word page generates an Etymology for the entry (`Origin`): "From the <part>." for a converted entry, or
+ * the ancestors of a root whose group an ancestor links.
+ */
+export function hasOrigin<E extends AnyEntry>(
+  entry: E,
+  conversions: Pick<Conversions<E>, "parent" | "group">,
+  linked: ReadonlySet<string>,
+): boolean {
+  if (conversions.parent(entry) !== undefined) return true;
+  const group = conversions.group(entry);
+  return group[0] === entry && inheritance(group, linked).linked;
+}
+
+// Every data load, the site's own or a related language's, makes a new `related` map, so it keys both.
+const linkedCache = new WeakMap<object, ReadonlySet<string>>();
+const originCache = new WeakMap<object, (entry: Entry) => boolean>();
+
+/** `ancestorLinks` for the site, built once per data load. */
+export function useAncestorLinks(): ReadonlySet<string> {
+  const { id } = useSite();
+  const { related } = useData();
+  return cached(linkedCache, related, () => ancestorLinks(id, related));
+}
+
+/** `hasOrigin` for the site's entries, the same function for a whole data load. */
+export function useHasOrigin(): (entry: Entry) => boolean {
+  const { related } = useData();
+  const conversions = useConversions();
+  const linked = useAncestorLinks();
+  return cached(originCache, related, () => (entry) => hasOrigin(entry, conversions, linked));
 }
 
 /** The `inherited:` search keyword; a contradiction matches both `yes` and `no`. */

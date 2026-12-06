@@ -5,7 +5,7 @@ import { type PipelineSet } from "../lang/pipeline/set";
 import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { useConversions } from "./conversions";
-import { ancestorLinks, ancestryOf, inheritance, inheritedKeyword } from "./lineage";
+import { ancestryOf, inheritance, inheritedKeyword, useAncestorLinks, useHasOrigin } from "./lineage";
 import { parseQuery, type QueryTerm } from "./searchQuery";
 import { SectionTitle } from "./sections";
 import { Entry } from "./types";
@@ -359,7 +359,17 @@ const SECTION_VALUES = [
   SectionTitle.INSTEAD,
 ];
 
-export function standardKeywords<E extends KeywordEntry>(entries: readonly E[], parts: KeyValue): SearchKeyword<E>[] {
+/** A language's keywords after the standard ones, and the entries `has:etymology` matches without a stored one. */
+export interface ExtraKeywords<E> {
+  readonly keywords: readonly SearchKeyword<E>[];
+  readonly origin?: (entry: E) => boolean;
+}
+
+export function standardKeywords<E extends KeywordEntry>(
+  entries: readonly E[],
+  parts: KeyValue,
+  origin?: (entry: E) => boolean,
+): SearchKeyword<E>[] {
   const partKeys = [...new Set([...Object.keys(parts), ...entries.map((e) => e.part)])];
   const classes = [...new Set(entries.flatMap((e) => (e.class == null ? [] : [e.class])))].sort();
   const keywords: SearchKeyword<E>[] = [
@@ -389,7 +399,8 @@ export function standardKeywords<E extends KeywordEntry>(entries: readonly E[], 
             title,
             (e: E) =>
               e.sections.some((s) => s.title === title) ||
-              e.meanings.some((m) => m.sections.some((s) => s.title === title)),
+              e.meanings.some((m) => m.sections.some((s) => s.title === title)) ||
+              (title === SectionTitle.ETYMOLOGY && origin !== undefined && origin(e)),
           ]),
         ),
         prefix: (e: E) => e.meanings.some((m) => !!m.prefix),
@@ -603,35 +614,38 @@ export function search<E>(prepared: PreparedSearch<E>, query: string, options: S
   return { entries: hits.map((hit) => hit.entry.entry), warnings };
 }
 
-const keywordCache = new WeakMap<readonly object[], WeakMap<readonly object[], unknown>>();
-const siteKeywordCache = new WeakMap<object, readonly SearchKeyword[]>();
-const NO_KEYWORDS: readonly never[] = [];
+const keywordCache = new WeakMap<readonly object[], WeakMap<object, unknown>>();
+const siteKeywordCache = new WeakMap<object, ExtraKeywords<Entry>>();
+const NO_EXTRA: ExtraKeywords<unknown> = { keywords: [] };
 const preparedCache = new WeakMap<readonly object[], unknown>();
 const foldCache = new WeakMap<PipelineSet, FoldTable>();
 
 function languageKeywords<E extends KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
-  extra: readonly SearchKeyword<E>[],
+  extra: ExtraKeywords<E>,
 ): SearchKeywords<E> {
   const byExtra = cached(keywordCache, entries, () => new WeakMap());
   return cached(byExtra, extra, () =>
-    searchKeywords([...standardKeywords(entries, parts), ...extra]),
+    searchKeywords([...standardKeywords(entries, parts, extra.origin), ...extra.keywords]),
   ) as SearchKeywords<E>;
 }
 
 /**
- * The site's keywords, after `inherited:` on a site with ancestors. That one reads the ancestors' data, which can
- * reload while the site's entries stay the same array, so it's cached by the related data.
+ * The site's keywords, after `inherited:` on a site with ancestors, and its generated etymologies. Both read the
+ * ancestors' data, which can reload while the site's entries stay the same array, so they're cached by the related
+ * data.
  */
-function useSiteKeywords(): readonly SearchKeyword[] {
+function useSiteKeywords(): ExtraKeywords<Entry> {
   const site = useSite();
   const { related } = useData();
   const conversions = useConversions();
-  if (ancestryOf(site.id).length === 0) return site.searchKeywords;
+  const linked = useAncestorLinks();
+  const origin = useHasOrigin();
   return cached(siteKeywordCache, related, () => {
-    const linked = ancestorLinks(site.id, related);
-    return [inheritedKeyword<Entry>((e) => inheritance(conversions.group(e), linked)), ...site.searchKeywords];
+    const inherited = inheritedKeyword<Entry>((e) => inheritance(conversions.group(e), linked));
+    const keywords = ancestryOf(site.id).length === 0 ? site.searchKeywords : [inherited, ...site.searchKeywords];
+    return { keywords, origin };
   });
 }
 
@@ -645,7 +659,7 @@ export function useLanguageSearch<E extends SearchableEntry & KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
   pipelines: PipelineSet,
-  extra: readonly SearchKeyword<E>[] = NO_KEYWORDS,
+  extra: ExtraKeywords<E> = NO_EXTRA as ExtraKeywords<E>,
 ): (query: string) => SearchResult<E> {
   const keywords = languageKeywords(entries, parts, extra);
   const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords)) as PreparedSearch<E>;

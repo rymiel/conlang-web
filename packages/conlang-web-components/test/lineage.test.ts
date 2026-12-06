@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AnyApiWord } from "../src/apiTypes";
+import { conversionIndex } from "../src/site/conversions";
 import { Descent } from "../src/site/languages";
 import {
   ancestorLinks,
@@ -11,9 +12,11 @@ import {
   descentState,
   findAncestors,
   findDescendants,
+  hasOrigin,
   inheritance,
   inheritedKeyword,
 } from "../src/site/lineage";
+import { AnyEntry } from "../src/site/types";
 
 function word(hash: string, fields: Record<string, unknown> = {}) {
   const stored = { hash, lemma: hash, part: "N", meanings: [], sections: [], ...fields } as unknown as AnyApiWord;
@@ -162,5 +165,25 @@ describe("inheritance", () => {
     expect(matching("yes")).toEqual(["linked", "both"]);
     expect(matching("no")).toEqual(["not", "both"]);
     expect(matching("unknown")).toEqual(["neither"]);
+  });
+});
+
+describe("hasOrigin", () => {
+  const entry = (hash: string, fields: Record<string, unknown> = {}) =>
+    ({ ...word(hash, fields), lemma: "kee" }) as unknown as AnyEntry;
+  const root = entry("root");
+  const converted = entry("converted", { convertedFrom: "root" });
+  const alone = entry("alone");
+  const conversions = conversionIndex([root, converted, alone]);
+  const origin = (e: AnyEntry, linked: string[]) => hasOrigin(e, conversions, new Set(linked));
+
+  it("is generated for a converted entry", () => {
+    expect(origin(converted, [])).toBe(true);
+  });
+
+  it("is generated for a root whose group an ancestor links", () => {
+    expect(origin(root, ["converted"])).toBe(true);
+    expect(origin(root, [])).toBe(false);
+    expect(origin(alone, ["root"])).toBe(false);
   });
 });
