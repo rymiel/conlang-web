@@ -23,7 +23,7 @@ type Row =
   | { readonly kind: "section"; readonly hash: string }
   | { readonly kind: "divider"; readonly hash: "word" };
 
-function Arrows({
+export function Arrows({
   name,
   up,
   down,

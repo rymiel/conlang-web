@@ -37,13 +37,26 @@
 
 /* KeyValueEditor */
 
-.key-value-editor .bp6-form-group {
-  margin: 0;
+.key-value-editor {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 30rem) max-content;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.key-value-actions {
+  display: flex;
+}
+
+/* The column is as wide as the longest key, not the input's default width. */
+.key-value-new {
+  contain: inline-size;
+  min-width: 6rem;
 }
 
 /* KeyValueEditor abbr */
 
-.abbr-editor label,
+.abbr-editor .key-value-key,
 .abbr-editor .key-value-new input {
   font-variant: small-caps;
   font-variant-numeric: lining-nums;

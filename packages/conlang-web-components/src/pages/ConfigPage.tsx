@@ -16,10 +16,11 @@ import {
 } from "@blueprintjs/core";
 import { monoDarkTheme } from "@json-edit-react/themes";
 import { JsonEditor } from "json-edit-react";
-import { useState } from "react";
+import { Fragment, KeyboardEvent, useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ApiConfig } from "../apiTypes";
+import { Arrows } from "../components/arrange";
 import { DocsView } from "../components/docs";
 import PendingFieldset from "../components/PendingFieldset";
 import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../config";
@@ -34,6 +35,7 @@ import {
 } from "../lang/generation";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
+import { Direction } from "../site/layout";
 import { showSuccess } from "../site/toast";
 
 interface EditorProps<T> {
@@ -163,38 +165,74 @@ function GenerationEditor(props: EditorProps<GenerationConfig>) {
 interface KeyValueEditorProps extends EditorProps<KeyValue> {
   className?: string;
   transform?: (key: string) => string;
+  /** Whether the order matters, which adds arrows to reorder the keys. */
+  ordered?: boolean;
 }
 const identity = (k: string) => k;
-function KeyValueEditor({ data, setData, className = "", transform = identity }: KeyValueEditorProps) {
+function KeyValueEditor({ data, setData, className = "", transform = identity, ordered = false }: KeyValueEditorProps) {
+  const id = useId();
   const [newKey, setNewKey] = useState("");
-  const invalid = newKey === "" || newKey in data;
+  const [newValue, setNewValue] = useState("");
+  const entries = Object.entries(data);
+  const keyInvalid = newKey === "" || newKey in data;
+  const canAdd = !keyInvalid && newValue !== "";
+
+  const add = () => {
+    if (!canAdd) return;
+    setData({ ...data, [newKey]: newValue });
+    setNewKey("");
+    setNewValue("");
+  };
+  const move = (index: number, dir: Direction) => {
+    const moved = [...entries];
+    [moved[index], moved[index + dir]] = [moved[index + dir], moved[index]];
+    setData(Object.fromEntries(moved));
+  };
+  const remove = (key: string) => setData(Object.fromEntries(entries.filter(([k]) => k !== key)));
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter") add();
+  };
+
   return <div className={`key-value-editor ${className}`}>
-    {Object.entries(data).map(([key, value]) => <ControlGroup key={key}>
-      <FormGroup label={key} inline>
-        <InputGroup
-          value={value}
-          intent={value === undefined ? "danger" : "none"}
-          onValueChange={(v) => setData({ ...data, [key]: v === "" ? undefined : v })}
-        />
-      </FormGroup>
-    </ControlGroup>)}
-    <ControlGroup>
+    {entries.map(([key, value], index) => <Fragment key={key}>
+      <label className="key-value-key" htmlFor={`${id}-${index}`}>
+        {key}
+      </label>
       <InputGroup
-        className="key-value-new"
-        value={newKey}
-        onValueChange={(v) => setNewKey(transform(v))}
-        intent={invalid ? "danger" : "none"}
+        id={`${id}-${index}`}
+        value={value ?? ""}
+        intent={value === undefined ? "danger" : "none"}
+        onValueChange={(v) => setData({ ...data, [key]: v === "" ? undefined : v })}
       />
-      <Button
-        icon="plus"
-        intent={Intent.SUCCESS}
-        onClick={() => {
-          setData({ ...data, [newKey]: undefined });
-          setNewKey("");
-        }}
-        disabled={invalid}
-      />
-    </ControlGroup>
+      <span className="key-value-actions">
+        {ordered && <Arrows
+          name={key}
+          up={index > 0}
+          down={index < entries.length - 1}
+          onMove={(dir) => move(index, dir)}
+        />}
+        <Button
+          size="small"
+          variant="minimal"
+          icon="cross"
+          title="Remove"
+          aria-label={`Remove ${key}`}
+          onClick={() => remove(key)}
+        />
+      </span>
+    </Fragment>)}
+    <InputGroup
+      className="key-value-new"
+      value={newKey}
+      placeholder="New key"
+      onValueChange={(v) => setNewKey(transform(v))}
+      onKeyDown={onEnter}
+      intent={newKey !== "" && keyInvalid ? "danger" : "none"}
+    />
+    <InputGroup value={newValue} placeholder="Value" onValueChange={setNewValue} onKeyDown={onEnter} />
+    <span className="key-value-actions">
+      <Button icon="plus" intent={Intent.SUCCESS} aria-label="Add" onClick={add} disabled={!canAdd} />
+    </span>
   </div>;
 }
 
@@ -225,7 +263,7 @@ function Editor(props: TopLevelEditor) {
         {...configEntry(props, DEFAULT_KEY_VALUE)}
       />;
     case "parts":
-      return <KeyValueEditor {...configEntry(props, DEFAULT_KEY_VALUE)} />;
+      return <KeyValueEditor ordered {...configEntry(props, DEFAULT_KEY_VALUE)} />;
     case "pipelines":
       return <PipelinesEditor />;
     case "docs":
