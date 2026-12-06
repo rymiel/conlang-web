@@ -30,8 +30,7 @@ import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
 import { canSaveWord, WordForm, wordFormKeys } from "../components/wordForm";
 import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
-import { partName } from "../config";
-import { useData, useSite } from "../site/context";
+import { useData, usePartTitle, useSite } from "../site/context";
 import { StatusTags } from "../site/display";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
 import { Entry, Meaning, MeaningFields } from "../site/types";
@@ -69,13 +68,13 @@ function useAdding(): Adding | null {
 }
 
 function HeaderView({ entry }: { entry: Entry }) {
-  const { config } = useData();
   const { HeaderDetails } = useSite();
+  const partTitle = usePartTitle();
   return <>
     <WordPageHeader entry={entry} />
     <div className="edit-header-tags">
       <Tag size="large" minimal>
-        {partName(config.parts, entry.part, entry.class)}
+        {partTitle(entry.part, entry.class)}
       </Tag>
       {entry.gloss !== undefined && <Tag size="large" minimal>
         gloss: <Abbr>{entry.gloss}</Abbr>
@@ -323,7 +322,7 @@ function Details({ entry }: { entry: Entry }) {
 }
 
 function DeleteEntry({ entry }: { entry: Entry }) {
-  const { config } = useData();
+  const partTitle = usePartTitle();
   const remove = useDeleteRecord(uri`/word/${entry.hash}`, "/");
   const sections = allSections(entry).length;
 
@@ -331,7 +330,7 @@ function DeleteEntry({ entry }: { entry: Entry }) {
     <Button intent="danger" icon="trash" text="Delete entry…" onClick={remove.ask} />
     <ConfirmDelete {...remove.dialog}>
       <p>
-        Delete <i>{entry.lemma}</i> ({partName(config.parts, entry.part, entry.class)}), with its{" "}
+        Delete <i>{entry.lemma}</i> ({partTitle(entry.part, entry.class)}), with its{" "}
         {plural(entry.meanings.length, "meaning")} and {plural(sections, "section")}?
       </p>
       <LinkWarning entry={entry} />

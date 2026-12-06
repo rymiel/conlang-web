@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createTransformConfig, KNOWN_PIPELINES, partAnchors, sharesHeader } from "../src/site/transform";
 
-const PARTS = { N: "Noun (pattern %)", NAME: "Onomatonym (pattern %)", adv: "Adverb", pn: "Proper noun" };
+const PARTS = { N: "Noun", NAME: "Onomatonym", adv: "Adverb", pn: "Proper noun" };
 
 describe("partAnchors", () => {
-  it("uses the short part name", () => {
+  it("uses the part name", () => {
     expect(
       partAnchors(
         [

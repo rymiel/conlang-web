@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useMemo } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { Pronunciation } from "../components/transcription";
-import { KeyValue, shortPartName } from "../config";
+import { KeyValue, partName } from "../config";
 import { useData, useEntryPoint, useSite } from "../site/context";
 import {
   AncestorRow,
@@ -24,7 +24,7 @@ function glossOf(entry: Pick<AnyEntry, "meanings">): string {
 
 function groupGloss(group: readonly AnyEntry[], parts: KeyValue): string {
   if (group.length === 1) return glossOf(group[0]);
-  return group.map((e) => `${shortPartName(parts, e.part).toLowerCase()} “${glossOf(e)}”`).join("; ");
+  return group.map((e) => `${partName(parts, e.part).toLowerCase()} “${glossOf(e)}”`).join("; ");
 }
 
 function Word({ word, gloss }: { word: ReactNode; gloss: string }) {
@@ -48,7 +48,7 @@ interface Shown {
 }
 
 function problemShown(problem: Problem<Entry, AnyEntry>, related: RelatedLanguage): Shown {
-  const part = (e: AnyEntry) => shortPartName(related.config.parts, e.part).toLowerCase();
+  const part = (e: AnyEntry) => partName(related.config.parts, e.part).toLowerCase();
   switch (problem.kind) {
     case "missing":
       return { icon: "error", intent: "danger", text: `No ${related.language.name} word ${problem.word}` };

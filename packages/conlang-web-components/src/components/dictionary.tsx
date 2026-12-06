@@ -2,7 +2,7 @@ import { Button, Classes, Code, HTMLTable, Icon, InputGroup } from "@blueprintjs
 import { MouseEvent, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { useData, useSite } from "../site/context";
+import { useData, usePartTitle, useSite } from "../site/context";
 import { StatusIcons } from "../site/display";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
@@ -58,11 +58,11 @@ function LemmaCell({ entry }: { entry: Entry }) {
 
 function PartCell({ entry }: { entry: Entry }) {
   const { config } = useData();
-  const name = config.parts[entry.part];
+  const partTitle = usePartTitle();
   const text = entry.class ? `${entry.part}-${entry.class}` : entry.part;
 
-  if (name) {
-    return <abbr title={name.replace("%", entry.class ?? "")}>{text}</abbr>;
+  if (config.parts[entry.part] !== undefined) {
+    return <abbr title={partTitle(entry.part, entry.class)}>{text}</abbr>;
   } else {
     return <span>{text}</span>;
   }

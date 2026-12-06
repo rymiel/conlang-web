@@ -6,7 +6,7 @@ import { TranslationGloss } from "../components/gloss";
 import { InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
 import { SectionHeading } from "../components/wordView";
-import { shortPartName } from "../config";
+import { partName } from "../config";
 import { useData, useSite } from "../site/context";
 import { WordLink } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
@@ -91,7 +91,7 @@ function Usages({ entry }: { entry: Entry }) {
 
   return <>
     <H2>
-      Usages of <WordLink entry={entry} /> ({shortPartName(config.parts, entry.part)})
+      Usages of <WordLink entry={entry} /> ({partName(config.parts, entry.part)})
     </H2>
     {examples.length === 0 && groups.length === 0 && !docs && <NonIdealState
       icon="search"

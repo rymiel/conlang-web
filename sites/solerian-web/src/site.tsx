@@ -14,6 +14,7 @@ export const SITE = defineSite({
   id: "solerian",
   script: scriptMultiUnicode,
   deriveFields,
+  classLabel: "pattern",
   transcriptionFlags,
   entryPoints: ["normalize"],
   privatePages: [{ path: "/numbers", title: "Numbers", icon: "numerical", element: <NumbersPage /> }],

@@ -6,8 +6,8 @@ import { Descendants, Origin, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
 import { HeaderLines, MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
-import { partName, shortPartName } from "../config";
-import { useData, useSite } from "../site/context";
+import { partName } from "../config";
+import { useData, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
@@ -27,9 +27,8 @@ function WordPageContent({
   header: boolean;
   highlighted?: boolean;
 }) {
-  const { config: lang } = useData();
   const { EntryContent } = useSite();
-  const partHeader = partName(lang.parts, entry.part, entry.class);
+  const partHeader = usePartTitle()(entry.part, entry.class);
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
@@ -91,7 +90,7 @@ export default function WordPage() {
     <nav className="word-page-toc">
       <ol>
         {matching.map((m) => <li key={m.hash}>
-          <Link to={uri`#${m.anchor}`}>{shortPartName(lang.parts, m.part)}</Link>
+          <Link to={uri`#${m.anchor}`}>{partName(lang.parts, m.part)}</Link>
         </li>)}
       </ol>
     </nav>

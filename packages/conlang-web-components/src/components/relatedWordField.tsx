@@ -2,7 +2,7 @@ import { Button, Classes, Code, Icon, Spinner, SpinnerSize } from "@blueprintjs/
 import { Suspense, useMemo } from "react";
 
 import { DescentLink } from "../apiTypes";
-import { shortPartName } from "../config";
+import { partName } from "../config";
 import { useData } from "../site/context";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
@@ -62,7 +62,7 @@ function NotRoot({
 }) {
   const root = related.conversions.root(linked);
   if (root === linked) return null;
-  const part = (e: AnyEntry) => shortPartName(related.config.parts, e.part).toLowerCase();
+  const part = (e: AnyEntry) => partName(related.config.parts, e.part).toLowerCase();
   return <div className="related-word-check">
     <Icon icon="warning-sign" intent="warning" />
     <span>

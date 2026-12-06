@@ -3,7 +3,7 @@ import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { DescentLink } from "../apiTypes";
-import { KeyValue, shortPartName } from "../config";
+import { KeyValue, partName } from "../config";
 import { useData, useSite } from "../site/context";
 import { WordLink } from "../site/display";
 import { Descent, LanguageInfo, LANGUAGES } from "../site/languages";
@@ -60,7 +60,7 @@ export function NamedWord({
 /** A word with its group's meanings, each after its part when the group has several entries. */
 function GroupWord({ group, parts }: { group: readonly ShownWord[]; parts: KeyValue }) {
   if (group.length === 1) return <RelatedWord entry={group[0]} />;
-  const glosses = group.map((e) => `${shortPartName(parts, e.part).toLowerCase()} “${glossOf(e)}”`);
+  const glosses = group.map((e) => `${partName(parts, e.part).toLowerCase()} “${glossOf(e)}”`);
   return <>
     <WordLink entry={group[0]} /> ({glosses.join("; ")})
   </>;
@@ -141,7 +141,7 @@ export function Origin({ entry, heading }: { entry: Entry; heading?: ReactNode }
   return <>
     {heading}
     <p>
-      From the <Link to={uri`#${parent.anchor}`}>{shortPartName(config.parts, parent.part).toLowerCase()}</Link>.
+      From the <Link to={uri`#${parent.anchor}`}>{partName(config.parts, parent.part).toLowerCase()}</Link>.
     </p>
   </>;
 }

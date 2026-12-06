@@ -1,5 +1,5 @@
 import { AnyApiWord, ApiConfig, ApiData, ApiSection, ApiWord } from "../apiTypes";
-import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue, shortPartName } from "../config";
+import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue, partName } from "../config";
 import { entrySort } from "../dictionary";
 import { DEFAULT_DOCS } from "../lang/docs";
 import { DEFAULT_GENERATION, GenerationInstance } from "../lang/generation";
@@ -74,13 +74,13 @@ export function createTransformConfig(
 }
 
 /**
- * The ids of the part headings on each lemma's word page, in page order: the short part name, with `_2`, `_3` and so on
+ * The ids of the part headings on each lemma's word page, in page order: the part name, with `_2`, `_3` and so on
  * after the lemma's first entry of that part, as Wiktionary does.
  */
 export function partAnchors(words: readonly BasicWord[], parts: KeyValue): string[] {
   const seen = new Map<string, number>();
   return words.map((word) => {
-    const name = shortPartName(parts, word.part).replaceAll(" ", "_");
+    const name = partName(parts, word.part).replaceAll(" ", "_");
     const key = `${word.lemma}\0${name}`;
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);

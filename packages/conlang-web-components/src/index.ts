@@ -25,7 +25,7 @@ export type {
 export { useData, useEntryPoint } from "./site/context";
 export { ReverseEntry } from "./site/display";
 export { defineSite } from "./site/define";
-export { shortPartName } from "./config";
+export { partName } from "./config";
 export { LANGUAGES } from "./site/languages";
 export { checkDescent, type DescentCheck, descentLink, descentState, type DescentState } from "./site/lineage";
 export { useRelated } from "./site/related";

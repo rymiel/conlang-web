@@ -180,6 +180,8 @@ interface SiteOptions {
   readonly onPartChange?: (draft: WordFields, from: string) => WordFields;
   /** Read-only lines in the edit page's header, never on the word page. */
   readonly HeaderDetails?: FC<{ entry: Entry }>;
+  /** What an entry's `class` is called, as in "Noun (pattern 3)". */
+  readonly classLabel?: string;
   readonly entryStatus?: (entry: Entry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: Entry }>;
   readonly transcriptionFlags?: (word: BasicWord) => Flags;

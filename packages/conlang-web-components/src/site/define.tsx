@@ -73,6 +73,7 @@ export function defineSite({
   const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags);
   return {
     privatePages: [],
+    classLabel: "class",
     statsSections: [],
     WordForm: () => null,
     wordFormKeys: [],

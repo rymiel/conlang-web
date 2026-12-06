@@ -1,5 +1,6 @@
 import { createContext, use, useContext, useMemo } from "react";
 
+import { partTitle } from "../config";
 import { LangData, Site } from "./types";
 
 export const DataContext = createContext<Promise<LangData> | null>(null);
@@ -20,6 +21,15 @@ export function useSite(): Site {
     throw new Error("No site context provided");
   }
   return site;
+}
+
+export type PartTitle = (part: string, cls?: string | null) => string;
+
+/** The title of a part, with the class when given one, as `partTitle`. */
+export function usePartTitle(): PartTitle {
+  const { config } = useData();
+  const { classLabel } = useSite();
+  return (part, cls) => partTitle(config.parts, part, cls, classLabel);
 }
 
 /** One of the site's entry points, run on each space-separated word of a lemma. */

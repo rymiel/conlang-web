@@ -2,8 +2,8 @@ import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
 import { Dispatch, Fragment, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
-import { KeyValue, partName, shortPartName } from "../config";
-import { useData, useEntryPoint, useSite } from "../site/context";
+import { partName } from "../config";
+import { PartTitle, useData, useEntryPoint, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
 import { Descent, LANGUAGES } from "../site/languages";
@@ -77,21 +77,18 @@ export function FormRow({
 }
 
 function SameLemma({ lemma, hash }: { lemma: string; hash?: string }) {
-  const { entries, config } = useData();
+  const { entries } = useData();
+  const partTitle = usePartTitle();
   const homonyms = entries.filter((e) => e.lemma === lemma && e.hash !== hash);
   if (homonyms.length === 0) return null;
   return <FormRow>
     Same lemma:{" "}
-    <WordLinks
-      entries={homonyms}
-      to={(e) => uri`/edit/${e.hash}`}
-      after={(e) => ` (${partName(config.parts, e.part, e.class)})`}
-    />
+    <WordLinks entries={homonyms} to={(e) => uri`/edit/${e.hash}`} after={(e) => ` (${partTitle(e.part, e.class)})`} />
   </FormRow>;
 }
 
-function entryLabel(parts: KeyValue, entry: Entry): string {
-  const name = partName(parts, entry.part, entry.class);
+function entryLabel(partTitle: PartTitle, entry: Entry): string {
+  const name = partTitle(entry.part, entry.class);
   const gloss = entry.meanings[0]?.eng;
   return gloss === undefined ? name : `${name} (“${gloss}”)`;
 }
@@ -163,7 +160,7 @@ function InheritedRows({
     </FormRow>}
     {set && !root && <FormWarning>
       Belongs on the root
-      {sourceRoot && `, the ${shortPartName(config.parts, sourceRoot.part).toLowerCase()}`}.
+      {sourceRoot && `, the ${partName(config.parts, sourceRoot.part).toLowerCase()}`}.
     </FormWarning>}
     {set && root && linked && <FormWarning>Contradicts the ancestor link.</FormWarning>}
   </>;
@@ -182,6 +179,7 @@ function ConvertedFrom({
   onChange: (value: string | undefined) => void;
 }) {
   const { entries, config, conversions } = useData();
+  const partTitle = usePartTitle();
   const id = useId();
   const self = entries.find((e) => e.hash === hash);
   const own = new Set(self === undefined ? [] : conversions.subtree(self).map((e) => e.hash));
@@ -209,16 +207,16 @@ function ConvertedFrom({
         fill
       >
         <option value="">Nothing</option>
-        {problem !== undefined && <option value={value}>{source ? entryLabel(config.parts, source) : value}</option>}
+        {problem !== undefined && <option value={value}>{source ? entryLabel(partTitle, source) : value}</option>}
         {candidates.map((e) => <option key={e.hash} value={e.hash}>
-          {entryLabel(config.parts, e)}
+          {entryLabel(partTitle, e)}
         </option>)}
       </HTMLSelect>
     </FormRow>
     {problem !== undefined && <FormWarning>{problem}</FormWarning>}
     {value !== undefined && self !== undefined && <LinkedAncestors
       entry={self}
-      root={root && shortPartName(config.parts, root.part).toLowerCase()}
+      root={root && partName(config.parts, root.part).toLowerCase()}
     />}
   </>;
 }
@@ -264,6 +262,7 @@ export const WordForm = memo(function WordForm({
   const site = useSite();
   const { language, tag, onPartChange, draftProblems, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;
   const { config } = useData();
+  const partTitle = usePartTitle();
   const id = useId();
   const { lemma, part } = value;
   const preview = previewEntry(site, config, value, entry);
@@ -273,7 +272,7 @@ export const WordForm = memo(function WordForm({
   if (part !== "" && !keys.includes(part)) keys.unshift(part);
   const parts = keys.map((k) => {
     const draft = onPartChange({ ...value, part: k }, part);
-    return [k, partName(config.parts, k, previewEntry(site, config, draft, entry).class)] as const;
+    return [k, partTitle(k, previewEntry(site, config, draft, entry).class)] as const;
   });
 
   const set = (patch: Partial<WordFields>) => onChange((d) => ({ ...d, ...patch }));

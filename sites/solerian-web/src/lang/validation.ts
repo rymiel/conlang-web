@@ -2,7 +2,7 @@ import {
   BasicWord,
   KeyValue,
   LangConfigData,
-  shortPartName,
+  partName,
   uri,
   useData,
   ValidationCandidate,
@@ -46,7 +46,7 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
 }
 
 function normalizationFailure(entry: BasicWord, normalize: WordTransform, parts: KeyValue): string | null {
-  const flags = { [shortPartName(parts, entry.part)]: true };
+  const flags = { [partName(parts, entry.part)]: true };
   const norm = normalize(entry.lemma, flags);
   if (norm === entry.lemma) {
     return null;
