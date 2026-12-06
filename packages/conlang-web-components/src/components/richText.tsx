@@ -102,17 +102,13 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
         const linkText = language !== base ? displayLemma(LANGUAGES[language], label) : label;
         const linkChildren: PhrasingContent[] = [{ type: "emphasis", children: [{ type: "text", value: linkText }] }];
         const word: PhrasingContent[] = [];
-        if (language === base) {
-          if (link.hash === on) {
-            word.push({ type: "strong", children: linkChildren });
-          } else {
-            word.push({ type: "link", url: entry.link, children: linkChildren });
-          }
+        if (language !== base) {
+          word.push({ type: "text", value: LANGUAGES[language].name + " " });
+        }
+        if (link.hash === on) {
+          word.push({ type: "strong", children: linkChildren });
         } else {
-          word.push(
-            { type: "text", value: LANGUAGES[language].name + " " },
-            { type: "link", url: entry.link, children: linkChildren },
-          );
+          word.push({ type: "link", url: entry.link, children: linkChildren });
         }
 
         return meaning === undefined ? word : [...word, { type: "text", value: ` (“${meaning}”)` }];

@@ -59,7 +59,7 @@ function LanguageMentions({ language, entry }: { language: LanguageId; entry: En
         <WordLink entry={m.entry} />
         {m.meaning !== undefined && ` (${m.meaning})`}
         <Blockquote>
-          <RichText text={m.section.content} language={related.id} />
+          <RichText text={m.section.content} language={related.id} on={entry.hash} />
         </Blockquote>
       </li>)}
       {docs && <li>
