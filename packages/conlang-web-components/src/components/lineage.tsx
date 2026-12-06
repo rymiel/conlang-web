@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { DescentLink } from "../apiTypes";
 import { KeyValue, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
-import { conversionsOf, useConversions } from "../site/conversions";
 import { WordLink } from "../site/display";
 import { Descent, LanguageInfo, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, descentLink, findAncestors, findDescendants } from "../site/lineage";
@@ -73,8 +72,8 @@ function GroupWord({ group, parts }: { group: readonly ShownWord[]; parts: KeyVa
  */
 function useRelatives(entry: Entry, side: "ancestor" | "descendant"): Relative[] {
   const { id } = useSite();
-  const languages = useData().related;
-  const group = useConversions().group(entry);
+  const { related: languages, conversions } = useData();
+  const group = conversions.group(entry);
   const found: Relative[] = [];
   for (const descent of side === "ancestor" ? ancestryOf(id) : descendancyOf(id)) {
     const related = languages.get(descent[side]);
@@ -87,10 +86,9 @@ function useRelatives(entry: Entry, side: "ancestor" | "descendant"): Relative[]
     } else {
       const link = descentLink(entry.stored, descent.descendant);
       if (!link) continue;
-      const conversions = conversionsOf(related.entries);
       for (const descendant of findDescendants(entry, related.entries, descent.descendant)) {
-        const root = conversions.root(descendant);
-        found.push({ descent, related, entry: root, group: conversions.group(root), link });
+        const root = related.conversions.root(descendant);
+        found.push({ descent, related, entry: root, group: related.conversions.group(root), link });
       }
     }
   }
@@ -137,8 +135,8 @@ function Ancestry({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
  * the ancestors of the whole group.
  */
 export function Origin({ entry, heading }: { entry: Entry; heading?: ReactNode }) {
-  const { config } = useData();
-  const parent = useConversions().parent(entry);
+  const { config, conversions } = useData();
+  const parent = conversions.parent(entry);
   if (parent === undefined) return <Ancestry entry={entry} heading={heading} />;
   return <>
     {heading}
@@ -177,8 +175,7 @@ type RelatedGroup = readonly [related: RelatedLanguage, root: AnyEntry, words: r
 /** For a group's root: the other words from its ancestors' roots, left out those the group's Derived terms list. */
 function useRelatedGroups(entry: Entry): RelatedGroup[] {
   const { id } = useSite();
-  const { entries, related: languages } = useData();
-  const conversions = useConversions();
+  const { entries, related: languages, conversions } = useData();
   const linkIndex = useLinkIndex();
   if (conversions.root(entry) !== entry) return [];
   const group = conversions.group(entry);
@@ -202,8 +199,7 @@ function useRelatedGroups(entry: Entry): RelatedGroup[] {
 }
 
 export function RelatedTerms({ entry }: { entry: Entry }) {
-  const { config } = useData();
-  const conversions = useConversions();
+  const { config, conversions } = useData();
   const groups = useRelatedGroups(entry);
   if (groups.length === 0) return null;
   return <>

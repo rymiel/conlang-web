@@ -176,8 +176,8 @@ function Correspondence({ descent, tab, related }: { descent: Descent; tab: stri
   const predict = useEntryPoint(descent.predict);
   const navigate = useNavigate();
   const rows = useMemo(
-    () => correspondenceRows(entries, related.entries, descent.descendant, predict),
-    [entries, related.entries, descent.descendant, predict],
+    () => correspondenceRows(entries, related.entries, related.conversions, descent.descendant, predict),
+    [entries, related, descent.descendant, predict],
   );
   const current = CORRESPONDENCE_TABS.find((t) => t.id === tab);
   if (current === undefined) return <Navigate to={uri`/correspondence/${descent.descendant}`} replace />;

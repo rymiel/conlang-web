@@ -3,8 +3,10 @@ import { use } from "react";
 import { createApiClient } from "../api";
 import { AnyApiWord, ApiData, clientFields } from "../apiTypes";
 import { useData } from "./context";
+import { conversionIndex, type Conversions } from "./conversions";
 import { Descent, displayLemma, LanguageId, LanguageInfo, LANGUAGES } from "./languages";
 import { descentLink } from "./lineage";
+import { languageKeywords, languageSearch, type SearchResult } from "./search";
 import { showError } from "./toast";
 import { createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import { AnyEntry, LangConfigData } from "./types";
@@ -17,6 +19,8 @@ export interface RelatedLanguage {
   readonly entries: readonly AnyEntry[];
   readonly config: RelatedConfig;
   readonly etag: string | undefined;
+  readonly conversions: Conversions<AnyEntry>;
+  readonly search: (query: string) => SearchResult<AnyEntry>;
 }
 
 const transformConfig = createTransformConfig(KNOWN_PIPELINES);
@@ -35,7 +39,8 @@ function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLan
       ...(phonetic !== undefined && { phonetic }),
     };
   }).map((entry) => ({ ...entry, link: language.url + entry.link }));
-  return { id, language, entries, config, etag: data.etag };
+  const search = languageSearch(entries, languageKeywords(entries, config.parts), config.pipelines);
+  return { id, language, entries, config, etag: data.etag, conversions: conversionIndex(entries), search };
 }
 
 async function settle(id: LanguageId, data: Promise<ApiData<AnyApiWord>>): Promise<RelatedLanguage | null> {

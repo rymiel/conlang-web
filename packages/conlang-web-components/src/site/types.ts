@@ -17,9 +17,10 @@ import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
+import { type Conversions } from "./conversions";
 import { LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
-import { type SearchKeyword } from "./search";
+import { type SearchKeyword, type SearchKeywords, type SearchResult } from "./search";
 
 export interface OptionalEntryFields {
   script?: string;
@@ -53,11 +54,18 @@ export interface Meaning extends Omit<ApiMeaning, "sections"> {
   sections: ApiSection[];
 }
 
+/** The site's data, the same object for a whole data load. */
 export interface LangData {
   readonly entries: readonly Entry[];
   readonly config: LangConfigData;
+  readonly etag: string | undefined;
+  readonly conversions: Conversions<Entry>;
   /** The languages this one descends from or into (`DESCENT`), loaded with it; `null` if one failed to load. */
   readonly related: ReadonlyMap<LanguageId, RelatedLanguage | null>;
+  /** Whether the word page generates an Etymology for the entry (`hasOrigin`). */
+  readonly hasOrigin: (entry: Entry) => boolean;
+  readonly keywords: SearchKeywords<Entry>;
+  readonly search: (query: string) => SearchResult<Entry>;
   readonly refresh: () => Promise<void>;
 }
 

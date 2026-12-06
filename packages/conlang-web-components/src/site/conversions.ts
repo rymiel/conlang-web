@@ -1,6 +1,4 @@
-import { cached } from "../util";
-import { useData } from "./context";
-import { AnyEntry, Entry } from "./types";
+import { AnyEntry } from "./types";
 
 /** Why an entry's `convertedFrom` doesn't count: no such entry, another lemma, or converted from the entry itself. */
 export type ConversionProblem = "missing" | "lemma" | "cycle";
@@ -63,17 +61,6 @@ export function conversionIndex<E extends AnyEntry>(entries: readonly E[]): Conv
     subtree,
     problem: (e) => problems.get(e.hash),
   };
-}
-
-const conversionCache = new WeakMap<readonly AnyEntry[], Conversions<AnyEntry>>();
-
-/** The conversion index of a language's entries, built once per data load. */
-export function conversionsOf<E extends AnyEntry>(entries: readonly E[]): Conversions<E> {
-  return cached(conversionCache, entries, () => conversionIndex(entries)) as unknown as Conversions<E>;
-}
-
-export function useConversions(): Conversions<Entry> {
-  return conversionsOf(useData().entries);
 }
 
 /** A lemma's entries by group: each root in order, followed by its group. */

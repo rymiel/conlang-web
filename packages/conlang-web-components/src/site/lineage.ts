@@ -1,10 +1,8 @@
 import { AnyApiWord, DescentLink } from "../apiTypes";
-import { cached } from "../util";
-import { useData, useSite } from "./context";
-import { useConversions, type Conversions } from "./conversions";
+import { type Conversions } from "./conversions";
 import { DESCENT, Descent, LanguageId, LANGUAGES } from "./languages";
 import { type SearchKeyword } from "./search";
-import { AnyEntry, Entry, EntryStatus } from "./types";
+import { AnyEntry, EntryStatus } from "./types";
 
 type LinkedWord = Pick<AnyEntry, "hash" | "stored">;
 
@@ -156,25 +154,6 @@ export function hasOrigin<E extends AnyEntry>(
   if (conversions.parent(entry) !== undefined) return true;
   const group = conversions.group(entry);
   return group[0] === entry && inheritance(group, linked).linked;
-}
-
-// Every data load, the site's own or a related language's, makes a new `related` map, so it keys both.
-const linkedCache = new WeakMap<object, ReadonlySet<string>>();
-const originCache = new WeakMap<object, (entry: Entry) => boolean>();
-
-/** `ancestorLinks` for the site, built once per data load. */
-export function useAncestorLinks(): ReadonlySet<string> {
-  const { id } = useSite();
-  const { related } = useData();
-  return cached(linkedCache, related, () => ancestorLinks(id, related));
-}
-
-/** `hasOrigin` for the site's entries, the same function for a whole data load. */
-export function useHasOrigin(): (entry: Entry) => boolean {
-  const { related } = useData();
-  const conversions = useConversions();
-  const linked = useAncestorLinks();
-  return cached(originCache, related, () => (entry) => hasOrigin(entry, conversions, linked));
 }
 
 /** The `inherited:` search keyword; a contradiction matches both `yes` and `no`. */

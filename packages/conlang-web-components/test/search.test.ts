@@ -37,7 +37,7 @@ function run(
   phonetic = true,
 ) {
   const keywords = searchKeywords([...standardKeywords(entries, { N: "noun", V: "verb", "adv.": "adverb" }), ...extra]);
-  return search(prepareSearch(entries, keywords), query, { folds, keywords, phonetic });
+  return search(() => prepareSearch(entries, keywords), query, { folds, keywords, phonetic });
 }
 
 function lemmas(
@@ -165,6 +165,16 @@ describe("search", () => {
     expect(lemmas([word("a")], "  ")).toBeNull();
   });
 
+  it("prepares only for a query that searches for something", () => {
+    const keywords = searchKeywords<TestEntry>();
+    const options = { folds: [], keywords, phonetic: true };
+    const unprepared = () => {
+      throw new Error("prepared");
+    };
+    expect(search(unprepared, "  ", options).entries).toBeNull();
+    expect(() => search(unprepared, "a", options)).toThrow("prepared");
+  });
+
   it("combines words with AND, in any field and any meaning", () => {
     const entries = [word("sol", "ring"), word("tak", "sol"), word("ring", "solemn offering")];
     expect(lemmas(entries, "sol ring")).toEqual(["ring", "sol"]);
@@ -285,7 +295,11 @@ describe("search", () => {
 
     it("matches a generated etymology as has:etymology", () => {
       const keywords = searchKeywords(standardKeywords(entries, {}, (e) => e.lemma === "tak"));
-      const found = search(prepareSearch(entries, keywords), "has:etymology", { folds: [], keywords, phonetic: true });
+      const found = search(() => prepareSearch(entries, keywords), "has:etymology", {
+        folds: [],
+        keywords,
+        phonetic: true,
+      });
       expect(found.entries?.map((e) => e.lemma)).toEqual(["tak", "lem"]);
     });
 

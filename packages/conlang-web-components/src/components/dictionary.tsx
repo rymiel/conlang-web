@@ -4,8 +4,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
 import { StatusIcons } from "../site/display";
-import { useHasOrigin } from "../site/lineage";
-import { useSearch, useSearchKeywords } from "../site/search";
 import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
 import { plural } from "../util";
@@ -134,13 +132,11 @@ function DictionaryHead() {
   </thead>;
 }
 
-export function DictionaryList({ entries }: { entries: readonly Entry[] }) {
+export function DictionaryList() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const deferredQuery = useDeferredValue(query);
-  const search = useSearch(entries);
-  const keywords = useSearchKeywords(entries);
-  const hasOrigin = useHasOrigin();
+  const { entries, search, keywords, hasOrigin } = useData();
 
   const rows = useMemo(
     () => new Map(entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} origin={hasOrigin(e)} />])),

@@ -8,7 +8,7 @@ import UserOnly from "../components/UserOnly";
 import { HeaderLines, MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { partName, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
-import { groupedEntries, useConversions } from "../site/conversions";
+import { groupedEntries } from "../site/conversions";
 import { StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { sharesHeader } from "../site/transform";
@@ -69,10 +69,9 @@ function WordPageContent({
 }
 
 export default function WordPage() {
-  const { entries, config: lang } = useData();
+  const { entries, config: lang, conversions } = useData();
   const { word, num } = useParams() as { word: string; num?: string };
   const target = useHashTarget();
-  const conversions = useConversions();
 
   const stored = entries.filter((e) => e.lemma === word);
 

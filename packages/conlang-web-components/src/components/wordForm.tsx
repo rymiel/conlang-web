@@ -4,7 +4,7 @@ import { Dispatch, Fragment, memo, PropsWithChildren, ReactNode, SetStateAction,
 import { ApiWord } from "../apiTypes";
 import { KeyValue, partName, shortPartName } from "../config";
 import { useData, useEntryPoint, useSite } from "../site/context";
-import { groupedEntries, useConversions } from "../site/conversions";
+import { groupedEntries } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
 import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
@@ -133,8 +133,7 @@ function InheritedRows({
   onChange: (inherited: false | undefined) => void;
 }) {
   const { id } = useSite();
-  const { entries, config, related } = useData();
-  const conversions = useConversions();
+  const { entries, config, related, conversions } = useData();
   const root = value.convertedFrom === undefined;
   const source = entries.find((e) => e.hash === value.convertedFrom);
   const sourceRoot = source && conversions.root(source);
@@ -182,8 +181,7 @@ function ConvertedFrom({
   hash: string | undefined;
   onChange: (value: string | undefined) => void;
 }) {
-  const { entries, config } = useData();
-  const conversions = useConversions();
+  const { entries, config, conversions } = useData();
   const id = useId();
   const self = entries.find((e) => e.hash === hash);
   const own = new Set(self === undefined ? [] : conversions.subtree(self).map((e) => e.hash));

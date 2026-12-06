@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { conversionIndex } from "../src/site/conversions";
 import { CORRESPONDENCE_TABS, correspondenceRows, CorrespondenceTab } from "../src/site/correspondence";
 import { AnyEntry } from "../src/site/types";
 
@@ -39,7 +40,7 @@ const proto = [
   entry("obsolete", { obsolete: true }),
 ];
 
-const rows = correspondenceRows(proto, fengrim, "fengrim", (lemma) => lemma);
+const rows = correspondenceRows(proto, fengrim, conversionIndex(fengrim), "fengrim", (lemma) => lemma);
 
 function tab(id: CorrespondenceTab): string[] {
   const test = CORRESPONDENCE_TABS.find((t) => t.id === id)!.test;

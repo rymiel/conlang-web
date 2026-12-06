@@ -4,12 +4,10 @@ import { Suspense, useMemo } from "react";
 import { DescentLink } from "../apiTypes";
 import { shortPartName } from "../config";
 import { useData } from "../site/context";
-import { conversionsOf } from "../site/conversions";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
 import { checkDescent, comparableForm, findAncestors } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
-import { useLanguageSearch } from "../site/search";
 import { AnyEntry } from "../site/types";
 import { RelatedWord } from "./lineage";
 import { EntrySelect } from "./wordSelect";
@@ -29,12 +27,16 @@ interface RelatedWordFieldProps {
 
 /** Offers only the roots of groups. */
 function Picker({ related, onSelect }: { related: RelatedLanguage; onSelect: (hash: string) => void }) {
-  const { config } = related;
-  const entries = useMemo(() => {
-    const conversions = conversionsOf(related.entries);
-    return related.entries.filter((e) => conversions.root(e) === e);
-  }, [related.entries]);
-  const search = useLanguageSearch(entries, config.parts, config.pipelines);
+  const { entries, search } = useMemo(() => {
+    const isRoot = (e: AnyEntry) => related.conversions.root(e) === e;
+    return {
+      entries: related.entries.filter(isRoot),
+      search: (query: string) => {
+        const result = related.search(query);
+        return { ...result, entries: result.entries?.filter(isRoot) ?? null };
+      },
+    };
+  }, [related]);
   return <EntrySelect entries={entries} search={search} onSelect={(e) => onSelect(e.hash)}>
     <Button size="small" icon="search" text="Pick" />
   </EntrySelect>;
@@ -58,7 +60,7 @@ function NotRoot({
   linked: AnyEntry;
   onLink: (word: string) => void;
 }) {
-  const root = conversionsOf(related.entries).root(linked);
+  const root = related.conversions.root(linked);
   if (root === linked) return null;
   const part = (e: AnyEntry) => shortPartName(related.config.parts, e.part).toLowerCase();
   return <div className="related-word-check">
@@ -71,7 +73,7 @@ function NotRoot({
 }
 
 function NotInherited({ related, linked }: { related: RelatedLanguage; linked: AnyEntry }) {
-  if (conversionsOf(related.entries).root(linked).stored.inherited !== false) return null;
+  if (related.conversions.root(linked).stored.inherited !== false) return null;
   return <div className="related-word-check">
     <Icon icon="warning-sign" intent="warning" />
     <span>Marked not inherited.</span>

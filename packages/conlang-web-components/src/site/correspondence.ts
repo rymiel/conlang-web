@@ -1,7 +1,7 @@
 import { Intent } from "@blueprintjs/core";
 
 import { DescentLink } from "../apiTypes";
-import { conversionsOf } from "./conversions";
+import { type Conversions } from "./conversions";
 import { LanguageId } from "./languages";
 import { checkDescent, descentLink } from "./lineage";
 import { AnyEntry } from "./types";
@@ -41,10 +41,10 @@ export type CorrespondenceRow<A, D> = AncestorRow<A, D> | DescendantRow<D>;
 export function correspondenceRows<A extends AnyEntry, D extends AnyEntry>(
   ancestors: readonly A[],
   descendants: readonly D[],
+  conversions: Conversions<D>,
   descendant: LanguageId,
   predict: (lemma: string) => string,
 ): CorrespondenceRow<A, D>[] {
-  const conversions = conversionsOf(descendants);
   const byHash = new Map(descendants.map((d) => [d.hash, d]));
   const linkedTo = (a: A) => byHash.get(descentLink(a.stored, descendant)?.word ?? "");
   const linkers = new Map<D, A[]>();

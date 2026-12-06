@@ -1,14 +1,9 @@
-import { useCallback } from "react";
-
 import { type KeyValue } from "../config";
 import { type PipelineSet } from "../lang/pipeline/set";
 import { cached } from "../util";
-import { useData, useSite } from "./context";
-import { useConversions } from "./conversions";
-import { ancestryOf, inheritance, inheritedKeyword, useAncestorLinks, useHasOrigin } from "./lineage";
 import { parseQuery, type QueryTerm } from "./searchQuery";
 import { SectionTitle } from "./sections";
-import { Entry } from "./types";
+import { type Entry } from "./types";
 
 /** `typed` in a query also matches `matches`. */
 export type FoldTable = readonly (readonly [typed: string, matches: string])[];
@@ -359,12 +354,6 @@ const SECTION_VALUES = [
   SectionTitle.INSTEAD,
 ];
 
-/** A language's keywords after the standard ones, and the entries `has:etymology` matches without a stored one. */
-export interface ExtraKeywords<E> {
-  readonly keywords: readonly SearchKeyword<E>[];
-  readonly origin?: (entry: E) => boolean;
-}
-
 export function standardKeywords<E extends KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
@@ -576,7 +565,8 @@ export interface SearchOptions<E> {
   readonly phonetic: boolean;
 }
 
-export function search<E>(prepared: PreparedSearch<E>, query: string, options: SearchOptions<E>): SearchResult<E> {
+/** Prepares the entries (`prepare`) only for a query that searches for something. */
+export function search<E>(prepare: () => PreparedSearch<E>, query: string, options: SearchOptions<E>): SearchResult<E> {
   const { folds, keywords } = options;
   const warnings: SearchWarning[] = [];
   const parsed = parseQuery(query, (name) => keywords.byName.has(name));
@@ -596,7 +586,7 @@ export function search<E>(prepared: PreparedSearch<E>, query: string, options: S
   const phrase = words.length > 1 ? fieldsTarget<E>(wordValues.join(" "), BARE_FIELDS, folds) : null;
 
   const hits: { entry: PreparedEntry<E>; proximity: number; score: number }[] = [];
-  entries: for (const entry of prepared.entries) {
+  entries: for (const entry of prepare().entries) {
     let score = 0;
     for (const term of terms) {
       if (term.kind === "value") {
@@ -614,65 +604,26 @@ export function search<E>(prepared: PreparedSearch<E>, query: string, options: S
   return { entries: hits.map((hit) => hit.entry.entry), warnings };
 }
 
-const keywordCache = new WeakMap<readonly object[], WeakMap<object, unknown>>();
-const siteKeywordCache = new WeakMap<object, ExtraKeywords<Entry>>();
-const NO_EXTRA: ExtraKeywords<unknown> = { keywords: [] };
-const preparedCache = new WeakMap<readonly object[], unknown>();
-const foldCache = new WeakMap<PipelineSet, FoldTable>();
-
-function languageKeywords<E extends KeywordEntry>(
+/** A language's keywords: the standard ones, then `extra`. */
+export function languageKeywords<E extends KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
-  extra: ExtraKeywords<E>,
+  extra: readonly SearchKeyword<E>[] = [],
+  origin?: (entry: E) => boolean,
 ): SearchKeywords<E> {
-  const byExtra = cached(keywordCache, entries, () => new WeakMap());
-  return cached(byExtra, extra, () =>
-    searchKeywords([...standardKeywords(entries, parts, extra.origin), ...extra.keywords]),
-  ) as SearchKeywords<E>;
+  return searchKeywords([...standardKeywords(entries, parts, origin), ...extra]);
 }
 
-/**
- * The site's keywords, after `inherited:` on a site with ancestors, and its generated etymologies. Both read the
- * ancestors' data, which can reload while the site's entries stay the same array, so they're cached by the related
- * data.
- */
-function useSiteKeywords(): ExtraKeywords<Entry> {
-  const site = useSite();
-  const { related } = useData();
-  const conversions = useConversions();
-  const linked = useAncestorLinks();
-  const origin = useHasOrigin();
-  return cached(siteKeywordCache, related, () => {
-    const inherited = inheritedKeyword<Entry>((e) => inheritance(conversions.group(e), linked));
-    const keywords = ancestryOf(site.id).length === 0 ? site.searchKeywords : [inherited, ...site.searchKeywords];
-    return { keywords, origin };
-  });
-}
+// Keyed by the entries alone, so it outlives a reload of only the related data: that changes only value keywords.
+const preparedCache = new WeakMap<readonly object[], unknown>();
 
-export function useSearchKeywords(entries: readonly Entry[]): SearchKeywords<Entry> {
-  const { config } = useData();
-  return languageKeywords(entries, config.parts, useSiteKeywords());
-}
-
-/** Searches any language's entries with its parts, fold table and the given extra keywords. */
-export function useLanguageSearch<E extends SearchableEntry & KeywordEntry>(
+/** Searches a language's entries, preparing them on the first query that searches for something. */
+export function languageSearch<E extends SearchableEntry>(
   entries: readonly E[],
-  parts: KeyValue,
+  keywords: SearchKeywords<E>,
   pipelines: PipelineSet,
-  extra: ExtraKeywords<E> = NO_EXTRA as ExtraKeywords<E>,
 ): (query: string) => SearchResult<E> {
-  const keywords = languageKeywords(entries, parts, extra);
-  const prepared = cached(preparedCache, entries, () => prepareSearch(entries, keywords)) as PreparedSearch<E>;
-  const folds = cached(foldCache, pipelines, () => foldTable(pipelines));
-  const phonetic = pipelines.has("phonetic");
-  return useCallback(
-    (query: string) => search(prepared, query, { folds, keywords, phonetic }),
-    [prepared, folds, keywords, phonetic],
-  );
-}
-
-/** Searches the entries with the site's keywords and fold table. */
-export function useSearch(entries: readonly Entry[]): (query: string) => SearchResult<Entry> {
-  const { config } = useData();
-  return useLanguageSearch(entries, config.parts, config.pipelines, useSiteKeywords());
+  const prepare = () => cached(preparedCache, entries, () => prepareSearch(entries, keywords)) as PreparedSearch<E>;
+  const options = { folds: foldTable(pipelines), keywords, phonetic: pipelines.has("phonetic") };
+  return (query) => search(prepare, query, options);
 }

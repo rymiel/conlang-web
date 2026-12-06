@@ -3,7 +3,7 @@ import { ItemListPredicate, ItemRenderer, Select } from "@blueprintjs/select";
 import { ReactNode, useCallback } from "react";
 
 import { useData } from "../site/context";
-import { SearchResult, useSearch } from "../site/search";
+import { SearchResult } from "../site/search";
 import { AnyEntry, Entry } from "../site/types";
 import { Abbr } from "./interlinear";
 
@@ -62,8 +62,7 @@ export function EntrySelect<E extends AnyEntry>({
 }
 
 export function WordSelect({ onSelect, children }: { onSelect: (entry: Entry) => void; children: ReactNode }) {
-  const { entries } = useData();
-  const search = useSearch(entries);
+  const { entries, search } = useData();
   return <EntrySelect entries={entries} search={search} onSelect={onSelect}>
     {children}
   </EntrySelect>;
