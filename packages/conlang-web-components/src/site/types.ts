@@ -39,7 +39,6 @@ export interface AnyEntry extends Omit<AnyApiWord, "meanings" | "sections"> {
   meanings: Meaning[];
   sections: ApiSection[];
 
-  disp: string;
   /** Phonemic IPA transcription (broad) / ... / */
   phonemic: string;
   /** Phonetic IPA transcription (narrow) [ ... ] */
@@ -76,7 +75,7 @@ export interface LangConfigData {
   transform: (name: string) => WordTransform;
 }
 
-export type DerivedFields = Partial<Pick<Entry, "disp">> & LangEntryFields;
+export type DerivedFields = LangEntryFields;
 
 /** A word's stored fields, as the client sends them. */
 export type WordFields = Omit<ApiWord, ServerField>;
@@ -195,9 +194,6 @@ export interface Site extends Required<Omit<SiteDefinition, "deriveFields" | "tr
   readonly hasReverseLookup: boolean;
   readonly api: ApiClient;
   readonly transformConfig: (config: ApiConfig) => LangConfigData;
-  readonly deriveEntry: (
-    lang: LangConfigData,
-    word: ApiWord,
-  ) => Pick<Entry, "disp" | "phonemic" | "phonetic"> & LangEntryFields;
+  readonly deriveEntry: (lang: LangConfigData, word: ApiWord) => Pick<Entry, "phonemic" | "phonetic"> & LangEntryFields;
   readonly transformDictionary: (lang: LangConfigData, data: ApiData) => Entry[];
 }

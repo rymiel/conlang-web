@@ -73,7 +73,7 @@ function problemShown(problem: Problem<Entry, AnyEntry>, related: RelatedLanguag
           {problem.others.map((o, i) => <Fragment key={o.hash}>
             {i > 0 && ", "}
             <Link to={uri`/edit/${o.hash}`}>
-              <i>{o.disp}</i>
+              <i>{o.lemma}</i>
             </Link>
           </Fragment>)}
         </>,
@@ -118,7 +118,7 @@ function Row({
   const descendantWord = (group: readonly AnyEntry[]) => <Word
     word={
       <a href={url + uri`/edit/${group[0].hash}`}>
-        <i>{group[0].disp}</i>
+        <i>{group[0].lemma}</i>
       </a>
     }
     gloss={groupGloss(group, related.config.parts)}
@@ -151,7 +151,7 @@ function Row({
       <Word
         word={
           <Link to={uri`/edit/${ancestor.hash}`}>
-            <i>{ancestor.disp}</i>
+            <i>{ancestor.lemma}</i>
           </Link>
         }
         gloss={glossOf(ancestor)}

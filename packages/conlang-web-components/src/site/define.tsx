@@ -70,7 +70,7 @@ export function defineSite({
     ...entryStatus(entry),
     ...descendancy.map((d) => descentStatus(entry.stored, d.descendant)),
   ];
-  const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags, language);
+  const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags);
   return {
     privatePages: [],
     statsSections: [],

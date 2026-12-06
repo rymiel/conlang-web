@@ -50,9 +50,9 @@ function EnglishCell({ entry }: { entry: Entry }) {
 
 function LemmaCell({ entry }: { entry: Entry }) {
   const { tag } = useSite();
-  if (entry.script === undefined) return <i>{entry.disp}</i>;
+  if (entry.script === undefined) return <i>{entry.lemma}</i>;
   return <span className="dual-script">
-    <i>{entry.disp}</i>
+    <i>{entry.lemma}</i>
     <span lang={tag}>{entry.script}</span>
   </span>;
 }

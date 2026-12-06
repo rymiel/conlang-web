@@ -20,8 +20,9 @@ export const LANGUAGES = {
 
 export type LanguageId = keyof typeof LANGUAGES;
 
-export function displayLemma(language: LanguageInfo, disp: string): string {
-  return language.reconstructed ? `*${disp}` : disp;
+/** A lemma marked `*` in a reconstructed language, for where it's shown beside the language's name. */
+export function displayLemma(language: LanguageInfo, lemma: string): string {
+  return language.reconstructed ? `*${lemma}` : lemma;
 }
 
 export interface Descent {

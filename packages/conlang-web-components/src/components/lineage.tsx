@@ -7,7 +7,7 @@ import { KeyValue, shortPartName } from "../config";
 import { useData, useSite } from "../site/context";
 import { conversionsOf, useConversions } from "../site/conversions";
 import { WordLink } from "../site/display";
-import { Descent, LANGUAGES } from "../site/languages";
+import { Descent, LanguageInfo, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, descentLink, findAncestors, findDescendants } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
 import { SectionTitle } from "../site/sections";
@@ -25,17 +25,36 @@ interface Relative {
   readonly link: DescentLink;
 }
 
-type ShownWord = Pick<AnyEntry, "link" | "disp" | "meanings" | "part">;
+type ShownWord = Pick<AnyEntry, "link" | "lemma" | "meanings" | "part">;
 
 function glossOf(entry: Pick<AnyEntry, "meanings">): string {
   return entry.meanings.map((m) => m.eng).join("; ");
 }
 
-export function RelatedWord({ entry }: { entry: Pick<AnyEntry, "link" | "disp" | "meanings"> }) {
+export function RelatedWord({
+  entry,
+  language,
+}: {
+  entry: Pick<AnyEntry, "link" | "lemma" | "meanings">;
+  language?: LanguageInfo;
+}) {
   const gloss = glossOf(entry);
   return <>
-    <WordLink entry={entry} />
+    <WordLink entry={entry} language={language} />
     {gloss && ` (“${gloss}”)`}
+  </>;
+}
+
+/** Another language's word after the language's name, with its meanings. */
+export function NamedWord({
+  entry,
+  language,
+}: {
+  entry: Pick<AnyEntry, "link" | "lemma" | "meanings">;
+  language: LanguageInfo;
+}) {
+  return <>
+    {language.name} <RelatedWord entry={entry} language={language} />
   </>;
 }
 
@@ -95,7 +114,7 @@ function Ancestor({ relative: { descent, related, entry, link } }: { relative: R
   const etymologies = entry.sections.filter((s) => s.title === SectionTitle.ETYMOLOGY);
   return <>
     <p>
-      From {related.language.name} <RelatedWord entry={entry} />
+      From <NamedWord entry={entry} language={related.language} />
       <Irregular descent={descent} link={link} />.
     </p>
     {etymologies.map((s) => <Blockquote key={s.hash}>
@@ -193,7 +212,7 @@ export function RelatedTerms({ entry }: { entry: Entry }) {
     </H4>
     <ul>
       {groups.map(([related, root, words]) => <li key={`${related.id}/${root.hash}`}>
-        From {related.language.name} <RelatedWord entry={root} />
+        From <NamedWord entry={root} language={related.language} />
         <ul>
           {words.map((w) => <li key={w.hash}>
             <GroupWord group={conversions.group(w)} parts={config.parts} />
@@ -220,11 +239,11 @@ function PendingLinkLine({ link }: { link: PendingLink }) {
   }
   if (descentLink(entry.stored, link.descent.descendant) !== undefined) {
     return <Callout intent="warning" compact>
-      {related.language.name} <RelatedWord entry={entry} /> is already linked, so the new word won't be linked.
+      <NamedWord entry={entry} language={related.language} /> is already linked, so the new word won't be linked.
     </Callout>;
   }
   return <span>
-    Links from {related.language.name} <RelatedWord entry={entry} />
+    Links from <NamedWord entry={entry} language={related.language} />
   </span>;
 }
 

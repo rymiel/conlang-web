@@ -40,7 +40,7 @@ function glossHashes(value: string): string[] {
 
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
 
-type LinkTarget = Pick<Entry, "hash" | "link" | "disp" | "meanings">;
+type LinkTarget = Pick<Entry, "hash" | "link" | "lemma" | "meanings">;
 type Dictionaries = ReadonlyMap<LanguageId, readonly LinkTarget[]>;
 
 function isLanguageId(id: string): id is LanguageId {
@@ -99,7 +99,7 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
         }
 
         const linkText: PhrasingContent[] = [
-          { type: "emphasis", children: [{ type: "text", value: link.label ?? entry.disp }] },
+          { type: "emphasis", children: [{ type: "text", value: link.label ?? entry.lemma }] },
         ];
         const word: PhrasingContent =
           language === base && link.hash === on

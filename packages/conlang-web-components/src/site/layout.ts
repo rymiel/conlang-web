@@ -62,7 +62,7 @@ export function canMoveSection(layout: Layout, hash: string, dir: Direction): bo
 }
 
 export interface SummaryWord {
-  readonly disp: string;
+  readonly lemma: string;
   readonly meanings: readonly { readonly hash: string; readonly eng: string }[];
 }
 
@@ -76,7 +76,7 @@ export function textSummary(content: string, word: (hash: string) => SummaryWord
       if (entry === undefined) return link.label ?? whole;
       const meaning = linkMeaning(link, entry.meanings);
       if (meaning === null) return whole;
-      const text = link.label ?? entry.disp;
+      const text = link.label ?? entry.lemma;
       return meaning === undefined ? text : `${text} (“${meaning}”)`;
     }),
   ).trim();

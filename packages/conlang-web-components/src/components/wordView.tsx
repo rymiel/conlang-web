@@ -46,7 +46,7 @@ export function SectionContent({
 
 export function WordPageHeader({ entry, details = true }: { entry: Entry; details?: boolean }) {
   return <>
-    <H2>{entry.disp}</H2>
+    <H2>{entry.lemma}</H2>
     {details && <HeaderLines entry={entry} />}
   </>;
 }

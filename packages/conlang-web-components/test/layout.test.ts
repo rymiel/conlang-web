@@ -123,13 +123,13 @@ describe("moveSection", () => {
 describe("textSummary", () => {
   const words: Record<string, SummaryWord> = {
     abc: {
-      disp: "wii",
+      lemma: "wii",
       meanings: [
         { hash: "m1", eng: "water (fresh)" },
         { hash: "m2", eng: "rain" },
       ],
     },
-    bare: { disp: "-í", meanings: [] },
+    bare: { lemma: "-í", meanings: [] },
   };
   const word = (hash: string) => words[hash];
 

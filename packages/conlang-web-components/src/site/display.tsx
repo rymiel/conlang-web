@@ -3,15 +3,25 @@ import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useSite } from "./context";
+import { displayLemma, LanguageInfo } from "./languages";
 import { AnyEntry, Entry } from "./types";
 
-export function WordLink({ entry, to = entry.link }: { entry: Pick<AnyEntry, "disp" | "link">; to?: string }) {
-  const text = <i>{entry.disp}</i>;
+/** A link to a word; with `language`, its lemma is marked as that language's (`displayLemma`). */
+export function WordLink({
+  entry,
+  to = entry.link,
+  language,
+}: {
+  entry: Pick<AnyEntry, "lemma" | "link">;
+  to?: string;
+  language?: LanguageInfo;
+}) {
+  const text = <i>{language ? displayLemma(language, entry.lemma) : entry.lemma}</i>;
   return to.startsWith("/") ? <Link to={to}>{text}</Link> : <a href={to}>{text}</a>;
 }
 
 /** A comma-separated list of links to words. */
-export function WordLinks<E extends Pick<AnyEntry, "hash" | "disp" | "link">>({
+export function WordLinks<E extends Pick<AnyEntry, "hash" | "lemma" | "link">>({
   entries,
   to = (e) => e.link,
   after,

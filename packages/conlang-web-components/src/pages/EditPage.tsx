@@ -156,7 +156,7 @@ function useEmbeds(hash: string): string[] {
   const places: string[] = [];
   if (config.docs.includes(hash)) places.push("the grammar docs");
   for (const entry of entries) {
-    if (allSections(entry).some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.disp);
+    if (allSections(entry).some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.lemma);
   }
   return places;
 }
@@ -281,7 +281,7 @@ function Meanings({ entry }: { entry: Entry }) {
   </div>;
 }
 
-const SHOWN_DERIVED: ReadonlySet<string> = new Set(["disp", "phonemic", "phonetic", "script", "class"]);
+const SHOWN_DERIVED: ReadonlySet<string> = new Set(["phonemic", "phonetic", "script", "class"]);
 
 function Details({ entry }: { entry: Entry }) {
   const site = useSite();
@@ -331,7 +331,7 @@ function DeleteEntry({ entry }: { entry: Entry }) {
     <Button intent="danger" icon="trash" text="Delete entry…" onClick={remove.ask} />
     <ConfirmDelete {...remove.dialog}>
       <p>
-        Delete <i>{entry.disp}</i> ({partName(config.parts, entry.part, entry.class)}), with its{" "}
+        Delete <i>{entry.lemma}</i> ({partName(config.parts, entry.part, entry.class)}), with its{" "}
         {plural(entry.meanings.length, "meaning")} and {plural(sections, "section")}?
       </p>
       <LinkWarning entry={entry} />

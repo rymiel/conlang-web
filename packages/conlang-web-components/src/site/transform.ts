@@ -8,7 +8,6 @@ import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
-import { displayLemma, LanguageInfo } from "./languages";
 import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
@@ -132,17 +131,14 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
 export function createDeriveEntry(
   deriveFields: (word: ApiWord) => DerivedFields,
   transcriptionFlags: (word: BasicWord) => Flags,
-  language: LanguageInfo,
 ): Site["deriveEntry"] {
   return (lang, word) => {
     const flags = transcriptionFlags(word);
     const phonemic = lang.phonemic(word.lemma, flags);
     const phonetic = lang.phonetic?.(word.lemma, flags);
-    const { disp = word.lemma, ...derived } = deriveFields(word);
     const script = lang.script?.(word.lemma);
     return {
-      ...derived,
-      disp: displayLemma(language, disp),
+      ...deriveFields(word),
       phonemic,
       ...(phonetic !== undefined && { phonetic }),
       ...(script !== undefined && { script }),

@@ -10,7 +10,7 @@ import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
-import { RelatedWord } from "./lineage";
+import { NamedWord, RelatedWord } from "./lineage";
 import { RelatedWordField } from "./relatedWordField";
 import { Validity } from "./validity";
 import { Transcriptions } from "./wordView";
@@ -115,7 +115,7 @@ function LinkedAncestors({ entry, root }: { entry: Entry; root: string | undefin
     return findAncestors(entry, language.entries, descent.descendant).map((a) => [language, a] as const);
   });
   return ancestors.map(([language, ancestor]) => <FormWarning key={`${language.id}/${ancestor.hash}`}>
-    {language.language.name} <RelatedWord entry={ancestor} /> links to this entry, but should link to the root
+    <NamedWord entry={ancestor} language={language.language} /> links to this entry, but should link to the root
     {root === undefined ? "" : `, the ${root}`}.
   </FormWarning>);
 }
@@ -294,7 +294,7 @@ export const WordForm = memo(function WordForm({
       </FormRow>
       {lemma !== "" && <FormRow>
         <span className="word-pronunciation">
-          <i>{preview.disp}</i>
+          <i>{preview.lemma}</i>
         </span>
         {preview.script !== undefined && <bdi className="word-pronunciation" lang={tag}>
           {preview.script}

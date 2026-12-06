@@ -31,7 +31,6 @@ function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLan
   const entries = transformEntries(data, config.parts, (word) => {
     const phonetic = config.phonetic?.(word.lemma);
     return {
-      disp: displayLemma(language, word.lemma),
       phonemic: config.phonemic(word.lemma),
       ...(phonetic !== undefined && { phonetic }),
     };

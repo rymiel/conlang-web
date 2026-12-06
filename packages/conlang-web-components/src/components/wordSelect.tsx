@@ -25,7 +25,7 @@ const renderEntry: ItemRenderer<AnyEntry> = (entry, { handleClick, handleFocus, 
     roleStructure="listoption"
     text={
       <>
-        {entry.disp}:
+        {entry.lemma}:
         {entry.gloss && <>
           {" "}
           (<Abbr>{entry.gloss}</Abbr>)
