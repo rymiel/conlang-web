@@ -1,8 +1,8 @@
 import { H4, HTMLTable } from "@blueprintjs/core";
-import { pipelineSyllables, SlotValues, useData } from "@rymiel/conlang-web-components";
+import { BasicWord, pipelineSyllables, SlotValues, useData } from "@rymiel/conlang-web-components";
 import { FC } from "react";
 
-function useSyllables(): { syllables: (phrase: string) => SlotValues[]; voiced: RegExp } {
+function useSyllables(): { syllables: (word: BasicWord) => SlotValues[]; voiced: RegExp } {
   const { config } = useData();
   return { syllables: pipelineSyllables(config), voiced: config.pipelines.groupRegex("D") ?? /(?!)/ };
 }
@@ -18,7 +18,7 @@ function ToneSplitContent() {
   };
 
   for (const entry of entries) {
-    for (const syll of syllables(entry.lemma)) {
+    for (const syll of syllables(entry)) {
       let contour: "R" | "F" | "N";
       if (syll.suffix === "ʔ") contour = "R";
       else if (syll.suffix === "s") contour = "F";

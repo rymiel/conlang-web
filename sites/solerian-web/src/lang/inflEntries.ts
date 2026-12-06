@@ -1,8 +1,8 @@
 import { Entry, LangConfigData, PipelineInputs, useData } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
-import { applyFromSeparatedRoot } from "lang/inflection";
-import { markStress, separateRoot } from "lang/paradigm";
+import { applyFromSeparatedRoot, partNormalize } from "lang/inflection";
+import { separateRoot } from "lang/paradigm";
 
 export interface InflEntry {
   word: string;
@@ -18,7 +18,6 @@ export interface InflForms {
 
 function inflect(entries: readonly Entry[], config: LangConfigData): InflForms {
   const all: InflEntry[] = [];
-  const normalize = config.transform("normalize");
   for (const i of entries) {
     if (i.paradigm === null) continue;
 
@@ -29,7 +28,7 @@ function inflect(entries: readonly Entry[], config: LangConfigData): InflForms {
       const s = separateRoot(i.lemma, i.paradigm);
       if (s === null) throw new Error("Failed to separate root");
 
-      const forms = applyFromSeparatedRoot(s, markStress(i), normalize);
+      const forms = applyFromSeparatedRoot(s, partNormalize(config, i.part));
       forms.cur.forEach((f, fi) => all.push({ word: f, form: fi, original: i, old: false }));
       forms.old.forEach((f, fi) => all.push({ word: f, form: fi, original: i, old: true }));
     }

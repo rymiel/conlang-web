@@ -1,13 +1,13 @@
 import { Checkbox, FormGroup, H4, InputGroup, Tag } from "@blueprintjs/core";
-import { Entry, FormRow, useData, WordFields, WordFormProps, WordTransform } from "@rymiel/conlang-web-components";
+import { Entry, FormRow, LangConfigData, useData, WordFields, WordFormProps } from "@rymiel/conlang-web-components";
 import { useId } from "react";
 
 import { NounInfo } from "components/nounComponents";
 import { PronounInfo } from "components/pronounComponents";
 import { VerbInfo } from "components/verbComponents";
 
-import { FORM_NAMES, formsFromDirect, Irregular } from "./inflection";
-import { markStress, Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
+import { FORM_NAMES, formsFromDirect, Irregular, partNormalize } from "./inflection";
+import { Paradigm, paradigmOf, patternNames, separateRoot } from "./paradigm";
 
 export function EntryContent({ entry }: { entry: Entry }) {
   let table;
@@ -44,12 +44,12 @@ export function HeaderDetails({ entry }: { entry: Entry }) {
   </p>;
 }
 
-function regularForms(lemma: string, part: string, paradigm: Paradigm, normalize: WordTransform): Irregular {
+function regularForms(lemma: string, part: string, paradigm: Paradigm, config: LangConfigData): Irregular {
   if (separateRoot(lemma, paradigm) === null) {
     const empty = FORM_NAMES[paradigm].map(() => "");
     return { current: empty, old: empty };
   }
-  const forms = formsFromDirect(lemma, markStress({ part }), paradigm, normalize);
+  const forms = formsFromDirect(lemma, paradigm, partNormalize(config, part));
   return { current: [...forms.cur], old: [...forms.old] };
 }
 
@@ -64,7 +64,7 @@ export function WordForm({ value, onChange }: WordFormProps) {
       const p = paradigmOf(d.part);
       return {
         ...d,
-        irregular: checked && p !== null ? regularForms(d.lemma, d.part, p, config.transform("normalize")) : undefined,
+        irregular: checked && p !== null ? regularForms(d.lemma, d.part, p, config) : undefined,
       };
     });
   const setForm = (key: keyof Irregular, index: number, form: string) =>

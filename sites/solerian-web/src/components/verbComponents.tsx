@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { NounTable } from "components/nounComponents";
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
-import { FORM_NAMES, formsFromDirect, formsFromEntry, InflectableEntry } from "lang/inflection";
+import { FORM_NAMES, formsFromDirect, formsFromEntry, InflectableEntry, partNormalize } from "lang/inflection";
 import { Paradigm } from "lang/paradigm";
 
 function VerbTableEntry({ word }: { word: DisplayWord }) {
@@ -19,12 +19,12 @@ function VerbTableEntry({ word }: { word: DisplayWord }) {
   </td>;
 }
 
-function GerundTableEntry({ word }: { word: DisplayWord }) {
+function GerundTableEntry({ word, part }: { word: DisplayWord; part: string }) {
   const [isOpen, setOpen] = useState(false);
   const { config } = useData();
   let forms;
   try {
-    forms = formsFromDirect(word.form, true, Paradigm.Noun, config.transform("normalize"));
+    forms = formsFromDirect(word.form, Paradigm.Noun, partNormalize(config, part));
   } catch (err) {
     console.error(err);
 
@@ -55,14 +55,14 @@ function GerundTableEntry({ word }: { word: DisplayWord }) {
       }
     >
       <DialogBody>
-        <NounTable forms={forms.cur} stress={true} old={false} />
+        <NounTable forms={forms.cur} part={part} old={false} />
       </DialogBody>
     </Dialog>
   </td>;
 }
 
-export function VerbTable({ forms, old }: { forms: readonly string[]; old: boolean }) {
-  const populate = usePopulateDualInfo();
+export function VerbTable({ forms, part, old }: { forms: readonly string[]; part: string; old: boolean }) {
+  const populate = usePopulateDualInfo(part);
   const infos = forms.map((i) => populate(i));
   const map = zip(FORM_NAMES[Paradigm.Verb], infos);
 
@@ -78,7 +78,7 @@ export function VerbTable({ forms, old }: { forms: readonly string[]; old: boole
         <tr>
           <td>{old ? "2nd infinitive" : "gerund"}</td>
           {/* NOTE: old form didn't have a gerund */}
-          {old ? <VerbTableEntry word={map["ger"]} /> : <GerundTableEntry word={map["ger"]} />}
+          {old ? <VerbTableEntry word={map["ger"]} /> : <GerundTableEntry word={map["ger"]} part={part} />}
           <td></td>
           <td></td>
         </tr>
@@ -152,13 +152,13 @@ export function VerbTable({ forms, old }: { forms: readonly string[]; old: boole
 
 export function VerbInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms] = formsFromEntry(entry, Paradigm.Verb, config.transform("normalize"));
+  const forms = formsFromEntry(entry, Paradigm.Verb, partNormalize(config, entry.part));
 
   return <>
-    <VerbTable forms={forms.cur} old={false} />
+    <VerbTable forms={forms.cur} part={entry.part} old={false} />
     <details>
       <summary>Old forms for this verb</summary>
-      <VerbTable forms={forms.old} old={true} />
+      <VerbTable forms={forms.old} part={entry.part} old={true} />
     </details>
   </>;
 }

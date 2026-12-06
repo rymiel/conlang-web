@@ -128,12 +128,9 @@ export function transformEntries<W extends AnyApiWord, T extends object>(
   });
 }
 
-export function createDeriveEntry(
-  deriveFields: (word: ApiWord) => DerivedFields,
-  transcriptionFlags: (word: BasicWord) => Flags,
-): Site["deriveEntry"] {
+export function createDeriveEntry(deriveFields: (word: ApiWord) => DerivedFields): Site["deriveEntry"] {
   return (lang, word) => {
-    const flags = transcriptionFlags(word);
+    const flags = lang.pipelines.partFlags(word.part);
     const phonemic = lang.phonemic(word.lemma, flags);
     const phonetic = lang.phonetic?.(word.lemma, flags);
     const script = lang.script?.(word.lemma);

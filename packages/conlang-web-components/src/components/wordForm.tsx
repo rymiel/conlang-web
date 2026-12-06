@@ -239,7 +239,7 @@ function DescendantRow({
       language={descendant}
       hash={hash}
       value={value.descendants?.[descendant]}
-      predicted={value.lemma === "" ? undefined : predict(value.lemma)}
+      predicted={value.lemma === "" ? undefined : predict(value)}
       onChange={(link) => onChange((d) => ({ ...d, descendants: { ...d.descendants, [descendant]: link } }))}
     />
   </FormRow>;

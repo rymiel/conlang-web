@@ -29,10 +29,7 @@ function Content({ config: { phonemic, phonetic, generation } }: { config: LangC
     <Divider />
     <p>{current}</p>
     <p>
-      <Pronunciation
-        phonemic={phonemic(current, { nostress: true })}
-        phonetic={phonetic?.(current, { nostress: true })}
-      />
+      <Pronunciation phonemic={phonemic(current)} phonetic={phonetic?.(current)} />
     </p>
     <p>
       <Validity lemma={current} />

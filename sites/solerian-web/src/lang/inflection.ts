@@ -1,6 +1,6 @@
-import { gsub, sub, SubMap, WordTransform } from "@rymiel/conlang-web-components";
+import { gsub, LangConfigData, sub, SubMap } from "@rymiel/conlang-web-components";
 
-import { markStress, Paradigm, Patterns, SeparatedRoot, separateRoot } from "lang/paradigm";
+import { Paradigm, Patterns, SeparatedRoot, separateRoot } from "lang/paradigm";
 
 export const FORM_NAMES = {
   [Paradigm.Noun]: ["nom_sg", "acc_sg", "gen_sg", "nom_pl", "acc_pl", "gen_pl"] as const,
@@ -113,12 +113,21 @@ const STRESS_MARKERS: SubMap = APPLY_LAX_STRESS.map(([k, v]) => [k.toUpperCase()
 const isStressed = (word: string): boolean => STRESSED.test(word);
 const fullVowelCount = (word: string): number => (word.match(FULL_VOWEL) ?? []).length;
 
-export const applyDestress = (word: string): string => gsub(word, DESTRESS);
+const applyDestress = (word: string): string => gsub(word, DESTRESS);
 const applyStressFirst = (word: string): string => sub(applyDestress(word), APPLY_STRESS);
 const reverse = (word: string): string => [...word].reverse().join("");
 const applyStressLast = (word: string): string => reverse(applyStressFirst(reverse(word)));
 const applyLaxStress = (word: string): string => sub(applyDestress(word), APPLY_LAX_STRESS);
 const applyMarkStress = (word: string): string => sub(applyDestress(word), STRESS_MARKERS);
+
+type Normalize = (word: string) => string;
+
+/** `normalize` with the part's flags, for the forms of a word of that part. */
+export function partNormalize(config: LangConfigData, part: string): Normalize {
+  const normalize = config.transform("normalize");
+  const flags = config.pipelines.partFlags(part);
+  return (word) => normalize(word, flags);
+}
 
 type UnknownForms = {
   readonly [T in Patterns[Paradigm]]?: GenericForms;
@@ -129,8 +138,7 @@ function applyFrom(
   special: string,
   paradigm: Paradigm,
   pattern: Patterns[Paradigm],
-  markStress: boolean,
-  normalize: WordTransform,
+  normalize: Normalize,
 ): GenericForms {
   const stressSuffix = isStressed(ending) || fullVowelCount(baseRoot) == 0;
   const suffixes = (FORM_SUFFIXES[paradigm] as UnknownForms)[pattern];
@@ -165,7 +173,7 @@ function applyFrom(
       suffix = suffix.toLowerCase();
     }
 
-    return markStress ? normalize(root + suffix) : applyDestress(root + suffix);
+    return normalize(root + suffix);
   };
 
   return {
@@ -174,17 +182,13 @@ function applyFrom(
   };
 }
 
-export function applyFromSeparatedRoot(
-  { match, paradigm, type }: SeparatedRoot,
-  markStress: boolean,
-  normalize: WordTransform,
-): GenericForms {
+export function applyFromSeparatedRoot({ match, paradigm, type }: SeparatedRoot, normalize: Normalize): GenericForms {
   const word = match.input;
   const cutoff = match[1]?.length ?? 0;
   const root = word.slice(0, -cutoff);
   const suffix = word.slice(-cutoff);
   const special = match[2] ?? "";
-  return applyFrom(root, suffix, special, paradigm, type, markStress, normalize);
+  return applyFrom(root, suffix, special, paradigm, type, normalize);
 }
 
 export interface Irregular {
@@ -198,35 +202,19 @@ export interface InflectableEntry {
   irregular?: Irregular;
   lemma: string;
 }
-export function formsFromEntry(
-  entry: InflectableEntry,
-  paradigm: Paradigm,
-  normalize: WordTransform,
-): [forms: GenericForms, stress: boolean] {
+export function formsFromEntry(entry: InflectableEntry, paradigm: Paradigm, normalize: Normalize): GenericForms {
   if (entry.paradigm !== paradigm) {
     throw new Error(`Passed entry is not a ${paradigm}`);
   }
-  const stress = markStress(entry);
-  let forms;
-  if (entry.irregular === undefined) {
-    forms = formsFromDirect(entry.lemma, stress, paradigm, normalize);
-  } else {
-    forms = { cur: entry.irregular.current, old: entry.irregular.old };
-  }
-
-  return [forms, stress];
+  if (entry.irregular !== undefined) return { cur: entry.irregular.current, old: entry.irregular.old };
+  return formsFromDirect(entry.lemma, paradigm, normalize);
 }
 
-export function formsFromDirect(
-  word: string,
-  stress: boolean,
-  paradigm: Paradigm,
-  normalize: WordTransform,
-): GenericForms {
+export function formsFromDirect(word: string, paradigm: Paradigm, normalize: Normalize): GenericForms {
   const s = separateRoot(word, paradigm);
   if (s === null) {
     throw new Error(`${paradigm} failed to separate root`);
   }
 
-  return applyFromSeparatedRoot(s, stress, normalize);
+  return applyFromSeparatedRoot(s, normalize);
 }

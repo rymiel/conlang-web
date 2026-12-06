@@ -1,5 +1,3 @@
-import { Flags } from "@rymiel/conlang-web-components";
-
 export enum Paradigm {
   Noun = "Noun",
   Verb = "Verb",
@@ -125,11 +123,7 @@ export function separateRoot(word: string, paradigm: Paradigm): SeparatedRoot | 
   return null;
 }
 
-export function markStress(word: { part: string } | { original: { part: string } }): boolean {
-  const part = "part" in word ? word.part : word.original.part;
+/** Names have no possessive forms. */
+export function hasPossessives(part: string): boolean {
   return !part.startsWith("NAME");
-}
-
-export function transcriptionFlags(word: { part: string }): Flags {
-  return markStress(word) ? { stress: true } : { nostress: true };
 }

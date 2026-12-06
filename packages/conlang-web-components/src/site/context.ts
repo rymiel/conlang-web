@@ -1,7 +1,7 @@
 import { createContext, use, useContext, useMemo } from "react";
 
 import { partTitle } from "../config";
-import { LangData, Site } from "./types";
+import { BasicWord, LangData, Site } from "./types";
 
 export const DataContext = createContext<Promise<LangData> | null>(null);
 
@@ -32,15 +32,17 @@ export function usePartTitle(): PartTitle {
   return (part, cls) => partTitle(config.parts, part, cls, classLabel);
 }
 
-/** One of the site's entry points, run on each space-separated word of a lemma. */
-export function useEntryPoint(name: string): (lemma: string) => string {
+/** One of the site's entry points, run on each space-separated word of a lemma with its part's flags. */
+export function useEntryPoint(name: string): (word: BasicWord) => string {
   const { config } = useData();
   return useMemo(() => {
     const transform = config.transform(name);
-    return (lemma) =>
-      lemma
+    return ({ lemma, part }) => {
+      const flags = config.pipelines.partFlags(part);
+      return lemma
         .split(" ")
-        .map((word) => transform(word))
+        .map((word) => transform(word, flags))
         .join(" ");
+    };
   }, [config, name]);
 }

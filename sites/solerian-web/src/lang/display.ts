@@ -9,11 +9,12 @@ export interface DisplayWord {
   phonetic: string | undefined;
 }
 
-export function usePopulateDualInfo() {
+/** A form's script and transcriptions, with the flags of `part`. */
+export function usePopulateDualInfo(part: string) {
   const { config: lang } = useData();
+  const flags = lang.pipelines.partFlags(part);
 
-  return (word: string, markStress = true): DisplayWord => {
-    const flags = markStress ? { stress: true } : { nostress: true };
+  return (word: string): DisplayWord => {
     return {
       form: word,
       script: scriptMultiUnicode(word),

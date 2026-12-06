@@ -43,7 +43,7 @@ export function correspondenceRows<A extends AnyEntry, D extends AnyEntry>(
   descendants: readonly D[],
   conversions: Conversions<D>,
   descendant: LanguageId,
-  predict: (lemma: string) => string,
+  predict: (word: A) => string,
 ): CorrespondenceRow<A, D>[] {
   const byHash = new Map(descendants.map((d) => [d.hash, d]));
   const linkedTo = (a: A) => byHash.get(descentLink(a.stored, descendant)?.word ?? "");
@@ -59,7 +59,7 @@ export function correspondenceRows<A extends AnyEntry, D extends AnyEntry>(
     .filter((a) => !a.obsolete)
     .map((a) => {
       const link = descentLink(a.stored, descendant);
-      const prediction = predict(a.lemma);
+      const prediction = predict(a);
       const problems: Problem<A, D>[] = [];
       const linked = linkedTo(a);
       if (!link) return { kind: "ancestor", ancestor: a, link, prediction, group: [], problems };

@@ -57,7 +57,6 @@ const NO_DERIVED_FIELDS: DeriveFields = () => ({}) as DerivedFields;
 export function defineSite({
   deriveFields = NO_DERIVED_FIELDS,
   entryStatus = () => [],
-  transcriptionFlags = () => ({}),
   entryPoints = [],
   searchKeywords = [],
   script,
@@ -70,7 +69,7 @@ export function defineSite({
     ...entryStatus(entry),
     ...descendancy.map((d) => descentStatus(entry.stored, d.descendant)),
   ];
-  const deriveEntry = createDeriveEntry(deriveFields, transcriptionFlags);
+  const deriveEntry = createDeriveEntry(deriveFields);
   return {
     privatePages: [],
     classLabel: "class",

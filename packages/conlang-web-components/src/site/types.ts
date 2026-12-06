@@ -184,7 +184,6 @@ interface SiteOptions {
   readonly classLabel?: string;
   readonly entryStatus?: (entry: Entry) => readonly EntryStatus[];
   readonly EntryContent?: FC<{ entry: Entry }>;
-  readonly transcriptionFlags?: (word: BasicWord) => Flags;
   readonly useReverseLookup?: (entries: readonly Entry[]) => ReverseLookup;
   readonly useValidationCandidates?: () => readonly ValidationCandidate[];
   readonly validateLocal?: (candidates: readonly ValidationCandidate[], lang: LangConfigData) => ValidationFailure[];
@@ -198,7 +197,7 @@ interface SiteOptions {
   readonly script?: (sentence: string) => string;
 }
 
-export interface Site extends Required<Omit<SiteDefinition, "deriveFields" | "transcriptionFlags" | "script">> {
+export interface Site extends Required<Omit<SiteDefinition, "deriveFields" | "script">> {
   readonly language: string;
   readonly tag: string;
   readonly hasReverseLookup: boolean;

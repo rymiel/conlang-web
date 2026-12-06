@@ -2,7 +2,7 @@ import { HTMLTable } from "@blueprintjs/core";
 import { Abbr, Pronunciation, useData, zip } from "@rymiel/conlang-web-components";
 
 import { DisplayWord, usePopulateDualInfo } from "lang/display";
-import { FORM_NAMES, formsFromEntry, InflectableEntry } from "lang/inflection";
+import { FORM_NAMES, formsFromEntry, InflectableEntry, partNormalize } from "lang/inflection";
 import { Paradigm } from "lang/paradigm";
 
 function PronounTableEntry({ word }: { word: DisplayWord }) {
@@ -17,8 +17,8 @@ function PronounTableEntry({ word }: { word: DisplayWord }) {
   </td>;
 }
 
-function PronounTable({ forms }: { forms: readonly string[] }) {
-  const populate = usePopulateDualInfo();
+function PronounTable({ forms, part }: { forms: readonly string[]; part: string }) {
+  const populate = usePopulateDualInfo(part);
   const infos = forms.map((i) => populate(i));
   const map = zip(FORM_NAMES[Paradigm.Pronoun], infos);
 
@@ -48,13 +48,13 @@ function PronounTable({ forms }: { forms: readonly string[] }) {
 
 export function PronounInfo({ entry }: { entry: InflectableEntry }) {
   const { config } = useData();
-  const [forms] = formsFromEntry(entry, Paradigm.Pronoun, config.transform("normalize"));
+  const forms = formsFromEntry(entry, Paradigm.Pronoun, partNormalize(config, entry.part));
 
   return <>
-    <PronounTable forms={forms.cur} />
+    <PronounTable forms={forms.cur} part={entry.part} />
     <details>
       <summary>Old forms for this pronoun</summary>
-      <PronounTable forms={forms.old} />
+      <PronounTable forms={forms.old} part={entry.part} />
     </details>
   </>;
 }

@@ -1,13 +1,10 @@
 import {
   BasicWord,
-  KeyValue,
   LangConfigData,
-  partName,
   uri,
   useData,
   ValidationCandidate,
   ValidationFailure,
-  WordTransform,
 } from "@rymiel/conlang-web-components";
 import { useMemo } from "react";
 
@@ -45,9 +42,8 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
   );
 }
 
-function normalizationFailure(entry: BasicWord, normalize: WordTransform, parts: KeyValue): string | null {
-  const flags = { [partName(parts, entry.part)]: true };
-  const norm = normalize(entry.lemma, flags);
+function normalizationFailure(entry: BasicWord, lang: LangConfigData): string | null {
+  const norm = lang.transform("normalize")(entry.lemma, lang.pipelines.partFlags(entry.part));
   if (norm === entry.lemma) {
     return null;
   }
@@ -58,7 +54,7 @@ function normalizationFailure(entry: BasicWord, normalize: WordTransform, parts:
 export function validateLocal(candidates: readonly ValidationCandidate[], lang: LangConfigData): ValidationFailure[] {
   const fail: ValidationFailure[] = [];
   for (const c of candidates) {
-    const reason = c.entry && normalizationFailure(c.entry, lang.transform("normalize"), lang.parts);
+    const reason = c.entry && normalizationFailure(c.entry, lang);
     if (reason) {
       fail.push([c, reason]);
     }

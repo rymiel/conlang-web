@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
 import { WordLink } from "./display";
-import { Entry, LangConfigData, SlotValues } from "./types";
+import { BasicWord, Entry, LangConfigData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
 const MISSING_PART = "∅";
@@ -14,19 +14,22 @@ export function increment(m: Record<string, number>, k: string): Record<string, 
   return m;
 }
 
-export function pipelineSyllables({ pipelines }: LangConfigData): (phrase: string) => SlotValues[] {
+/** The syllables of a word's lemma, each word of it run with the part's flags. */
+export function pipelineSyllables({ pipelines }: LangConfigData): (word: BasicWord) => SlotValues[] {
   if (pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return () => [];
-  const word = (w: string): SlotValues[] => {
-    try {
-      return pipelines.syllables(SYLLABLE_CHECK, w);
-    } catch {
-      return [];
-    }
-  };
-  return (phrase) =>
-    phraseConvert(phrase, word)
+  return ({ lemma, part }) => {
+    const flags = pipelines.partFlags(part);
+    const word = (w: string): SlotValues[] => {
+      try {
+        return pipelines.syllables(SYLLABLE_CHECK, w, flags);
+      } catch {
+        return [];
+      }
+    };
+    return phraseConvert(lemma, word)
       .flat()
       .map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v === "" ? MISSING_PART : v])));
+  };
 }
 
 export function columns<T>(arr: T[], n: number): T[][] {
@@ -91,13 +94,13 @@ function describeMatch(match: SlotMatch): string {
 
 function matchGroups(
   entries: readonly Entry[],
-  syllables: (word: string) => readonly SlotValues[],
+  syllables: (word: BasicWord) => readonly SlotValues[],
   match: SlotMatch,
   grouped: boolean,
 ): [label: string, entries: Entry[]][] {
   const groups = new Map<string, Set<Entry>>();
   for (const entry of entries) {
-    for (const syll of syllables(entry.lemma)) {
+    for (const syll of syllables(entry)) {
       if (!slotMatches(syll, match)) continue;
       const rest = Object.fromEntries(Object.entries(syll).filter(([key]) => match[key] === undefined));
       const label = grouped ? describeMatch(rest) : "";
@@ -125,7 +128,7 @@ export function MatchDialog({
 }: {
   match: SlotMatch | null;
   close: () => void;
-  syllables: (word: string) => readonly SlotValues[];
+  syllables: (word: BasicWord) => readonly SlotValues[];
   grouped?: boolean;
 }) {
   const { entries } = useData();
@@ -165,7 +168,7 @@ export function SyllableSection() {
   const syllables = pipelineSyllables(config);
   const tallies = slots.map((): Record<string, number> => ({}));
   for (const entry of entries) {
-    for (const syll of syllables(entry.lemma)) {
+    for (const syll of syllables(entry)) {
       slots.forEach((slot, i) => increment(tallies[i], syll[slot]));
     }
   }

@@ -33,9 +33,10 @@ function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLan
   const language = LANGUAGES[id];
   const config = transformConfig(data.config ?? {});
   const entries = transformEntries(data, config.parts, (word) => {
-    const phonetic = config.phonetic?.(word.lemma);
+    const flags = config.pipelines.partFlags(word.part);
+    const phonetic = config.phonetic?.(word.lemma, flags);
     return {
-      phonemic: config.phonemic(word.lemma),
+      phonemic: config.phonemic(word.lemma, flags),
       ...(phonetic !== undefined && { phonetic }),
     };
   }).map((entry) => ({ ...entry, link: language.url + entry.link }));

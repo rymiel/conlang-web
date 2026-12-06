@@ -40,7 +40,7 @@ const proto = [
   entry("obsolete", { obsolete: true }),
 ];
 
-const rows = correspondenceRows(proto, fengrim, conversionIndex(fengrim), "fengrim", (lemma) => lemma);
+const rows = correspondenceRows(proto, fengrim, conversionIndex(fengrim), "fengrim", (e) => e.lemma);
 
 function tab(id: CorrespondenceTab): string[] {
   const test = CORRESPONDENCE_TABS.find((t) => t.id === id)!.test;

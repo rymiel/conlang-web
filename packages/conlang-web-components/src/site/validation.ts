@@ -20,8 +20,9 @@ export function validate(
   const local = validateLocal(candidates, lang).map(([candidate, message]) => ({ candidate, message, check: null }));
   const checks = candidates.flatMap((candidate) => {
     const failures = new Map<string, Failure>();
+    const flags = candidate.entry === undefined ? {} : lang.pipelines.partFlags(candidate.entry.part);
     for (const word of phraseWords(candidate.word).filter(hasLetter)) {
-      for (const { check, message } of lang.pipelines.check(word)) {
+      for (const { check, message } of lang.pipelines.check(word, flags)) {
         if (!failures.has(check)) failures.set(check, { candidate, message, check });
       }
     }

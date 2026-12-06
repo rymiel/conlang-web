@@ -87,7 +87,7 @@ export class PipelineSet {
     return this.#checks;
   }
 
-  public check(word: string): CheckFailure[] {
+  public check(word: string, flags: Flags = {}): CheckFailure[] {
     if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
     const inputs = new Map<string, string | Error>();
     const failures: CheckFailure[] = [];
@@ -96,7 +96,7 @@ export class PipelineSet {
       if (check.input !== null) {
         if (!inputs.has(check.input)) {
           try {
-            inputs.set(check.input, this.run(check.input, word));
+            inputs.set(check.input, this.run(check.input, word, flags));
           } catch (err) {
             inputs.set(check.input, err instanceof Error ? err : new Error(String(err)));
           }
@@ -114,12 +114,12 @@ export class PipelineSet {
     return failures;
   }
 
-  public syllables(name: string, word: string): SyllableParts[] {
+  public syllables(name: string, word: string, flags: Flags = {}): SyllableParts[] {
     if (this.errors.length > 0) throw new Error("The checks can't run while the pipelines have errors.");
     const check = this.#checks.get(name);
     if (check === undefined) throw new Error(`There's no check called "${name}".`);
     if (check.kind !== "syllable") throw new Error(`"${name}" isn't a syllable check.`);
-    const text = check.input === null ? word : this.run(check.input, word);
+    const text = check.input === null ? word : this.run(check.input, word, flags);
     if (check.except?.test(text)) return [];
     const syllables = splitSyllables(check, text) ?? [];
     return syllables.map((s) => Object.fromEntries(check.parts.map((part) => [part, s.groups?.[part] ?? ""])));
