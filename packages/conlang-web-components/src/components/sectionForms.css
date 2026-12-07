@@ -18,6 +18,20 @@
   display: flex;
 }
 
+.section-form-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.section-form-link select {
+  height: 24px;
+  max-width: 20em;
+  text-overflow: ellipsis;
+}
+
 .section-form-preview {
   padding: 8px 12px;
   border-left: 3px solid rgba(143, 153, 168, 0.4);

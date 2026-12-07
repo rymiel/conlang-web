@@ -48,3 +48,27 @@ export function linkMeaning(
   const meaning = meanings.find((m) => m.hash === link.meaning);
   return meaning ? shortMeaning(meaning.eng) : null;
 }
+
+/** Writes a link back as text, the inverse of `readWordLink`. */
+export function formatWordLink({ language, hash, meaning, bare, label }: ParsedWordLink): string {
+  const choice = bare ? "!" : meaning !== undefined ? `#${meaning}` : "";
+  return `[${language === undefined ? "" : `${language}:`}${hash}${choice}${label === undefined ? "" : `(${label})`}]`;
+}
+
+export interface LinkAt {
+  readonly start: number;
+  readonly end: number;
+  readonly link: ParsedWordLink;
+}
+
+/** The link that contains the selection from `start` to `end`, counting a caret right after its `]` as inside. */
+export function linkAt(text: string, start: number, end = start): LinkAt | undefined {
+  // Unlike `hideEscapes`, keeps the offsets.
+  const masked = text.replaceAll("\\[", `\\${ESCAPED_BRACKET}`);
+  for (const match of masked.matchAll(WORD_LINK)) {
+    const linkStart = match.index;
+    const linkEnd = linkStart + match[0].length;
+    if (linkStart < start && end <= linkEnd) return { start: linkStart, end: linkEnd, link: readWordLink(match) };
+  }
+  return undefined;
+}

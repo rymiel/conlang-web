@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { hideEscapes, linkMeaning, parseWordLinks, shortMeaning, showEscapes, WORD_LINK } from "../src/site/links";
+import {
+  formatWordLink,
+  hideEscapes,
+  linkAt,
+  linkMeaning,
+  parseWordLinks,
+  shortMeaning,
+  showEscapes,
+  WORD_LINK,
+} from "../src/site/links";
 
 describe("parseWordLinks", () => {
   it("finds plain, labelled and prefixed links", () => {
@@ -70,5 +79,37 @@ describe("linkMeaning", () => {
   it("shows nothing for a bang or a word without meanings", () => {
     expect(linkMeaning(link(undefined, true), meanings)).toBeUndefined();
     expect(linkMeaning(link(), [])).toBeUndefined();
+  });
+});
+
+describe("formatWordLink", () => {
+  it("writes back what it read", () => {
+    const text = "[a] [b(-ex)] [proto-fengrim:c#m1] [d!(x)] [fengrim:e!]";
+    expect(parseWordLinks(text).map(formatWordLink).join(" ")).toBe(text);
+  });
+});
+
+describe("linkAt", () => {
+  const text = "From [a] + [b#m(-ex)].";
+
+  it("finds the link around the caret, or right after it", () => {
+    expect(linkAt(text, 6)).toEqual({ start: 5, end: 8, link: expect.objectContaining({ hash: "a" }) });
+    expect(linkAt(text, 8)?.link.hash).toBe("a");
+    expect(linkAt(text, 21)).toMatchObject({ start: 11, end: 21, link: { hash: "b", meaning: "m", label: "-ex" } });
+  });
+
+  it("doesn't count a caret before the link", () => {
+    expect(linkAt(text, 5)).toBeUndefined();
+    expect(linkAt(text, 10)).toBeUndefined();
+  });
+
+  it("takes a selection only within one link", () => {
+    expect(linkAt(text, 6, 8)?.link.hash).toBe("a");
+    expect(linkAt(text, 6, 12)).toBeUndefined();
+  });
+
+  it("skips escaped brackets and keeps the offsets after them", () => {
+    expect(linkAt("\\[a] [b]", 4)).toBeUndefined();
+    expect(linkAt("\\[a] [b]", 8)).toMatchObject({ start: 5, end: 8, link: { hash: "b" } });
   });
 });

@@ -1,6 +1,18 @@
-import { Button, H4, InputGroup, Menu, MenuItem, PopoverNext as Popover, Pre, TextArea } from "@blueprintjs/core";
+import {
+  Button,
+  H4,
+  HTMLSelect,
+  InputGroup,
+  Menu,
+  MenuItem,
+  PopoverNext as Popover,
+  Pre,
+  TextArea,
+} from "@blueprintjs/core";
 import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
+import { useData } from "../site/context";
+import { formatWordLink, LinkAt, linkAt, shortMeaning } from "../site/links";
 import { SECTION_KINDS, sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
 import { Entry, SectionFields } from "../site/types";
@@ -124,6 +136,9 @@ function TextForm({
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [telephone, setTelephone] = useState(false);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(null);
+  const trackSelection = (element: HTMLTextAreaElement) => setSelection([element.selectionStart, element.selectionEnd]);
+  const linkHere = selection && linkAt(value, ...selection);
 
   useEffect(() => {
     const end = area.current?.value.length ?? 0;
@@ -140,6 +155,12 @@ function TextForm({
       element.setRangeText(text, element.selectionStart, element.selectionEnd, "end");
       onChange(element.value);
     }
+    trackSelection(element);
+  };
+
+  const replace = (start: number, end: number, text: string) => {
+    area.current?.setSelectionRange(start, end);
+    insert(text);
   };
 
   const compound = (word: Entry) => {
@@ -156,7 +177,11 @@ function TextForm({
     <TextArea
       inputRef={area}
       value={value}
-      onChange={(e) => onChange(e.currentTarget.value)}
+      onChange={(e) => {
+        onChange(e.currentTarget.value);
+        trackSelection(e.currentTarget);
+      }}
+      onSelect={(e) => trackSelection(e.currentTarget)}
       aria-label="Content"
       fill
       autoResize
@@ -185,6 +210,7 @@ function TextForm({
         onClick={() => setTelephone((open) => !open)}
       />
       <KindMenu title={title} onChange={onTitleChange} />
+      {linkHere && <LinkMeaning at={linkHere} onChange={(link) => replace(linkHere.start, linkHere.end, link)} />}
     </div>
     {telephone && <TelephonePanel
       onInsert={(text) => {
@@ -200,6 +226,41 @@ function TextForm({
       <RichText text={value} on={on} />
     </div>
   </>;
+}
+
+/** Picks the meaning that the link at the caret shows. */
+function LinkMeaning({ at: { link }, onChange }: { at: LinkAt; onChange: (link: string) => void }) {
+  const { entries } = useData();
+  const entry = link.language === undefined ? entries.find((e) => e.hash === link.hash) : undefined;
+  if (entry === undefined || entry.meanings.length === 0) return null;
+  const unknown = link.meaning !== undefined && !entry.meanings.some((m) => m.hash === link.meaning);
+  const choose = (value: string) =>
+    onChange(
+      formatWordLink({
+        ...link,
+        bare: value === "!",
+        meaning: value === "" || value === "!" ? undefined : value,
+      }),
+    );
+
+  return <label className="section-form-link">
+    <span>
+      Link: <i>{entry.lemma}</i>
+    </span>
+    <HTMLSelect
+      value={link.bare ? "!" : (link.meaning ?? "")}
+      onChange={(e) => choose(e.currentTarget.value)}
+      aria-label="Link meaning"
+    >
+      <option value="">Default: {shortMeaning(entry.meanings[0].eng)}</option>
+      {entry.meanings.map((m, i) => <option key={m.hash} value={m.hash}>
+        {i + 1}. {m.prefix && `(${m.prefix}) `}
+        {m.eng}
+      </option>)}
+      <option value="!">No meaning</option>
+      {unknown && <option value={link.meaning}>Unknown meaning</option>}
+    </HTMLSelect>
+  </label>;
 }
 
 /** Prevents a click on a button from taking focus from the text area. */
