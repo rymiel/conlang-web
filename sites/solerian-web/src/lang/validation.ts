@@ -8,14 +8,13 @@ export function useValidationCandidates(): readonly ValidationCandidate[] {
   const infl = useInflEntries();
   return useMemo(
     () => [
-      ...entries
-        .map((e) => ({
-          key: e.hash,
-          label: `"${e.lemma}"`,
-          word: e.lemma,
-          link: uri`/reverse/${e.lemma}`,
-          entry: e,
-        })),
+      ...entries.map((e) => ({
+        key: e.hash,
+        label: `"${e.lemma}"`,
+        word: e.lemma,
+        link: uri`/reverse/${e.lemma}`,
+        entry: e,
+      })),
       ...infl
         .filter((i) => !i.old)
         .map((i) => ({
