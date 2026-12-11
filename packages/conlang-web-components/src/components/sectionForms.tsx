@@ -12,12 +12,12 @@ import {
 import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
 import { useData } from "../site/context";
+import { addWord, joinTokens, splitTokens, wordToken } from "../site/glossTokens";
 import { formatWordLink, LinkAt, linkAt, shortMeaning } from "../site/links";
 import { SECTION_KINDS, sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
 import { Entry, SectionFields } from "../site/types";
 import { AddButton } from "./editSession";
-import GlossSelect from "./GlossSelect";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import { RichText } from "./richText";
 import { TelephonePanel } from "./telephoneGame";
@@ -277,6 +277,12 @@ function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormPr
         return next.join("\n");
       });
   const [setSource, setGloss, setTranslation] = [setLine(0), setLine(1), setLine(2)];
+  const appendWord = (entry: Entry) =>
+    onChange((c) => {
+      const [source, gloss, translation] = parseInterlinear(c);
+      const joined = joinTokens(addWord(splitTokens(source, gloss), null, wordToken(entry, on)).tokens);
+      return [joined.source, joined.gloss, translation].join("\n");
+    });
 
   return <>
     <InputGroup
@@ -291,9 +297,9 @@ function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormPr
     <InputGroup value={lines[2]} onValueChange={setTranslation} placeholder="Translation" aria-label="Translation" />
     <div className="section-form-tools">
       <CopyAs lines={lines} hash={hash} />
-      <GlossSelect active={on} setSource={setSource} setGloss={setGloss}>
+      <WordSelect onSelect={appendWord}>
         <Button size="small" icon="add" text="Add word" />
-      </GlossSelect>
+      </WordSelect>
     </div>
     <div className="section-form-preview">
       <InterlinearGloss data={lines} />
