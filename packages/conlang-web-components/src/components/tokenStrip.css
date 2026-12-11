@@ -1,0 +1,83 @@
+.token-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.token-slice,
+.token-start {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.token-slice:hover,
+.token-start:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* The insertion point is after the current slice, so its right edge is marked. */
+.token-current,
+.token-current:hover {
+  border-color: rgba(45, 114, 210, 0.6);
+  box-shadow: 2px 0 0 var(--bp-palette-blue-4);
+  background-color: rgba(45, 114, 210, 0.12);
+  cursor: default;
+}
+
+.token-start {
+  width: 12px;
+  background-image: linear-gradient(to right, transparent 5px, rgba(143, 153, 168, 0.4) 5px 6px, transparent 6px);
+}
+
+.token-current:focus {
+  outline: none;
+}
+
+.token-current:focus-visible {
+  outline: 2px solid var(--bp-palette-blue-4);
+}
+
+/* The read-only half and the input must take the same space, so picking a slice doesn't reflow the strip. */
+.token-half {
+  display: block;
+  box-sizing: content-box;
+  min-width: 1.5em;
+  min-height: 1.4em;
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+input.token-half {
+  field-sizing: content;
+  width: auto;
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+input.token-half:focus {
+  outline: 1px solid var(--bp-palette-blue-4);
+}
+
+.token-half:first-child {
+  font-style: italic;
+}
+
+.token-empty {
+  background-color: rgba(205, 66, 70, 0.35);
+}

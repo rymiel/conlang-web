@@ -12,7 +12,7 @@ import {
 import { Dispatch, MouseEvent, ReactNode, SetStateAction, useEffect, useRef, useState } from "react";
 
 import { useData } from "../site/context";
-import { addWord, joinTokens, splitTokens, wordToken } from "../site/glossTokens";
+import { addWord, joinTokens, splitTokens, TokenCursor, TokenEdit, wordToken } from "../site/glossTokens";
 import { formatWordLink, LinkAt, linkAt, shortMeaning } from "../site/links";
 import { SECTION_KINDS, sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { showError, showSuccess } from "../site/toast";
@@ -21,6 +21,7 @@ import { AddButton } from "./editSession";
 import { coalesceInterlinearData, ILWord, InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
 import { RichText } from "./richText";
 import { TelephonePanel } from "./telephoneGame";
+import { TokenStrip, TokenTools } from "./tokenStrip";
 import { WordSelect } from "./wordSelect";
 import { SectionHeading } from "./wordView";
 
@@ -268,38 +269,45 @@ const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormProps & { hash?: string }) {
   const lines = parseInterlinear(value);
+  const tokens = splitTokens(lines[0], lines[1]);
+  const [rawCursor, setCursor] = useState<TokenCursor>(null);
+  const cursor = typeof rawCursor === "number" && rawCursor >= tokens.length ? null : rawCursor;
+
+  // An edit of a whole line is one the strip can't express, so it stops following the current word.
   const setLine =
     (index: number): Setter =>
-    (action) =>
+    (action) => {
+      setCursor(null);
       onChange((c) => {
         const next: string[] = [...parseInterlinear(c)];
         next[index] = typeof action === "function" ? action(next[index]) : action;
         return next.join("\n");
       });
-  const [setSource, setGloss, setTranslation] = [setLine(0), setLine(1), setLine(2)];
-  const appendWord = (entry: Entry) =>
-    onChange((c) => {
-      const [source, gloss, translation] = parseInterlinear(c);
-      const joined = joinTokens(addWord(splitTokens(source, gloss), null, wordToken(entry, on)).tokens);
-      return [joined.source, joined.gloss, translation].join("\n");
-    });
+    };
+  const edit = (e: TokenEdit) => {
+    const { source, gloss } = joinTokens(e.tokens);
+    onChange((c) => [source, gloss, parseInterlinear(c)[2]].join("\n"));
+    setCursor(e.cursor);
+  };
 
   return <>
+    <TokenStrip tokens={tokens} cursor={cursor} onCursor={setCursor} onEdit={edit} />
     <InputGroup
       value={lines[0]}
-      onValueChange={setSource}
+      onValueChange={setLine(0)}
       placeholder="Source"
       aria-label="Source"
       autoFocus={autoFocus}
       fill
     />
-    <InputGroup value={lines[1]} onValueChange={setGloss} placeholder="Gloss" aria-label="Gloss" />
-    <InputGroup value={lines[2]} onValueChange={setTranslation} placeholder="Translation" aria-label="Translation" />
+    <InputGroup value={lines[1]} onValueChange={setLine(1)} placeholder="Gloss" aria-label="Gloss" />
+    <InputGroup value={lines[2]} onValueChange={setLine(2)} placeholder="Translation" aria-label="Translation" />
     <div className="section-form-tools">
       <CopyAs lines={lines} hash={hash} />
-      <WordSelect onSelect={appendWord}>
+      <WordSelect onSelect={(entry) => edit(addWord(tokens, cursor, wordToken(entry, on)))}>
         <Button size="small" icon="add" text="Add word" />
       </WordSelect>
+      <TokenTools tokens={tokens} cursor={cursor} onEdit={edit} />
     </div>
     <div className="section-form-preview">
       <InterlinearGloss data={lines} />
