@@ -22,21 +22,26 @@
 
 .token-slice:hover,
 .token-start:hover {
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: color-mix(in srgb, var(--bp-palette-white) 6%, transparent);
 }
 
 /* The insertion point is after the current slice, so its right edge is marked. */
 .token-current,
 .token-current:hover {
-  border-color: rgba(45, 114, 210, 0.6);
+  border-color: color-mix(in srgb, var(--bp-palette-blue-3) 60%, transparent);
   box-shadow: 2px 0 0 var(--bp-palette-blue-4);
-  background-color: rgba(45, 114, 210, 0.12);
+  background-color: color-mix(in srgb, var(--bp-palette-blue-3) 12%, transparent);
   cursor: default;
 }
 
 .token-start {
   width: 12px;
-  background-image: linear-gradient(to right, transparent 5px, rgba(143, 153, 168, 0.4) 5px 6px, transparent 6px);
+  background-image: linear-gradient(
+    to right,
+    transparent 5px,
+    color-mix(in srgb, var(--bp-palette-gray-3) 40%, transparent) 5px 6px,
+    transparent 6px
+  );
 }
 
 .token-current:focus {
@@ -79,5 +84,5 @@ input.token-half:focus {
 }
 
 .token-empty {
-  background-color: rgba(205, 66, 70, 0.35);
+  background-color: color-mix(in srgb, var(--bp-palette-red-3) 35%, transparent);
 }

@@ -2,7 +2,7 @@
   font-size: 0.75em;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--bp-palette-gray-4);
+  color: var(--bp-typography-color-muted);
 }
 
 .menu-login .pending-fieldset {
@@ -16,9 +16,9 @@
 }
 
 .site-menu-drawer {
-  /* default drawer has a weird box shadow which has unueven lines around the drawer; keep only the "shadow" part of the box shadow */
+  /* default drawer has a weird box shadow which has uneven lines around the drawer; keep only the "shadow" part of the box shadow */
   box-shadow:
     0 20px 25px -5px rgba(0, 0, 0, 0.3),
-    inset 0 0 0.5px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0.5px 0 var(--bp-surface-border-color-strong),
     0 10px 30px -5px rgba(0, 0, 0, 0.3);
 }

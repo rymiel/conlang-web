@@ -8,7 +8,7 @@
   top: var(--header-height);
   z-index: 1;
   padding-top: 4px;
-  background-color: #252a31;
+  background-color: var(--bp-palette-dark-gray-2);
 }
 
 .correspondence-row {
@@ -17,7 +17,7 @@
   grid-template-areas: "ancestor prediction descendant";
   column-gap: 1rem;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(143, 153, 168, 0.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--bp-palette-gray-3) 30%, transparent);
   overflow-wrap: anywhere;
 }
 

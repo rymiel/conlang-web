@@ -107,8 +107,8 @@ a {
     background-color 180ms;
 }
 
-body.bp6-dark {
-  background-color: #252a31;
+body {
+  background-color: var(--bp-palette-dark-gray-2);
 }
 
 .bp6-toast-container {
@@ -147,6 +147,6 @@ h4 .bp6-icon {
 }
 
 .hash-target {
-  background-color: rgba(255, 255, 0, 0.15);
+  background-color: color-mix(in srgb, var(--bp-palette-gold-4) 20%, transparent);
   border-radius: 2px;
 }

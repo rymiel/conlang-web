@@ -7,23 +7,23 @@
 }
 
 :root {
-  --ps-background: rgb(17 20 24 / 0.3);
-  --ps-border: rgb(255 255 255 / 0.2);
-  --ps-focus: #8abbff;
-  --ps-gutter: #abb3bf;
-  --ps-active-line: rgb(143 153 168 / 0.08);
-  --ps-error-line: rgb(231 106 110 / 0.12);
-  --ps-comment: #8f99a8;
-  --ps-delimiter: #bdadff;
-  --ps-modifier: #fbb360;
-  --ps-step: #72ca9b;
-  --ps-reference: #8abbff;
-  --ps-reference-background: rgb(76 144 240 / 0.15);
-  --ps-escape: #fbd065;
-  --ps-class: #68c1ee;
-  --ps-group: #d69fd6;
-  --ps-operator: #7ae1d8;
-  --ps-empty: #fa999c;
+  --ps-background: var(--bp-surface-color-code);
+  --ps-border: var(--bp-surface-border-color-default);
+  --ps-focus: var(--bp-palette-blue-5);
+  --ps-gutter: var(--bp-palette-gray-4);
+  --ps-active-line: color-mix(in srgb, var(--bp-palette-gray-3) 8%, transparent);
+  --ps-error-line: color-mix(in srgb, var(--bp-palette-red-4) 12%, transparent);
+  --ps-comment: var(--bp-palette-gray-3);
+  --ps-delimiter: var(--bp-palette-indigo-5);
+  --ps-modifier: var(--bp-palette-orange-5);
+  --ps-step: var(--bp-palette-green-5);
+  --ps-reference: var(--bp-palette-blue-5);
+  --ps-reference-background: color-mix(in srgb, var(--bp-palette-blue-4) 15%, transparent);
+  --ps-escape: var(--bp-palette-gold-5);
+  --ps-class: var(--bp-palette-cerulean-5);
+  --ps-group: var(--bp-palette-violet-5);
+  --ps-operator: var(--bp-palette-turquoise-5);
+  --ps-empty: var(--bp-palette-red-5);
 }
 
 .pipeline-source .cm-editor {

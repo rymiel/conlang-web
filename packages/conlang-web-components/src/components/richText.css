@@ -3,15 +3,7 @@ a[rel~="external"] .bp6-icon {
 }
 
 .missing-link {
-  color: #ff4242;
-}
-
-.missing-link:hover {
-  color: #ef8174;
-}
-
-.missing-link:active {
-  color: #f8a397;
+  color: var(--bp-palette-red-5);
 }
 
 .rich-table {
@@ -26,14 +18,14 @@ a[rel~="external"] .bp6-icon {
 
 .rich-table th,
 .rich-table td {
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--bp-surface-border-color-default);
   box-shadow: none;
   padding: 0.3em 0.7em;
   vertical-align: middle;
 }
 
 .rich-table th {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: color-mix(in srgb, var(--bp-palette-white) 5%, transparent);
 }
 
 .rich-table thead th:first-child:empty {
@@ -43,7 +35,7 @@ a[rel~="external"] .bp6-icon {
 }
 
 .footnotes {
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1px solid var(--bp-surface-border-color-default);
   font-size: smaller;
 }
 

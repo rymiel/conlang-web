@@ -10,7 +10,7 @@
 }
 
 .word-page-toc {
-  border: 1px solid #aaa;
+  border: 1px solid var(--bp-palette-gray-4);
   padding: 2px 15px 7px;
   height: fit-content;
   display: table;

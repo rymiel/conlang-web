@@ -1,5 +1,5 @@
 .edit-group {
-  border-top: 1px solid rgba(143, 153, 168, 0.3);
+  border-top: 1px solid color-mix(in srgb, var(--bp-palette-gray-3) 30%, transparent);
   margin-top: 0.75rem;
   padding-top: 0.75rem;
 }
@@ -14,15 +14,15 @@
 }
 
 .edit-block:not(.edit-block-open):hover {
-  background-color: rgba(143, 153, 168, 0.1);
+  background-color: color-mix(in srgb, var(--bp-palette-gray-3) 10%, transparent);
 }
 
 .edit-block-open {
   display: block;
   margin-block: 8px;
   padding: 8px;
-  border: 1px solid rgba(45, 114, 210, 0.6);
-  background-color: rgba(45, 114, 210, 0.06);
+  border: 1px solid color-mix(in srgb, var(--bp-palette-blue-3) 60%, transparent);
+  background-color: color-mix(in srgb, var(--bp-palette-blue-3) 6%, transparent);
 }
 
 .edit-block-view {

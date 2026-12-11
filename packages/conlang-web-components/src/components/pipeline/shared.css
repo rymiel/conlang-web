@@ -12,8 +12,8 @@
 }
 
 :root {
-  --pipeline-error-color: #fa999c;
-  --pipeline-warning-color: #fbb360;
+  --pipeline-error-color: var(--bp-typography-color-danger-rest);
+  --pipeline-warning-color: var(--bp-typography-color-warning-rest);
 }
 
 .pipeline-error {

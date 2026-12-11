@@ -14,5 +14,5 @@
 }
 
 .stats-general td:nth-child(even):not(:last-child) {
-  border-right: solid rgba(255, 255, 255, 0.2);
+  border-right: solid var(--bp-surface-border-color-default);
 }

@@ -57,7 +57,7 @@
   padding: 0.5rem 0;
   margin: 0.5rem 0;
   position: sticky;
-  background-color: #252a31;
+  background-color: var(--bp-palette-dark-gray-2);
 }
 
 .dictionary-sticky-top {
