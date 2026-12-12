@@ -29,6 +29,24 @@ function precompress(): Plugin {
   };
 }
 
+function preloadFonts(): Plugin {
+  return {
+    name: "preload-fonts",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_html, { bundle }) =>
+        Object.values(bundle ?? {})
+          .filter((file) => file.type === "asset" && file.names.some((name) => /^Lemma-.*\.woff2$/.test(name)))
+          .map((font) => ({
+            tag: "link",
+            attrs: { rel: "preload", as: "font", type: "font/woff2", href: `/${font.fileName}`, crossorigin: "" },
+            injectTo: "head",
+          })),
+    },
+  };
+}
+
 function buildInfo() {
   const { CI_COMMIT_SHA, CI_COMMIT_SHORT_SHA, CI_COMMIT_TIMESTAMP, CI_PROJECT_URL, CI_COMMIT_TITLE } = process.env;
   if (!CI_COMMIT_SHA || !CI_COMMIT_SHORT_SHA || !CI_COMMIT_TIMESTAMP || !CI_PROJECT_URL || !CI_COMMIT_TITLE)
@@ -45,7 +63,7 @@ export function siteConfig(dir: string): UserConfig {
   return defineConfig({
     root: resolve(dir, "src"),
     publicDir: resolve(dir, "static"),
-    plugins: [react(), precompress()],
+    plugins: [react(), precompress(), preloadFonts()],
     resolve: { tsconfigPaths: true },
     define: { BUILD_INFO: JSON.stringify(buildInfo()) },
     server: { port: 3002, host: true },
