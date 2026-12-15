@@ -44,7 +44,7 @@ export interface ExampleToken {
 
 const UNINDEXED_SECTIONS: ReadonlySet<string> = new Set([SectionTitle.TRANSLATION, SectionTitle.COORDINATE]);
 const SEGMENT_SEP = /([ =])/;
-const PUNCTUATION = /[“”(),?!.]/g;
+const PUNCTUATION = /[“”(),?!.∅]/g;
 const LEADING_PUNCTUATION = /^[“(]*/;
 const INFIX = /<([^>]*)>/g;
 

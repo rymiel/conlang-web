@@ -146,6 +146,15 @@ describe("exampleTokens", () => {
   it("drops punctuation", () => {
     expect(exampleTokens("“lem, sa?”").map((t) => t.words)).toEqual([["lem"], ["sa"]]);
   });
+
+  it("skips null segments", () => {
+    expect(exampleTokens("hom lem-jēs ∅ *jan lem-∅").map((t) => t.words)).toEqual([
+      ["hom"],
+      ["lemjēs"],
+      ["jan"],
+      ["lem"],
+    ]);
+  });
 });
 
 describe("markSource", () => {

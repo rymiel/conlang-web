@@ -9,6 +9,8 @@ export type InterlinearLines = readonly [source: string, gloss: string, translat
 
 const ABBR_SEP = /([-.()<> ])/;
 const WORD_SEP = /([\u201c\u201d() \-,?!.])/;
+/** A null morpheme or dropped word, shown only in the aligned source and gloss. */
+const NULL_SEGMENT = /=?\*?∅/g;
 
 export function Abbr({ children }: { children: string }): ReactNode {
   const { config } = useData();
@@ -68,7 +70,14 @@ export function coalesceInterlinearData(lines: InterlinearLines): Readonly<{
   engText: string;
 }> {
   const [source, gloss, translation] = lines;
-  const textSource = source.replaceAll("-", "").replaceAll("=", "-").replaceAll("<", "").replaceAll(">", "");
+  const textSource = source
+    .replaceAll(NULL_SEGMENT, "")
+    .replaceAll(/ {2,}/g, " ")
+    .trim()
+    .replaceAll("-", "")
+    .replaceAll("=", "-")
+    .replaceAll("<", "")
+    .replaceAll(">", "");
 
   const srcParts = source.replaceAll("*", "").replaceAll("=", "-").split(" ");
   const engParts = gloss.split(" ");
