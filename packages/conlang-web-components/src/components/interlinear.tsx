@@ -7,7 +7,7 @@ import { Phonetic } from "./transcription";
 
 export type InterlinearLines = readonly [source: string, gloss: string, translation: string];
 
-const ABBR_SEP = /([-.()<> ])/;
+const ABBR_SEP = /([-.()<>[\] ])/;
 const WORD_SEP = /([\u201c\u201d() \-,?!.])/;
 /** A null morpheme or dropped word, shown only in the aligned source and gloss. */
 const NULL_SEGMENT = /=?\*?∅/g;
