@@ -94,7 +94,7 @@ export class ApiClient {
   }
 }
 
-const PROD_BASE = "https://solerian-api.rymiel.space";
+const PROD_BASE = "https://langery-api.rymiel.space";
 /** Whether the page is served locally, so it uses the dev API. */
 export function isLocal(): boolean {
   const { hostname } = document.location;
