@@ -18,6 +18,7 @@ import { GenerationInstance } from "../lang/generation";
 import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { type Conversions } from "./conversions";
+import { type StatsConfig } from "./frequency";
 import { LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
 import { type SearchKeyword, type SearchKeywords, type SearchResult } from "./search";
@@ -75,6 +76,7 @@ export interface LangConfigData {
   abbreviations: KeyValue;
   parts: KeyValue;
   docs: string;
+  stats: StatsConfig;
   pipelines: PipelineSet;
   phonemic: (sentence: string, flags?: Flags) => string;
   phonetic?: (sentence: string, flags?: Flags) => string;

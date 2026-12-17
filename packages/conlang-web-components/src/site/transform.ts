@@ -8,6 +8,7 @@ import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
+import { DEFAULT_STATS } from "./frequency";
 import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
@@ -44,6 +45,7 @@ export function createTransformConfig(
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
+    const stats = configOrEmpty(config.stats, DEFAULT_STATS);
     const pipelines = loadPipelines(config.pipelines);
     const transforms = new Map(entryPoints.map((name) => [name, pipelines.transform(name)]));
     const transform = (name: string): WordTransform => {
@@ -63,6 +65,7 @@ export function createTransformConfig(
       abbreviations,
       parts,
       docs,
+      stats,
       pipelines,
       phonemic,
       ...(phonetic && { phonetic }),

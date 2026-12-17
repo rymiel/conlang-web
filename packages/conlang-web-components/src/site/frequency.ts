@@ -41,3 +41,20 @@ export function corpusWords(source: string): string[] {
     .split(CORPUS_SEPARATOR)
     .filter((word) => word !== "");
 }
+
+/** The config key `stats`. */
+export interface StatsConfig {
+  /** Categories that count several parts of the syllable check together, such as all consonants. */
+  readonly categories: Readonly<Record<string, readonly string[]>>;
+}
+
+export const DEFAULT_STATS: StatsConfig = { categories: {} };
+
+/** The counts of several parts added together. */
+export function mergeCounts(counts: readonly ReadonlyMap<string, number>[]): Map<string, number> {
+  const merged = new Map<string, number>();
+  for (const map of counts) {
+    for (const [value, count] of map) merged.set(value, (merged.get(value) ?? 0) + count);
+  }
+  return merged;
+}

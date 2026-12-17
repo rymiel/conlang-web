@@ -40,7 +40,17 @@
   white-space: nowrap;
 }
 
-.frequency-small .bp6-icon {
+.frequency-parts {
+  color: var(--bp-typography-color-muted);
+  font-weight: normal;
+}
+
+.frequency-unknown {
+  color: var(--bp-typography-color-danger-rest);
+}
+
+.frequency-small .bp6-icon,
+.frequency-unknown .bp6-icon {
   vertical-align: baseline;
 }
 

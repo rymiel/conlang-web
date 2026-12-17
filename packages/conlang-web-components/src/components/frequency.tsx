@@ -2,7 +2,7 @@ import { H4, HTMLTable, Icon, SegmentedControl } from "@blueprintjs/core";
 import { useMemo, useState } from "react";
 
 import { useData } from "../site/context";
-import { corpusWords, RankRow, rankRows, shapeDistance } from "../site/frequency";
+import { corpusWords, mergeCounts, RankRow, rankRows, shapeDistance } from "../site/frequency";
 import { capitalize, MISSING_PART, pipelineSyllables, syllableParts, wordSyllables } from "../site/stats";
 import { examplesOf } from "../site/translations";
 import { SlotValues } from "../site/types";
@@ -104,13 +104,28 @@ function RankChart({
   </svg>;
 }
 
-function CategoryBlock({ name, counts }: { name: string; counts: ReadonlyMap<string, number> }) {
+interface Category {
+  readonly name: string;
+  readonly counts: ReadonlyMap<string, number>;
+  /** For a union of parts (the config's `stats.categories`), the parts it counts. */
+  readonly parts?: readonly string[];
+  /** Parts the union names that the syllable check doesn't have. */
+  readonly unknown?: readonly string[];
+}
+
+function CategoryBlock({ category: { name, counts, parts, unknown = [] } }: { category: Category }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const rows = rankRows(counts);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
 
   return <div className="frequency-category">
-    <H4>{capitalize(name)}</H4>
+    <H4>
+      {capitalize(name)}
+      {parts !== undefined && <span className="frequency-parts"> ({parts.join(" + ")})</span>}
+    </H4>
+    {unknown.length > 0 && <p className="frequency-unknown">
+      <Icon icon="error" size={12} intent="danger" /> No part {unknown.join(", ")} in the syllable check
+    </p>}
     {rows.length === 0 ? (
       <p className="frequency-summary">None</p>
     ) : (
@@ -182,6 +197,18 @@ export function FrequencySection() {
     return tally(parts, words.flatMap(syllables));
   }, [parts, source, config, corpus, entries, conversions]);
 
+  const categories = useMemo((): Category[] => {
+    if (parts === null) return [];
+    const byPart = new Map(parts.map((part, i) => [part, counts[i]]));
+    const unions = Object.entries(config.stats.categories).map(([name, members]) => ({
+      name,
+      counts: mergeCounts(members.flatMap((part) => byPart.get(part) ?? [])),
+      parts: members,
+      unknown: members.filter((part) => !byPart.has(part)),
+    }));
+    return [...unions, ...parts.map((part, i) => ({ name: part, counts: counts[i] }))];
+  }, [parts, counts, config]);
+
   if (parts === null) return null;
 
   return <div className="stats-section stats-frequency">
@@ -203,7 +230,10 @@ export function FrequencySection() {
       are only a guide for small sets such as vowels or tones.
     </p>
     <div className="frequency-categories">
-      {parts.map((part, i) => <CategoryBlock key={part} name={part} counts={counts[i]} />)}
+      {categories.map((category) => <CategoryBlock
+        key={`${category.parts === undefined ? "part" : "union"}:${category.name}`}
+        category={category}
+      />)}
     </div>
   </div>;
 }

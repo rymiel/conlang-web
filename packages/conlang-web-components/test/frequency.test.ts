@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { brokenStick, corpusWords, rankRows, shapeDistance } from "../src/site/frequency";
+import { brokenStick, corpusWords, mergeCounts, rankRows, shapeDistance } from "../src/site/frequency";
 
 describe("brokenStick", () => {
   it("sums to 1", () => {
@@ -73,5 +73,25 @@ describe("corpusWords", () => {
 
   it("drops punctuation, quotes and the null marker", () => {
     expect(corpusWords("“Sèelěnis, ∅ (tjī)?”")).toEqual(["sèelěnis", "tjī"]);
+  });
+});
+
+describe("mergeCounts", () => {
+  it("adds the counts of a value in several parts", () => {
+    const initial = new Map([
+      ["t", 3],
+      ["k", 1],
+    ]);
+    const final = new Map([
+      ["t", 2],
+      ["n", 4],
+    ]);
+    expect(mergeCounts([initial, final])).toEqual(
+      new Map([
+        ["t", 5],
+        ["k", 1],
+        ["n", 4],
+      ]),
+    );
   });
 });
