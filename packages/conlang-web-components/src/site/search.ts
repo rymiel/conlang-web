@@ -1,9 +1,11 @@
+import { type WordLabels } from "../apiTypes";
 import { type KeyValue } from "../config";
 import { type PipelineSet } from "../lang/pipeline/set";
 import { cached } from "../util";
+import { type LabelGroup } from "./labels";
 import { parseQuery, type QueryTerm } from "./searchQuery";
 import { SectionTitle } from "./sections";
-import { type Entry } from "./types";
+import { type Entry, type LangConfigData } from "./types";
 
 /** `typed` in a query also matches `matches`. */
 export type FoldTable = readonly (readonly [typed: string, matches: string])[];
@@ -15,6 +17,8 @@ export interface SearchableEntry {
   readonly gloss?: string;
   readonly phonemic?: string;
   readonly phonetic?: string;
+  /** Searched as part of every meaning's prefix. */
+  readonly labels?: WordLabels;
   readonly meanings: readonly { readonly eng: string; readonly prefix?: string }[];
 }
 
@@ -340,6 +344,7 @@ export function searchKeywords<E>(keywords: readonly SearchKeyword<E>[] = []): S
 export interface KeywordEntry {
   readonly part: string;
   readonly class?: string | null;
+  readonly labels?: WordLabels;
   readonly obsolete?: boolean;
   readonly gloss?: string;
   readonly sections: readonly { readonly title: string }[];
@@ -354,10 +359,37 @@ const SECTION_VALUES = [
   SectionTitle.INSTEAD,
 ];
 
+/** A value keyword for each word label group, by its name or `abbr`, unless the name is already a keyword's. */
+function labelKeywords<E extends KeywordEntry>(
+  labels: readonly LabelGroup[],
+  taken: readonly SearchKeyword<E>[],
+): SearchKeyword<E>[] {
+  const names = new Set([...FIELD_KEYWORDS, ...taken].flatMap((k) => k.names));
+  return labels
+    .filter((group) => group.on === "word" && !names.has(group.name))
+    .map((group) => ({
+      names: [group.name],
+      kind: "value",
+      description: `The ${group.name} label.`,
+      values: Object.fromEntries(
+        group.labels.flatMap((label) => {
+          const test = (e: E) => e.labels?.[group.name] === label.name;
+          return label.abbr === undefined
+            ? [[label.name, test]]
+            : [
+                [label.name, test],
+                [label.abbr, test],
+              ];
+        }),
+      ),
+    }));
+}
+
 export function standardKeywords<E extends KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
   origin?: (entry: E) => boolean,
+  labels: readonly LabelGroup[] = [],
 ): SearchKeyword<E>[] {
   const partKeys = [...new Set([...Object.keys(parts), ...entries.map((e) => e.part)])];
   const classes = [...new Set(entries.flatMap((e) => (e.class == null ? [] : [e.class])))].sort();
@@ -394,6 +426,11 @@ export function standardKeywords<E extends KeywordEntry>(
         ),
         prefix: (e: E) => e.meanings.some((m) => !!m.prefix),
         gloss: (e: E) => !!e.gloss,
+        ...Object.fromEntries(
+          labels
+            .filter((group) => group.on === "word")
+            .map((group) => [group.name, (e: E) => e.labels?.[group.name] !== undefined]),
+        ),
       },
     },
     {
@@ -403,7 +440,7 @@ export function standardKeywords<E extends KeywordEntry>(
       values: { obsolete: (e: E) => e.obsolete === true },
     },
   );
-  return keywords;
+  return [...keywords, ...labelKeywords(labels, keywords)];
 }
 
 function transcriptions(text: string | undefined): string[] {
@@ -423,6 +460,7 @@ export function prepareSearch<E extends SearchableEntry>(
         alternates.add(alternate.trim().replace(AFFIX_HYPHENS, ""));
       }
       alternates.delete("");
+      const wordLabels = Object.values(entry.labels ?? {});
       return {
         entry,
         order,
@@ -431,7 +469,8 @@ export function prepareSearch<E extends SearchableEntry>(
         gloss: entry.gloss ? normalize(entry.gloss) : null,
         meanings: entry.meanings.map((meaning) => {
           const eng = normalize(meaning.eng);
-          const prefix = meaning.prefix ? normalize(meaning.prefix) : null;
+          const labels = [...wordLabels, ...(meaning.prefix ? [meaning.prefix] : [])];
+          const prefix = labels.length === 0 ? null : normalize(labels.join(", "));
           return {
             eng,
             senses: senses(eng),
@@ -607,11 +646,11 @@ export function search<E>(prepare: () => PreparedSearch<E>, query: string, optio
 /** A language's keywords: the standard ones, then `extra`. */
 export function languageKeywords<E extends KeywordEntry>(
   entries: readonly E[],
-  parts: KeyValue,
+  { parts, labels }: Pick<LangConfigData, "parts" | "labels">,
   extra: readonly SearchKeyword<E>[] = [],
   origin?: (entry: E) => boolean,
 ): SearchKeywords<E> {
-  return searchKeywords([...standardKeywords(entries, parts, origin), ...extra]);
+  return searchKeywords([...standardKeywords(entries, parts, origin, labels), ...extra]);
 }
 
 // Keyed by the entries alone, so it outlives a reload of only the related data: that changes only value keywords.

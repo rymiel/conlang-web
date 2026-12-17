@@ -19,6 +19,7 @@ import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { type Conversions } from "./conversions";
 import { type StatsConfig } from "./frequency";
+import { type LabelGroup } from "./labels";
 import { LanguageId } from "./languages";
 import { type RelatedLanguage } from "./related";
 import { type SearchKeyword, type SearchKeywords, type SearchResult } from "./search";
@@ -75,6 +76,7 @@ export interface LangConfigData {
   generation: GenerationInstance;
   abbreviations: KeyValue;
   parts: KeyValue;
+  labels: readonly LabelGroup[];
   docs: string;
   stats: StatsConfig;
   pipelines: PipelineSet;

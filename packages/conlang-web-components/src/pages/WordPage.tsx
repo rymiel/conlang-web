@@ -28,7 +28,7 @@ function WordPageContent({
   highlighted?: boolean;
 }) {
   const { EntryContent } = useSite();
-  const partHeader = usePartTitle()(entry.part, entry.class);
+  const partHeader = usePartTitle()(entry);
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>

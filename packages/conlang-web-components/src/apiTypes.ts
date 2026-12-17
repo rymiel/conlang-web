@@ -21,12 +21,16 @@ export interface DescentLink {
 /** Each descendant language's word: a link, `null` for none, or no key for unknown. */
 export type Descendants = { [id in LanguageId]?: DescentLink | null };
 
+/** A word's labels: a label name per word group of the `labels` config key. */
+export type WordLabels = { [group: string]: string };
+
 /** A stored word of any language, without the current site's own fields. */
 export interface AnyApiWord extends ApiBase {
   lemma: string;
   part: string;
   obsolete?: boolean;
   gloss?: string;
+  labels?: WordLabels;
   descendants?: Descendants;
   /** Purposefully not linked to an ancestor. */
   inherited?: false;

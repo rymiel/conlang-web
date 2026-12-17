@@ -1,11 +1,12 @@
 import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
 import { Dispatch, Fragment, memo, PropsWithChildren, SetStateAction, useId } from "react";
 
-import { ApiWord } from "../apiTypes";
+import { ApiWord, WordLabels } from "../apiTypes";
 import { partName } from "../config";
 import { PartTitle, useData, useEntryPoint, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
+import { LabelGroup, labelsForPart, missingLabels, wordGroups } from "../site/labels";
 import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
@@ -17,21 +18,32 @@ import { Validity } from "./validity";
 import { Transcriptions } from "./wordView";
 
 /** The stored fields the word form edits on the site. */
-export function wordFormKeys(site: Site): readonly string[] {
+export function wordFormKeys(site: Site, labels: readonly LabelGroup[]): readonly string[] {
   return [
     "lemma",
     "part",
     "convertedFrom",
     "gloss",
     "obsolete",
+    ...(labels.some((group) => group.on === "word") ? ["labels"] : []),
     ...(descendancyOf(site.id).length > 0 ? ["descendants"] : []),
     ...(ancestryOf(site.id).length > 0 ? ["inherited"] : []),
     ...site.wordFormKeys,
   ];
 }
 
-export function canSaveWord(site: Site, draft: WordFields): boolean {
-  return draft.lemma.trim() !== "" && draft.part !== "" && site.draftProblems(draft).length === 0;
+/** What blocks saving the draft, besides an empty lemma or part. */
+function draftProblems(site: Site, labels: readonly LabelGroup[], draft: WordFields): readonly string[] {
+  return [...missingLabels(labels, draft).map((group) => `Missing ${group.name}`), ...site.draftProblems(draft)];
+}
+
+export function canSaveWord(site: Site, labels: readonly LabelGroup[], draft: WordFields): boolean {
+  return draft.lemma.trim() !== "" && draft.part !== "" && draftProblems(site, labels, draft).length === 0;
+}
+
+/** The draft with its part changed, through the site's `onPartChange`. */
+function withPart(site: Site, labels: readonly LabelGroup[], draft: WordFields, part: string): WordFields {
+  return site.onPartChange({ ...draft, part, labels: labelsForPart(labels, draft.labels, part) }, draft.part);
 }
 
 /** The entry the draft would make: on top of `entry` when editing one, otherwise with a placeholder hash. */
@@ -62,13 +74,12 @@ function SameLemma({ lemma, hash }: { lemma: string; hash?: string }) {
   const homonyms = entries.filter((e) => e.lemma === lemma && e.hash !== hash);
   if (homonyms.length === 0) return null;
   return <FormRow>
-    Same lemma:{" "}
-    <WordLinks entries={homonyms} to={(e) => uri`/edit/${e.hash}`} after={(e) => ` (${partTitle(e.part, e.class)})`} />
+    Same lemma: <WordLinks entries={homonyms} to={(e) => uri`/edit/${e.hash}`} after={(e) => ` (${partTitle(e)})`} />
   </FormRow>;
 }
 
 function entryLabel(partTitle: PartTitle, entry: Entry): string {
-  const name = partTitle(entry.part, entry.class);
+  const name = partTitle(entry);
   const gloss = entry.meanings[0]?.eng;
   return gloss === undefined ? name : `${name} (“${gloss}”)`;
 }
@@ -201,6 +212,43 @@ function ConvertedFrom({
   </>;
 }
 
+/** A select for each word label group offered on the draft's part. */
+function LabelRows({ value, onChange }: { value: WordFields; onChange: (labels: WordLabels | undefined) => void }) {
+  const { config } = useData();
+  const id = useId();
+  const set = (group: string, label: string) => {
+    const { [group]: _, ...rest } = value.labels ?? {};
+    const labels = label === "" ? rest : { ...rest, [group]: label };
+    onChange(Object.keys(labels).length === 0 ? undefined : labels);
+  };
+
+  return wordGroups(config.labels, value.part).map((group) => {
+    const selected = value.labels?.[group.name];
+    const known = selected === undefined || group.labels.some((l) => l.name === selected);
+    const required = group.required?.includes(value.part) === true;
+    const name = group.name.charAt(0).toUpperCase() + group.name.slice(1);
+    return <Fragment key={group.name}>
+      <FormRow label={name} htmlFor={`${id}-${group.name}`}>
+        <HTMLSelect
+          id={`${id}-${group.name}`}
+          value={selected ?? ""}
+          onChange={(e) => set(group.name, e.currentTarget.value)}
+          fill
+        >
+          {(!required || selected === undefined) && <option value="" disabled={required}>
+            {required ? `${name}…` : "None"}
+          </option>}
+          {!known && <option value={selected}>{selected}</option>}
+          {group.labels.map((l) => <option key={l.name} value={l.name}>
+            {l.name}
+          </option>)}
+        </HTMLSelect>
+      </FormRow>
+      {!known && <FormWarning>Not a {group.name} label.</FormWarning>}
+    </Fragment>;
+  });
+}
+
 function DescendantRow({
   descent,
   value,
@@ -240,23 +288,23 @@ export const WordForm = memo(function WordForm({
   pendingLinks?: boolean;
 }) {
   const site = useSite();
-  const { language, tag, onPartChange, draftProblems, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;
+  const { language, tag, WordForm: SiteWordForm, HeaderDetails, EntryContent } = site;
   const { config } = useData();
   const partTitle = usePartTitle();
   const id = useId();
   const { lemma, part } = value;
   const preview = previewEntry(site, config, value, entry);
-  const problems = draftProblems(value);
+  const problems = draftProblems(site, config.labels, value);
 
   const keys = Object.keys(config.parts);
   if (part !== "" && !keys.includes(part)) keys.unshift(part);
   const parts = keys.map((k) => {
-    const draft = onPartChange({ ...value, part: k }, part);
-    return [k, partTitle(k, previewEntry(site, config, draft, entry).class)] as const;
+    const draft = withPart(site, config.labels, value, k);
+    return [k, partTitle(previewEntry(site, config, draft, entry))] as const;
   });
 
   const set = (patch: Partial<WordFields>) => onChange((d) => ({ ...d, ...patch }));
-  const setPart = (k: string) => onChange((d) => onPartChange({ ...d, part: k }, d.part));
+  const setPart = (k: string) => onChange((d) => withPart(site, config.labels, d, k));
 
   return <div className="word-form">
     <div className="word-form-fields">
@@ -297,6 +345,7 @@ export const WordForm = memo(function WordForm({
           </option>)}
         </HTMLSelect>
       </FormRow>
+      <LabelRows value={value} onChange={(labels) => set({ labels })} />
       <FormRow label="Gloss" htmlFor={`${id}-gloss`}>
         <InputGroup
           id={`${id}-gloss`}

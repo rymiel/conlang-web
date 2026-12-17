@@ -12,11 +12,12 @@ interface Affix {
   readonly raw: string;
 }
 
-const AFFIX_PARTS = {
-  noun: WordClass.Noun,
-  verb: WordClass.Verb,
-  adjective: WordClass.Adjective,
-} as const;
+/** The word classes of the `attaches` labels. */
+const AFFIX_PARTS: ReadonlyMap<string, WordClass> = new Map([
+  ["noun", WordClass.Noun],
+  ["verb", WordClass.Verb],
+  ["adjective", WordClass.Adjective],
+]);
 
 function useAffixes(entries: readonly Entry[]): readonly Affix[] {
   return useMemo(
@@ -26,10 +27,8 @@ function useAffixes(entries: readonly Entry[]): readonly Affix[] {
         .map((entry) => {
           const isSuffix = entry.lemma.startsWith("-");
           const isPrefix = entry.lemma.endsWith("-");
-          // noun+verb affixes?
-          const applies = Object.entries(AFFIX_PARTS).find(([prefix]) =>
-            entry.meanings.some((i) => i.prefix === prefix),
-          )?.[1];
+          const attaches = entry.labels?.attaches;
+          const applies = attaches === undefined ? undefined : AFFIX_PARTS.get(attaches);
           const raw = isSuffix ? entry.lemma.slice(1) : isPrefix ? entry.lemma.slice(0, -1) : entry.lemma;
           return { entry, isSuffix, isPrefix, applies, raw };
         }),

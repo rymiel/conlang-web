@@ -9,6 +9,7 @@ import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
 import { DEFAULT_STATS } from "./frequency";
+import { labelClass, loadLabels } from "./labels";
 import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
 
 /** The pipelines cwc runs by name, in every site. */
@@ -44,6 +45,7 @@ export function createTransformConfig(
     const generation = new GenerationInstance(configOrEmpty(config.generation, DEFAULT_GENERATION));
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
+    const labels = loadLabels(config.labels);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
     const stats = configOrEmpty(config.stats, DEFAULT_STATS);
     const pipelines = loadPipelines(config.pipelines);
@@ -64,6 +66,7 @@ export function createTransformConfig(
       generation,
       abbreviations,
       parts,
+      labels,
       docs,
       stats,
       pipelines,
@@ -137,8 +140,12 @@ export function createDeriveEntry(deriveFields: (word: ApiWord) => DerivedFields
     const phonemic = lang.phonemic(word.lemma, flags);
     const phonetic = lang.phonetic?.(word.lemma, flags);
     const script = lang.script?.(word.lemma);
+    const fields = deriveFields(word);
+    const cls = fields.class === undefined ? labelClass(lang.labels, word) : undefined;
     return {
-      ...deriveFields(word),
+      ...fields,
+      // A site that narrows `class` derives its own, which this never replaces.
+      ...(cls !== undefined && ({ class: cls } as Pick<DerivedFields, "class">)),
       phonemic,
       ...(phonetic !== undefined && { phonetic }),
       ...(script !== undefined && { script }),

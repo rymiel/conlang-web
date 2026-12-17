@@ -31,7 +31,7 @@ function assemble(site: Loader, own: OwnData, related: Related, refresh: () => P
   const origin = (entry: Entry) => hasOrigin(entry, conversions, linked);
   const inherited = inheritedKeyword<Entry>((e) => inheritance(conversions.group(e), linked));
   const extra = ancestryOf(site.id).length === 0 ? site.searchKeywords : [inherited, ...site.searchKeywords];
-  const keywords = languageKeywords(entries, config.parts, extra, origin);
+  const keywords = languageKeywords(entries, config, extra, origin);
   const search = languageSearch(entries, keywords, config.pipelines);
   return { ...own, related, hasOrigin: origin, keywords, search, refresh };
 }

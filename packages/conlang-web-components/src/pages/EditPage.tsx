@@ -74,7 +74,7 @@ function HeaderView({ entry }: { entry: Entry }) {
     <WordPageHeader entry={entry} />
     <div className="edit-header-tags">
       <Tag size="large" minimal>
-        {partTitle(entry.part, entry.class)}
+        {partTitle(entry)}
       </Tag>
       {entry.gloss !== undefined && <Tag size="large" minimal>
         gloss: <Abbr>{entry.gloss}</Abbr>
@@ -88,6 +88,7 @@ function HeaderView({ entry }: { entry: Entry }) {
 
 function HeaderForm({ entry }: { entry: Entry }) {
   const site = useSite();
+  const { config } = useData();
   const initial = clientFields(entry.stored);
   const [draft, setDraft] = useState(initial);
   const [saving, runSave] = useSaveBlock();
@@ -99,7 +100,7 @@ function HeaderForm({ entry }: { entry: Entry }) {
     dirty={!sameFields(draft, initial)}
     record={entry}
     onSave={save}
-    canSave={canSaveWord(site, draft)}
+    canSave={canSaveWord(site, config.labels, draft)}
     saving={saving}
   >
     <WordForm value={draft} onChange={setDraft} entry={entry} />
@@ -286,7 +287,7 @@ function Details({ entry }: { entry: Entry }) {
   const site = useSite();
   const { config } = useData();
   const derived = Object.entries(site.deriveEntry(config, entry.stored)).filter(([key]) => !SHOWN_DERIVED.has(key));
-  const edited = wordFormKeys(site);
+  const edited = wordFormKeys(site, config.labels);
   const stored = Object.entries(clientFields(entry.stored)).filter(([key]) => !edited.includes(key));
 
   return <HTMLTable compact className="edit-details-table">
@@ -330,8 +331,8 @@ function DeleteEntry({ entry }: { entry: Entry }) {
     <Button intent="danger" icon="trash" text="Delete entry…" onClick={remove.ask} />
     <ConfirmDelete {...remove.dialog}>
       <p>
-        Delete <i>{entry.lemma}</i> ({partTitle(entry.part, entry.class)}), with its{" "}
-        {plural(entry.meanings.length, "meaning")} and {plural(sections, "section")}?
+        Delete <i>{entry.lemma}</i> ({partTitle(entry)}), with its {plural(entry.meanings.length, "meaning")} and{" "}
+        {plural(sections, "section")}?
       </p>
       <LinkWarning entry={entry} />
     </ConfirmDelete>

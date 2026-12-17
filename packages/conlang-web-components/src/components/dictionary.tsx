@@ -62,7 +62,7 @@ function PartCell({ entry }: { entry: Entry }) {
   const text = entry.class ? `${entry.part}-${entry.class}` : entry.part;
 
   if (config.parts[entry.part] !== undefined) {
-    return <abbr title={partTitle(entry.part, entry.class)}>{text}</abbr>;
+    return <abbr title={partTitle(entry)}>{text}</abbr>;
   } else {
     return <span>{text}</span>;
   }

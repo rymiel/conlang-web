@@ -18,6 +18,7 @@ import {
 import { canSaveWord, WordForm } from "../components/wordForm";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
+import { LabelGroup } from "../site/labels";
 import { ancestryOf, descendancyOf } from "../site/lineage";
 import {
   createDraft,
@@ -36,9 +37,9 @@ import { showError } from "../site/toast";
 import { Entry, MeaningFields, SectionFields, Site, WordFields } from "../site/types";
 import { plural, uri } from "../util";
 
-function canCreate(site: Site, draft: NewWordDraft): boolean {
+function canCreate(site: Site, labels: readonly LabelGroup[], draft: NewWordDraft): boolean {
   return (
-    canSaveWord(site, draft.fields) &&
+    canSaveWord(site, labels, draft.fields) &&
     draft.meanings.every((m) => canSaveMeaning(m.fields)) &&
     draftSections(draft).every((s) => isEmptySection(s.fields) || canSaveSection(s.fields))
   );
@@ -106,7 +107,7 @@ function NewSections({
 export default function NewPage() {
   const site = useSite();
   const { id, api } = site;
-  const { refresh } = useData();
+  const { refresh, config } = useData();
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const [initial] = useState(() =>
@@ -152,7 +153,7 @@ export default function NewPage() {
   const focusSection = (section: SectionDraft) => setFocus(section.key);
   const compound = (word: Entry) => setFields((f) => ({ ...f, lemma: f.lemma + word.lemma }));
 
-  const ready = canCreate(site, draft);
+  const ready = canCreate(site, config.labels, draft);
   const create = () =>
     runSave(async () => {
       const hash = await createDraft(

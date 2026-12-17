@@ -40,7 +40,7 @@ function transformRelated(id: LanguageId, data: ApiData<AnyApiWord>): RelatedLan
       ...(phonetic !== undefined && { phonetic }),
     };
   }).map((entry) => ({ ...entry, link: language.url + entry.link }));
-  const search = languageSearch(entries, languageKeywords(entries, config.parts), config.pipelines);
+  const search = languageSearch(entries, languageKeywords(entries, config), config.pipelines);
   return { id, language, entries, config, etag: data.etag, conversions: conversionIndex(entries), search };
 }
 

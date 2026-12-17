@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PipelineSet } from "../src/lang/pipeline/set";
+import { loadLabels } from "../src/site/labels";
 import {
   FoldTable,
   foldTable,
@@ -322,6 +323,49 @@ describe("search", () => {
       ]);
       expect(result.entries?.map((e) => e.lemma)).toEqual(["tak"]);
       expect(run(entries, "part:x").entries).toBeNull();
+    });
+
+    describe("word labels", () => {
+      const groups = loadLabels([
+        { name: "valency", on: "word", labels: [{ name: "transitive", abbr: "tr" }, "intransitive"] },
+        { name: "part", on: "word", labels: ["x"] },
+        { name: "register", on: "meaning", labels: ["poetic"] },
+      ]);
+      const labelled = [
+        { ...word("ŋa", "to eat"), part: "V", labels: { valency: "transitive" } },
+        { ...word("lo", "to flow"), part: "V", labels: { valency: "intransitive" } },
+        { ...word("mi", ["poetic", "sea"]) },
+      ];
+      const find = (query: string) => {
+        const keywords = searchKeywords(standardKeywords(labelled, {}, undefined, groups));
+        return search(() => prepareSearch(labelled, keywords), query, {
+          folds: [],
+          keywords,
+          phonetic: true,
+        }).entries?.map((e) => e.lemma);
+      };
+
+      it("makes a keyword of each word group, by name or abbr", () => {
+        expect(find("valency:transitive")).toEqual(["ŋa"]);
+        expect(find("valency:TR")).toEqual(["ŋa"]);
+        expect(find("-valency:tr")).toEqual(["lo", "mi"]);
+      });
+
+      it("leaves out a group whose name is already a keyword's, and meaning groups", () => {
+        expect(find("part:v")).toEqual(["ŋa", "lo"]);
+        expect(find("register:poetic")).toEqual([]);
+      });
+
+      it("takes word group names in has:", () => {
+        expect(find("-has:valency")).toEqual(["mi"]);
+      });
+
+      it("searches word labels as part of each meaning's prefix", () => {
+        expect(find("transitive")).toEqual(["ŋa", "lo"]);
+        expect(find("prefix:intrans")).toEqual(["lo"]);
+        expect(find("transitive to eat")).toEqual(["ŋa"]);
+        expect(find("-has:prefix")).toEqual(["ŋa", "lo"]);
+      });
     });
 
     it("adds a site's keywords", () => {
