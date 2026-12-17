@@ -1,5 +1,14 @@
 import { BlueprintProvider, Classes, Divider, H1, H2 } from "@blueprintjs/core";
-import { PropsWithChildren, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  PropsWithChildren,
+  StrictMode,
+  Suspense,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,11 +26,11 @@ import { isLocal } from "../api";
 import UserOnly from "../components/UserOnly";
 import ErrorPage from "../pages/ErrorPage";
 import { DataProvider } from "../providers/data";
-import { UserProvider } from "../providers/user";
+import { User, UserProvider } from "../providers/user";
 import { SiteContext, useSite } from "./context";
 import { descendancyOf } from "./lineage";
 import { SiteMenu } from "./menu";
-import { CORRESPONDENCE_ROUTE, PAGE_SPINNER, SHARED_ROUTES } from "./routes";
+import { CORRESPONDENCE_ROUTE, loadPrivatePages, PAGE_SPINNER, SHARED_ROUTES } from "./routes";
 import { showError } from "./toast";
 import { PrivatePage, RouteHandle, Site } from "./types";
 
@@ -101,6 +110,11 @@ function App({ children }: PropsWithChildren) {
   useEffect(() => {
     api.version().then(setVersion).catch(showError);
   }, [api]);
+
+  const loggedIn = useContext(User).user !== null;
+  useEffect(() => {
+    if (loggedIn) loadPrivatePages().catch(() => {});
+  }, [loggedIn]);
 
   return <>
     <title>{title ? `${language} | ${title}` : language}</title>

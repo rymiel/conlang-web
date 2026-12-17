@@ -1,14 +1,11 @@
 import { NonIdealState, Spinner, SpinnerSize } from "@blueprintjs/core";
-import { ComponentType, lazy, ReactElement, Suspense } from "react";
+import { ReactElement, Suspense, use } from "react";
 import { RouteObject } from "react-router-dom";
 
 import UserOnly from "../components/UserOnly";
 import DictionaryPage from "../pages/DictionaryPage";
 import DocsPage from "../pages/DocsPage";
-import EditPage from "../pages/EditPage";
-import GeneratePage from "../pages/GeneratePage";
 import IdPage from "../pages/IdPage";
-import NewPage from "../pages/NewPage";
 import ReversePage from "../pages/ReversePage";
 import StatsPage from "../pages/StatsPage";
 import TranslationsPage from "../pages/TranslationsPage";
@@ -18,26 +15,39 @@ import { RouteHandle } from "./types";
 
 export const PAGE_SPINNER = <NonIdealState icon={<Spinner size={SpinnerSize.LARGE} />} />;
 
+type PrivatePages = typeof import("../pages/private");
+
+let loadingPrivatePages: Promise<PrivatePages> | undefined;
+
+/** The private pages share one chunk, which a logged-in user's tab loads ahead of time. */
+export function loadPrivatePages(): Promise<PrivatePages> {
+  loadingPrivatePages ??= import("../pages/private").catch((error: unknown) => {
+    loadingPrivatePages = undefined;
+    throw error;
+  });
+  return loadingPrivatePages;
+}
+
+function PrivateChunkPage({ name }: { name: keyof PrivatePages }) {
+  const Page = use(loadPrivatePages())[name];
+  return <Page />;
+}
+
 /**
  * The router navigates in a transition, which keeps the old page on screen while the new one suspends, unless the new
  * one is inside a boundary that wasn't there before.
  */
-function lazyPage(key: string, load: () => Promise<{ default: ComponentType }>): ReactElement {
-  const Page = lazy(load);
-  return <Suspense key={key} fallback={PAGE_SPINNER}>
-    <Page />
+function privatePage(name: keyof PrivatePages): ReactElement {
+  return <Suspense key={name} fallback={PAGE_SPINNER}>
+    <PrivateChunkPage name={name} />
   </Suspense>;
 }
-
-const configPage = lazyPage("config", () => import("../pages/ConfigPage"));
-const pipelinesPage = lazyPage("pipelines", () => import("../pages/PipelinesPage"));
-const correspondencePage = lazyPage("correspondence", () => import("../pages/CorrespondencePage"));
 
 /** On a site with descendants. */
 export const CORRESPONDENCE_ROUTE: RouteObject = {
   path: "/correspondence/:descendant?/:tab?",
   handle: { title: "Correspondence" } satisfies RouteHandle,
-  element: <UserOnly error>{correspondencePage}</UserOnly>,
+  element: <UserOnly error>{privatePage("CorrespondencePage")}</UserOnly>,
 };
 
 export const SHARED_ROUTES: readonly RouteObject[] = [
@@ -63,16 +73,12 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
   {
     path: "/edit/:hash/:block?",
     handle: { title: "Edit" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <EditPage />
-    </UserOnly>,
+    element: <UserOnly error>{privatePage("EditPage")}</UserOnly>,
   },
   {
     path: "/new",
     handle: { title: "New" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <NewPage />
-    </UserOnly>,
+    element: <UserOnly error>{privatePage("NewPage")}</UserOnly>,
   },
   {
     path: "/reverse",
@@ -112,18 +118,16 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
   {
     path: "/pipelines/*",
     handle: { title: "Pipelines" } satisfies RouteHandle,
-    element: <UserOnly error>{pipelinesPage}</UserOnly>,
+    element: <UserOnly error>{privatePage("PipelinesPage")}</UserOnly>,
   },
   {
     path: "/generate",
     handle: { title: "Generate" } satisfies RouteHandle,
-    element: <UserOnly error>
-      <GeneratePage />
-    </UserOnly>,
+    element: <UserOnly error>{privatePage("GeneratePage")}</UserOnly>,
   },
   {
     path: "/config",
     handle: { title: "Config" } satisfies RouteHandle,
-    element: <UserOnly error>{configPage}</UserOnly>,
+    element: <UserOnly error>{privatePage("ConfigPage")}</UserOnly>,
   },
 ];

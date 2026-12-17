@@ -2,7 +2,7 @@ export { type ApiWord, type DescentLink, type LangWordFields } from "./apiTypes"
 export { type KeyValue } from "./config";
 export { Abbr } from "./components/interlinear";
 export { Phonetic, Pronunciation } from "./components/transcription";
-export { FormRow } from "./components/wordForm";
+export { FormRow } from "./components/formRow";
 export { RelatedWordField } from "./components/relatedWordField";
 export type {
   LangEntryFields,

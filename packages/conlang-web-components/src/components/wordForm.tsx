@@ -1,5 +1,5 @@
 import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
-import { Dispatch, Fragment, memo, PropsWithChildren, ReactNode, SetStateAction, useId } from "react";
+import { Dispatch, Fragment, memo, PropsWithChildren, SetStateAction, useId } from "react";
 
 import { ApiWord } from "../apiTypes";
 import { partName } from "../config";
@@ -10,6 +10,7 @@ import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
+import { FormRow } from "./formRow";
 import { NamedWord, RelatedWord } from "./lineage";
 import { RelatedWordField } from "./relatedWordField";
 import { Validity } from "./validity";
@@ -53,27 +54,6 @@ function previewEntry(site: Site, lang: LangConfigData, draft: WordFields, entry
     meanings: entry?.meanings ?? [],
     sections: entry?.sections ?? [],
   };
-}
-
-/** A row of the word form: a label and its control, or with no label, a line under the controls. */
-export function FormRow({
-  label,
-  htmlFor,
-  wide = false,
-  children,
-}: PropsWithChildren<{ label?: ReactNode; htmlFor?: string; wide?: boolean }>) {
-  if (wide) return <div className="word-form-wide">{children}</div>;
-  if (label === undefined) return <div className="word-form-under">{children}</div>;
-  return <>
-    {htmlFor === undefined ? (
-      <span className="word-form-label">{label}</span>
-    ) : (
-      <label className="word-form-label" htmlFor={htmlFor}>
-        {label}
-      </label>
-    )}
-    <div>{children}</div>
-  </>;
 }
 
 function SameLemma({ lemma, hash }: { lemma: string; hash?: string }) {

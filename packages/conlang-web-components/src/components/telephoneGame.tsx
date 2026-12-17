@@ -2,8 +2,8 @@ import { Button, InputGroup, SegmentedControl, Tag } from "@blueprintjs/core";
 import { KeyboardEvent, useId, useState } from "react";
 
 import { parseTelephoneLink, TelephoneLoan, telephoneSentence } from "../site/telephone";
+import { FormRow } from "./formRow";
 import { RichText } from "./richText";
-import { FormRow } from "./wordForm";
 
 const EMPTY: TelephoneLoan = { link: "", language: "", word: "", author: "", native: false };
 
