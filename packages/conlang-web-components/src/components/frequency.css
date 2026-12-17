@@ -1,0 +1,95 @@
+.stats-frequency {
+  flex: 1 1 100%;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stats-frequency .frequency-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.stats-frequency .frequency-header h4 {
+  margin: 0;
+}
+
+.frequency-note,
+.frequency-summary {
+  color: var(--bp-typography-color-muted);
+}
+
+.frequency-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+.frequency-category {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.frequency-category h4 {
+  text-align: left;
+}
+
+.frequency-small {
+  white-space: nowrap;
+}
+
+.frequency-small .bp6-icon {
+  vertical-align: baseline;
+}
+
+.frequency-chart {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 12px;
+}
+
+.frequency-chart text {
+  fill: var(--bp-typography-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.frequency-chart .frequency-label {
+  fill: var(--bp-typography-color-default-rest);
+}
+
+.frequency-grid line {
+  stroke: var(--bp-surface-border-color-default);
+  stroke-width: 1;
+}
+
+.frequency-bar {
+  fill: var(--bp-palette-blue-4);
+}
+
+.frequency-dimmed .frequency-bar {
+  opacity: 0.35;
+}
+
+.frequency-expected {
+  fill: none;
+  stroke: var(--bp-typography-color-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.frequency-hit {
+  fill: transparent;
+}
+
+.frequency-table td:not(:nth-child(2)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.frequency-table .frequency-hovered td {
+  background: color-mix(in srgb, var(--bp-palette-blue-4) 20%, transparent);
+}

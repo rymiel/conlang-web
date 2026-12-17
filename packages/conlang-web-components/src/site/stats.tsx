@@ -1,34 +1,42 @@
 import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
 import { Fragment, useState } from "react";
 
+import { Flags } from "../lang/pipeline/run";
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
 import { WordLink } from "./display";
 import { BasicWord, Entry, LangConfigData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
-const MISSING_PART = "∅";
+export const MISSING_PART = "∅";
 
 export function increment(m: Record<string, number>, k: string): Record<string, number> {
   m[k] = (m[k] ?? 0) + 1;
   return m;
 }
 
-/** The syllables of a word's lemma, each word of it run with the part's flags. */
-export function pipelineSyllables({ pipelines }: LangConfigData): (word: BasicWord) => SlotValues[] {
+/** The syllables of one word, with `∅` for a missing part. */
+export function wordSyllables({ pipelines }: LangConfigData): (word: string, flags: Flags) => SlotValues[] {
   if (pipelines.checks.get(SYLLABLE_CHECK)?.kind !== "syllable") return () => [];
+  return (word, flags) => {
+    let syllables: SlotValues[];
+    try {
+      syllables = pipelines.syllables(SYLLABLE_CHECK, word, flags);
+    } catch {
+      return [];
+    }
+    return syllables.map((s) =>
+      Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v === "" ? MISSING_PART : v])),
+    );
+  };
+}
+
+/** The syllables of a word's lemma, each word of it run with the part's flags. */
+export function pipelineSyllables(config: LangConfigData): (word: BasicWord) => SlotValues[] {
+  const syllables = wordSyllables(config);
   return ({ lemma, part }) => {
-    const flags = pipelines.partFlags(part);
-    const word = (w: string): SlotValues[] => {
-      try {
-        return pipelines.syllables(SYLLABLE_CHECK, w, flags);
-      } catch {
-        return [];
-      }
-    };
-    return phraseConvert(lemma, word)
-      .flat()
-      .map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v === "" ? MISSING_PART : v])));
+    const flags = config.pipelines.partFlags(part);
+    return phraseConvert(lemma, (word) => syllables(word, flags)).flat();
   };
 }
 
@@ -152,12 +160,12 @@ export function MatchDialog({
   </Dialog>;
 }
 
-function syllableParts(config: LangConfigData): readonly string[] | null {
+export function syllableParts(config: LangConfigData): readonly string[] | null {
   const check = config.pipelines.checks.get(SYLLABLE_CHECK);
   return check?.kind === "syllable" ? check.parts : null;
 }
 
-const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function SyllableSection() {
   const { entries, config } = useData();
