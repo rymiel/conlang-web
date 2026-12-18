@@ -1,7 +1,7 @@
 import { createContext, use, useContext, useMemo } from "react";
 
 import { partTitle } from "../config";
-import { labelClass, wordLabelNames, type LabelledWord } from "./labels";
+import { labelClass, wordLabelList, type Label, type LabelledWord } from "./labels";
 import { BasicWord, LangData, Site } from "./types";
 
 export const DataContext = createContext<Promise<LangData> | null>(null);
@@ -31,17 +31,31 @@ export interface TitledWord extends LabelledWord {
 export type PartTitle = (word: TitledWord) => string;
 
 /**
- * The title of a word's part, as `partTitle`: with its class after the site's `classLabel`, unless a `class` label
- * group gave it, then its word labels by their full names.
+ * What a word's part title shows after the part's name: its class after the site's `classLabel`, unless a `class`
+ * label group gave it, then its word labels by their full names.
  */
-export function usePartTitle(): PartTitle {
+export function usePartDetails(): (word: TitledWord) => Label[] {
   const { config } = useData();
   const { classLabel } = useSite();
   return (word) => {
     const cls =
-      word.class == null || word.class === labelClass(config.labels, word) ? [] : [`${classLabel} ${word.class}`];
-    return partTitle(config.parts, word.part, [...cls, ...wordLabelNames(config.labels, word)]);
+      word.class == null || word.class === labelClass(config.labels, word)
+        ? []
+        : [{ name: `${classLabel} ${word.class}` }];
+    return [...cls, ...wordLabelList(config.labels, word)];
   };
+}
+
+/** The title of a word's part, as `partTitle`, with the details of `usePartDetails`. */
+export function usePartTitle(): PartTitle {
+  const { config } = useData();
+  const details = usePartDetails();
+  return (word) =>
+    partTitle(
+      config.parts,
+      word.part,
+      details(word).map((d) => d.name),
+    );
 }
 
 /** One of the site's entry points, run on each space-separated word of a lemma with its part's flags. */

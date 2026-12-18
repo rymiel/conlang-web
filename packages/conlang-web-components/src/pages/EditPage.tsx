@@ -31,7 +31,8 @@ import { Validity } from "../components/validity";
 import { canSaveWord, WordForm, wordFormKeys } from "../components/wordForm";
 import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
 import { useData, usePartTitle, useSite } from "../site/context";
-import { StatusTags } from "../site/display";
+import { PartTitleText, StatusTags } from "../site/display";
+import { meaningLabelProblems, wordLabelProblems } from "../site/labels";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
 import { Entry, Meaning, MeaningFields } from "../site/types";
 import { plural, sameFields, uri } from "../util";
@@ -69,17 +70,20 @@ function useAdding(): Adding | null {
 
 function HeaderView({ entry }: { entry: Entry }) {
   const { HeaderDetails } = useSite();
-  const partTitle = usePartTitle();
+  const { config } = useData();
   return <>
     <WordPageHeader entry={entry} />
     <div className="edit-header-tags">
       <Tag size="large" minimal>
-        {partTitle(entry)}
+        <PartTitleText word={entry} />
       </Tag>
       {entry.gloss !== undefined && <Tag size="large" minimal>
         gloss: <Abbr>{entry.gloss}</Abbr>
       </Tag>}
       <Validity lemma={entry.lemma} part={entry.part} />
+      {wordLabelProblems(config.labels, entry).map((p) => <Tag key={p} size="large" intent="warning">
+        {p}
+      </Tag>)}
       <StatusTags entry={entry} />
     </div>
     <HeaderDetails entry={entry} />
@@ -140,7 +144,7 @@ function MeaningEditForm({ entry, existing, index }: { entry: Entry; existing?: 
     deleteText="Delete meaning"
     pending={remove.deleting}
   >
-    <MeaningForm value={draft} onChange={setDraft} />
+    <MeaningForm value={draft} onChange={setDraft} word={entry} />
     {existing !== undefined && <ConfirmDelete {...remove.dialog}>
       <p>
         Delete meaning {index + 1}, “{existing.eng}”{sections > 0 && `, with its ${plural(sections, "section")}`}?
@@ -241,6 +245,8 @@ function AddSection({ entry, to }: { entry: Entry; to: string }) {
 }
 
 function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {
+  const { config } = useData();
+  const problems = meaningLabelProblems(config.labels, entry, meaning.prefix);
   return <li>
     <EditBlock
       id={meaning.hash}
@@ -248,6 +254,9 @@ function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning
         <div className="edit-meaning-view">
           <span>{index + 1}.</span>
           <MeaningText prefix={meaning.prefix} eng={meaning.eng} />
+          {problems.map((p) => <Tag key={p} intent="warning">
+            {p}
+          </Tag>)}
         </div>
       }
     >

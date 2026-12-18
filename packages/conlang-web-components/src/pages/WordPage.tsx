@@ -7,9 +7,9 @@ import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
 import { HeaderLines, MeaningText, SectionContent, SectionHeading, WordPageHeader } from "../components/wordView";
 import { partName } from "../config";
-import { useData, usePartTitle, useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
-import { StatusTags } from "../site/display";
+import { PartTitleText, StatusTags } from "../site/display";
 import { sectionKind, SectionTitle } from "../site/sections";
 import { sharesHeader } from "../site/transform";
 import { Entry } from "../site/types";
@@ -28,12 +28,11 @@ function WordPageContent({
   highlighted?: boolean;
 }) {
   const { EntryContent } = useSite();
-  const partHeader = usePartTitle()(entry);
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
     <H3 className={highlighted ? "word-meaning hash-target" : "word-meaning"} id={entry.anchor}>
-      {partHeader}
+      <PartTitleText word={entry} />
       <UserOnly>
         <span className="edit-link">
           [ <Link to={uri`/edit/${entry.hash}`}>edit</Link> ]

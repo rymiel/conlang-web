@@ -185,7 +185,12 @@ export default function NewPage() {
               <div className="new-meaning">
                 <span>{i + 1}.</span>
                 <PendingFieldset pending={m.hash !== undefined}>
-                  <MeaningForm value={m.fields} onChange={(f) => setMeaning(m.key, f)} autoFocus={m.key === focus} />
+                  <MeaningForm
+                    value={m.fields}
+                    onChange={(f) => setMeaning(m.key, f)}
+                    word={draft.fields}
+                    autoFocus={m.key === focus}
+                  />
                   {m.hash === undefined && <Button
                     icon="cross"
                     variant="minimal"

@@ -1,7 +1,9 @@
 import { H2, H4, Icon, IconSize, Tag } from "@blueprintjs/core";
 
 import { ApiSection } from "../apiTypes";
-import { useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
+import { LabelText } from "../site/display";
+import { meaningLabel, splitLabels } from "../site/labels";
 import { SectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
 import { TranslationGloss } from "./gloss";
@@ -74,8 +76,12 @@ export function Transcriptions({ entry }: { entry: Entry }) {
 }
 
 export function MeaningText({ prefix, eng }: { prefix?: string; eng: string }) {
+  const { config } = useData();
+  const labels = splitLabels(prefix).map((name) => meaningLabel(config.labels, name).label ?? { name });
   return <p>
-    {prefix && <i>({prefix}) </i>}
+    {labels.length > 0 && <i>
+      (<LabelText labels={labels} />){" "}
+    </i>}
     {eng}
   </p>;
 }
