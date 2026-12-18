@@ -1,12 +1,12 @@
-import { Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
+import { Button, Checkbox, HTMLSelect, Icon, InputGroup, Tag } from "@blueprintjs/core";
 import { Dispatch, Fragment, memo, PropsWithChildren, SetStateAction, useId } from "react";
 
-import { ApiWord, WordLabels } from "../apiTypes";
+import { ApiWord, CollocationMember, WordLabels } from "../apiTypes";
 import { partName } from "../config";
-import { isCollocation } from "../site/collocations";
+import { appendMember, isCollocation } from "../site/collocations";
 import { PartTitle, useData, useEntryPoint, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
-import { StatusTags, WordLinks } from "../site/display";
+import { StatusTags, WordLink, WordLinks } from "../site/display";
 import { LabelGroup, labelsForPart, missingLabels, wordGroups } from "../site/labels";
 import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
@@ -16,6 +16,7 @@ import { FormRow } from "./formRow";
 import { NamedWord, RelatedWord } from "./lineage";
 import { RelatedWordField } from "./relatedWordField";
 import { Validity } from "./validity";
+import { WordSelect } from "./wordSelect";
 import { Transcriptions } from "./wordView";
 
 /** The stored fields the word form edits on the site. */
@@ -26,6 +27,7 @@ export function wordFormKeys(site: Site, labels: readonly LabelGroup[]): readonl
     "convertedFrom",
     "gloss",
     "obsolete",
+    "members",
     ...(labels.some((group) => group.on === "word") ? ["labels"] : []),
     ...(descendancyOf(site.id).length > 0 ? ["descendants"] : []),
     ...(ancestryOf(site.id).length > 0 ? ["inherited"] : []),
@@ -35,7 +37,11 @@ export function wordFormKeys(site: Site, labels: readonly LabelGroup[]): readonl
 
 /** What blocks saving the draft, besides an empty lemma or part. */
 function draftProblems(site: Site, labels: readonly LabelGroup[], draft: WordFields): readonly string[] {
-  return [...missingLabels(labels, draft).map((group) => `Missing ${group.name}`), ...site.draftProblems(draft)];
+  return [
+    ...missingLabels(labels, draft).map((group) => `Missing ${group.name}`),
+    ...(draft.members?.some((m) => m.meaning === "") ? ["Member without a meaning"] : []),
+    ...site.draftProblems(draft),
+  ];
 }
 
 export function canSaveWord(site: Site, labels: readonly LabelGroup[], draft: WordFields): boolean {
@@ -250,6 +256,70 @@ function LabelRows({ value, onChange }: { value: WordFields; onChange: (labels: 
   });
 }
 
+/**
+ * A collocation's members: shown while the draft has any, or its part is one that collocations use. Adding one adds
+ * its lemma to the end of the draft's.
+ */
+function MemberRows({ value, onChange }: { value: WordFields; onChange: (patch: Partial<WordFields>) => void }) {
+  const { entries } = useData();
+  const id = useId();
+  const members = value.members ?? [];
+  if (members.length === 0 && !entries.some((e) => e.part === value.part && isCollocation(e.stored))) return null;
+  const set = (next: CollocationMember[]) => onChange({ members: next.length === 0 ? undefined : next });
+  const add = (word: Entry) =>
+    onChange({
+      members: [...members, { word: word.hash, meaning: word.meanings[0]?.hash ?? "" }],
+      lemma: appendMember(value.lemma, word.lemma),
+    });
+  const words = value.lemma.split(" ");
+
+  return <>
+    {members.map((member, i) => {
+      const word = entries.find((e) => e.hash === member.word);
+      const known = word?.meanings.some((m) => m.hash === member.meaning) === true;
+      const update = (meaning: string) => set(members.map((m, j) => (j === i ? { ...m, meaning } : m)));
+      return <Fragment key={i}>
+        <FormRow label={i === 0 ? "Members" : ""} htmlFor={`${id}-${i}`}>
+          <div className="word-form-member">
+            {word === undefined ? <a className="missing-link">{member.word}</a> : <WordLink entry={word} />}
+            <HTMLSelect
+              id={`${id}-${i}`}
+              value={member.meaning}
+              onChange={(e) => update(e.currentTarget.value)}
+              disabled={word === undefined}
+              fill
+            >
+              {!known && <option value={member.meaning}>Unknown meaning</option>}
+              {word?.meanings.map((m, j) => <option key={m.hash} value={m.hash}>
+                {j + 1}. {m.prefix && `(${m.prefix}) `}
+                {m.eng}
+              </option>)}
+            </HTMLSelect>
+            <Button
+              icon="cross"
+              variant="minimal"
+              aria-label="Remove member"
+              onClick={() => set(members.filter((_, j) => j !== i))}
+            />
+          </div>
+        </FormRow>
+        {word === undefined && <FormWarning>There's no entry {member.word}.</FormWarning>}
+        {word !== undefined && !known && <FormWarning>
+          {word.meanings.length === 0 ? "It has no meanings." : "Pick a meaning."}
+        </FormWarning>}
+        {word !== undefined && value.lemma !== "" && !words.includes(word.lemma) && <FormWarning>
+          Not in the lemma.
+        </FormWarning>}
+      </Fragment>;
+    })}
+    <FormRow label={members.length === 0 ? "Members" : ""}>
+      <WordSelect onSelect={add}>
+        <Button size="small" icon="add" text="Member" />
+      </WordSelect>
+    </FormRow>
+  </>;
+}
+
 function DescendantRow({
   descent,
   value,
@@ -347,6 +417,7 @@ export const WordForm = memo(function WordForm({
         </HTMLSelect>
       </FormRow>
       <LabelRows value={value} onChange={(labels) => set({ labels })} />
+      <MemberRows value={value} onChange={set} />
       <FormRow label="Gloss" htmlFor={`${id}-gloss`}>
         <InputGroup
           id={`${id}-gloss`}

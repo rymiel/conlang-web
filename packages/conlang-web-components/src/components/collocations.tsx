@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
-import { lemmaParts } from "../site/collocations";
+import { inLemmaOrder, lemmaParts } from "../site/collocations";
 import { useData } from "../site/context";
 import { WordLink } from "../site/display";
 import { shortMeaning } from "../site/links";
@@ -24,11 +24,13 @@ export function CollocationLine({ collocation, member }: { collocation: Entry; m
 /** A collocation's members, each with the meaning it uses. */
 export function CollocationMembers({ entry }: { entry: Entry }) {
   const { entries } = useData();
-  const members = entry.stored.members ?? [];
+  const members = (entry.stored.members ?? []).map((member) => ({
+    member,
+    word: entries.find((e) => e.hash === member.word),
+  }));
   if (members.length === 0) return null;
   return <p className="collocation-members">
-    {members.map((member, i) => {
-      const word = entries.find((e) => e.hash === member.word);
+    {inLemmaOrder(entry.lemma, members, (m) => m.word?.lemma).map(({ member, word }, i) => {
       const meaning = word?.meanings.find((m) => m.hash === member.meaning);
       return <Fragment key={i}>
         {i > 0 && " + "}

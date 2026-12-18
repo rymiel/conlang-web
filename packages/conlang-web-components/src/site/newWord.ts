@@ -1,4 +1,4 @@
-import { ApiBase, Descendants } from "../apiTypes";
+import { ApiBase, CollocationMember, Descendants } from "../apiTypes";
 import { prefixSplit } from "../dictionary";
 import { sameFields } from "../util";
 import { type LanguageId } from "./languages";
@@ -42,10 +42,19 @@ function readMeanings(eng: string | null): MeaningDraft[] {
   });
 }
 
+function readMembers(members: string | null): CollocationMember[] {
+  if (members === null) return [];
+  return members.split(",").flatMap((member) => {
+    const [word, meaning = ""] = member.split("#");
+    return word === "" ? [] : [{ word, meaning }];
+  });
+}
+
 /**
  * The draft a new word starts with, from the page's query: `lemma`, `part`, `gloss`, and `eng` with one meaning per
  * `;`-separated part, each with an optional `(prefix)`. Without `eng`, it has one empty meaning. Each of `descendants`
- * is a parameter named after it, with the hash of the word to link. The word starts with `sections`.
+ * is a parameter named after it, with the hash of the word to link. `members` is a `,`-separated list of collocation
+ * members, each `<hash>#<meaning>`. The word starts with `sections`.
  */
 export function draftFromQuery(
   query: URLSearchParams,
@@ -53,6 +62,7 @@ export function draftFromQuery(
   sections: readonly SectionFields[] = [],
 ): NewWordDraft {
   const gloss = query.get("gloss");
+  const members = readMembers(query.get("members"));
   const links: Descendants = {};
   for (const id of descendants) {
     const word = query.get(id);
@@ -64,6 +74,7 @@ export function draftFromQuery(
       part: query.get("part") ?? "",
       gloss: gloss === null || gloss === "" ? undefined : gloss,
       ...(Object.keys(links).length > 0 && { descendants: links }),
+      ...(members.length > 0 && { members }),
     },
     sections: sections.map(sectionDraft),
     meanings: readMeanings(query.get("eng")),

@@ -1,6 +1,6 @@
 import { Button, Callout, Code, HTMLTable, NonIdealState, Tag } from "@blueprintjs/core";
 import { ReactNode, useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ApiSection, clientFields } from "../apiTypes";
 import { ArrangeForm } from "../components/arrange";
@@ -31,6 +31,7 @@ import { LinkWarning } from "../components/usages";
 import { Validity } from "../components/validity";
 import { canSaveWord, WordForm, wordFormKeys } from "../components/wordForm";
 import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
+import { collocationPart } from "../site/collocations";
 import { useData, usePartTitle, useSite } from "../site/context";
 import { PartTitleText, StatusTags } from "../site/display";
 import { meaningLabelProblems, wordLabelProblems } from "../site/labels";
@@ -245,10 +246,24 @@ function AddSection({ entry, to }: { entry: Entry; to: string }) {
   return <AddSectionButton onSelect={(kind) => openBlock("add", { to, kind })} />;
 }
 
+function AddCollocation({ entry, meaning }: { entry: Entry; meaning: Meaning }) {
+  const { entries } = useData();
+  const navigate = useNavigate();
+  const members = `${entry.hash}#${meaning.hash}`;
+  const part = collocationPart(entries);
+  const query = uri`/new?lemma=${entry.lemma}&members=${members}`;
+  return <AddButton
+    text="Collocation"
+    onClick={() => navigate(part === undefined ? query : query + uri`&part=${part}`)}
+  />;
+}
+
 function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {
   const { config, collocations } = useData();
   const problems = meaningLabelProblems(config.labels, entry, meaning.prefix);
   const found = collocations.of(entry.hash, meaning.hash);
+  const adding = useAdding();
+  const addingSection = adding !== null && adding.to === meaning.hash && adding.kind !== "meaning";
   return <li>
     <EditBlock
       id={meaning.hash}
@@ -272,6 +287,7 @@ function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning
         </dd>)}
       </dl>}
       <AddSection entry={entry} to={meaning.hash} />
+      {!addingSection && <AddCollocation entry={entry} meaning={meaning} />}
     </div>
   </li>;
 }

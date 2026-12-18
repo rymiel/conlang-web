@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { CollocationMember } from "../src/apiTypes";
-import { collocationIndex, isCollocation, lemmaParts } from "../src/site/collocations";
+import {
+  appendMember,
+  collocationIndex,
+  collocationPart,
+  inLemmaOrder,
+  isCollocation,
+  lemmaParts,
+} from "../src/site/collocations";
 import { Entry } from "../src/site/types";
 
 function entry(hash: string, members?: CollocationMember[]): Entry {
@@ -41,6 +48,39 @@ describe("isCollocation", () => {
     expect(isCollocation({ members: [{ word: "a", meaning: "m" }] })).toBe(true);
     expect(isCollocation({ members: [] })).toBe(false);
     expect(isCollocation({})).toBe(false);
+  });
+});
+
+describe("collocationPart", () => {
+  const word = (part: string, members: CollocationMember[] = []) => ({ part, stored: { members } }) as unknown as Entry;
+  const member = { word: "a", meaning: "m" };
+
+  it("is the part most collocations use", () => {
+    expect(collocationPart([word("phrase", [member]), word("colloc.", [member]), word("colloc.", [member])])).toBe(
+      "colloc.",
+    );
+    expect(collocationPart([word("N"), word("N"), word("phrase", [member])])).toBe("phrase");
+    expect(collocationPart([word("N")])).toBeUndefined();
+  });
+});
+
+describe("inLemmaOrder", () => {
+  it("sorts by position in the lemma, unknown words last", () => {
+    const words = [{ lemma: "gèetde" }, {}, { lemma: "x" }, { lemma: "eemǒk" }];
+    expect(inLemmaOrder("eemǒk gèetde", words, (w) => w.lemma)).toEqual([
+      { lemma: "eemǒk" },
+      { lemma: "gèetde" },
+      {},
+      { lemma: "x" },
+    ]);
+  });
+});
+
+describe("appendMember", () => {
+  it("adds the member's lemma after a space", () => {
+    expect(appendMember("", "pǎt")).toBe("pǎt");
+    expect(appendMember("pǎt", "gèetde")).toBe("pǎt gèetde");
+    expect(appendMember("pǎt ", "gèetde")).toBe("pǎt gèetde");
   });
 });
 

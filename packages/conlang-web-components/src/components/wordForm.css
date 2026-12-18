@@ -38,3 +38,14 @@
   align-items: center;
   gap: 6px;
 }
+
+.word-form-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.word-form-member > .bp6-html-select {
+  flex: 1;
+  min-width: 0;
+}

@@ -42,6 +42,15 @@ describe("draftFromQuery", () => {
     expect(draftFromQuery(query({ fengrim: "" }), ["fengrim"]).fields).not.toHaveProperty("descendants");
   });
 
+  it("reads collocation members", () => {
+    expect(draftFromQuery(query({ members: "a#m1,b#m2" })).fields.members).toEqual([
+      { word: "a", meaning: "m1" },
+      { word: "b", meaning: "m2" },
+    ]);
+    expect(draftFromQuery(query({ members: "a" })).fields.members).toEqual([{ word: "a", meaning: "" }]);
+    expect(draftFromQuery(query({ members: "" })).fields).not.toHaveProperty("members");
+  });
+
   it("splits the English into meanings, with their prefixes", () => {
     const draft = draftFromQuery(query({ eng: "(transitive) to grow; sapling" }));
     expect(draft.meanings.map((m) => m.fields)).toEqual([
