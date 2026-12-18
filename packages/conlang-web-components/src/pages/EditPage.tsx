@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { ApiSection, clientFields } from "../apiTypes";
 import { ArrangeForm } from "../components/arrange";
 import { AnchorButton } from "../components/button";
+import { CollocationLine } from "../components/collocations";
 import {
   AddButton,
   BlockForm,
@@ -245,8 +246,9 @@ function AddSection({ entry, to }: { entry: Entry; to: string }) {
 }
 
 function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {
-  const { config } = useData();
+  const { config, collocations } = useData();
   const problems = meaningLabelProblems(config.labels, entry, meaning.prefix);
+  const found = collocations.of(entry.hash, meaning.hash);
   return <li>
     <EditBlock
       id={meaning.hash}
@@ -264,6 +266,11 @@ function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning
     </EditBlock>
     <div className="edit-meaning-sections">
       {meaning.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
+      {found.length > 0 && <dl className="word-collocations">
+        {found.map((c) => <dd key={c.hash}>
+          <CollocationLine collocation={c} member={entry} />
+        </dd>)}
+      </dl>}
       <AddSection entry={entry} to={meaning.hash} />
     </div>
   </li>;

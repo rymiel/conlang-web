@@ -21,6 +21,11 @@ export interface DescentLink {
 /** Each descendant language's word: a link, `null` for none, or no key for unknown. */
 export type Descendants = { [id in LanguageId]?: DescentLink | null };
 
+export interface CollocationMember {
+  word: string;
+  meaning: string;
+}
+
 /** A word's labels: a label name per word group of the `labels` config key. */
 export type WordLabels = { [group: string]: string };
 
@@ -36,6 +41,8 @@ export interface AnyApiWord extends ApiBase {
   inherited?: false;
   /** The entry with the same lemma this one was converted from, as another part of speech. */
   convertedFrom?: string;
+  /** A collocation's words, each with the meaning it uses. */
+  members?: CollocationMember[];
   meanings: string[];
   sections: string[];
 }

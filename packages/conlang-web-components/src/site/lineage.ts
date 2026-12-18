@@ -1,4 +1,5 @@
 import { AnyApiWord, DescentLink } from "../apiTypes";
+import { isCollocation } from "./collocations";
 import { type Conversions } from "./conversions";
 import { DESCENT, Descent, LanguageId, LANGUAGES } from "./languages";
 import { type SearchKeyword } from "./search";
@@ -135,10 +136,15 @@ export interface Inheritance {
   readonly notInherited: boolean;
 }
 
+/** Not marked not inherited, and not a collocation, which is formed within its language. */
+export function mayBeInherited(word: Pick<AnyApiWord, "inherited" | "members">): boolean {
+  return word.inherited !== false && !isCollocation(word);
+}
+
 export function inheritance(group: readonly LinkedWord[], linked: ReadonlySet<string>): Inheritance {
   return {
     linked: group.some((e) => linked.has(e.hash)),
-    notInherited: group[0]?.stored.inherited === false,
+    notInherited: group[0] !== undefined && !mayBeInherited(group[0].stored),
   };
 }
 

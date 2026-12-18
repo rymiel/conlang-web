@@ -154,6 +154,12 @@ describe("inheritance", () => {
     });
   });
 
+  it("counts a collocation as not inherited", () => {
+    const collocation = word("c", { members: [{ word: "x", meaning: "m" }] });
+    expect(inheritance([collocation], linked)).toEqual({ linked: false, notInherited: true });
+    expect(inheritance([word("e", { members: [] })], linked)).toEqual({ linked: false, notInherited: false });
+  });
+
   it("matches a contradiction as both yes and no", () => {
     const keyword = inheritedKeyword((group: ReturnType<typeof word>[]) => inheritance(group, linked));
     if (keyword.kind !== "value") throw new Error("not a value keyword");

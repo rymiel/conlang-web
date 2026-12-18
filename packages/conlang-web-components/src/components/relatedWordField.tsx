@@ -6,7 +6,7 @@ import { partName } from "../config";
 import { useData } from "../site/context";
 import { WordLinks } from "../site/display";
 import { LanguageId } from "../site/languages";
-import { checkDescent, comparableForm, findAncestors } from "../site/lineage";
+import { checkDescent, comparableForm, findAncestors, mayBeInherited } from "../site/lineage";
 import { RelatedLanguage, useRelated } from "../site/related";
 import { AnyEntry } from "../site/types";
 import { RelatedWord } from "./lineage";
@@ -73,7 +73,7 @@ function NotRoot({
 }
 
 function NotInherited({ related, linked }: { related: RelatedLanguage; linked: AnyEntry }) {
-  if (related.conversions.root(linked).stored.inherited !== false) return null;
+  if (mayBeInherited(related.conversions.root(linked).stored)) return null;
   return <div className="related-word-check">
     <Icon icon="warning-sign" intent="warning" />
     <span>Marked not inherited.</span>

@@ -3,7 +3,7 @@ import { Intent } from "@blueprintjs/core";
 import { DescentLink } from "../apiTypes";
 import { type Conversions } from "./conversions";
 import { LanguageId } from "./languages";
-import { checkDescent, descentLink } from "./lineage";
+import { checkDescent, descentLink, mayBeInherited } from "./lineage";
 import { AnyEntry } from "./types";
 
 export type Problem<A, D> =
@@ -74,7 +74,7 @@ export function correspondenceRows<A extends AnyEntry, D extends AnyEntry>(
       if (root !== linked) problems.push({ kind: "not root", linked, root });
       const others = linkers.get(root)!.filter((o) => o !== a);
       if (others.length > 0) problems.push({ kind: "shared", others });
-      if (root.stored.inherited === false) problems.push({ kind: "not inherited" });
+      if (!mayBeInherited(root.stored)) problems.push({ kind: "not inherited" });
       return { kind: "ancestor", ancestor: a, link, prediction, group: conversions.group(root), problems };
     });
 
@@ -106,7 +106,7 @@ export const CORRESPONDENCE_TABS: readonly {
     id: "unlinked",
     title: "Unlinked",
     intent: "warning",
-    test: (r) => r.kind === "descendant" && r.group[0].stored.inherited !== false,
+    test: (r) => r.kind === "descendant" && mayBeInherited(r.group[0].stored),
   },
   {
     id: "irregular",
@@ -125,6 +125,6 @@ export const CORRESPONDENCE_TABS: readonly {
     id: "not-inherited",
     title: "Not inherited",
     intent: "success",
-    test: (r) => r.kind === "descendant" && r.group[0].stored.inherited === false,
+    test: (r) => r.kind === "descendant" && !mayBeInherited(r.group[0].stored),
   },
 ];

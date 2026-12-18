@@ -2,6 +2,7 @@ import { H3, NonIdealState } from "@blueprintjs/core";
 import { Link, Navigate, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
+import { CollocationLine, CollocationMembers } from "../components/collocations";
 import { Descendants, Origin, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
@@ -28,6 +29,7 @@ function WordPageContent({
   highlighted?: boolean;
 }) {
   const { EntryContent } = useSite();
+  const { collocations } = useData();
   const etymology = entry.sections.find((s) => s.title === SectionTitle.ETYMOLOGY);
 
   return <>
@@ -43,16 +45,25 @@ function WordPageContent({
       <HeaderLines entry={entry} />
     </div>}
 
+    <CollocationMembers entry={entry} />
     <StatusTags entry={entry} />
     <ol>
-      {entry.meanings.map((m) => <li key={m.hash}>
-        <MeaningText prefix={m.prefix} eng={m.eng} />
-        {m.sections.length > 0 && <dl>
-          {m.sections.map((s) => <dd key={s.hash}>
-            <SectionContent entry={entry} section={s} />
-          </dd>)}
-        </dl>}
-      </li>)}
+      {entry.meanings.map((m) => {
+        const found = collocations.of(entry.hash, m.hash);
+        return <li key={m.hash}>
+          <MeaningText prefix={m.prefix} eng={m.eng} />
+          {m.sections.length > 0 && <dl>
+            {m.sections.map((s) => <dd key={s.hash}>
+              <SectionContent entry={entry} section={s} />
+            </dd>)}
+          </dl>}
+          {found.length > 0 && <dl className="word-collocations">
+            {found.map((c) => <dd key={c.hash}>
+              <CollocationLine collocation={c} member={entry} />
+            </dd>)}
+          </dl>}
+        </li>;
+      })}
     </ol>
     {etymology === undefined && <Origin entry={entry} heading={<SectionHeading kind={ETYMOLOGY_SECTION} />} />}
     {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} origin={s === etymology} />)}

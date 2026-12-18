@@ -1,7 +1,7 @@
 import { Callout, H4, Icon, IconSize } from "@blueprintjs/core";
 import { Link } from "react-router-dom";
 
-import { useSite } from "../site/context";
+import { useData, useSite } from "../site/context";
 import { WordLinks } from "../site/display";
 import { Entry } from "../site/types";
 import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
@@ -34,7 +34,12 @@ export function DerivedTerms({ entry }: { entry: Entry }) {
 export function LinkWarning({ entry, meaning }: { entry: Entry; meaning?: string }) {
   const { id } = useSite();
   const index = useLinkIndex();
-  const linking = [...new Map(mentionsOf(index, id, entry, meaning).map((m) => [m.entry.hash, m.entry])).values()];
+  const { collocations } = useData();
+  const linkers = [
+    ...mentionsOf(index, id, entry, meaning).map((m) => m.entry),
+    ...collocations.of(entry.hash, meaning),
+  ];
+  const linking = [...new Map(linkers.map((e) => [e.hash, e])).values()];
   const docs = index.docs.has(linkKey(id, entry.hash, meaning));
   if (linking.length === 0 && !docs) return null;
   return <Callout intent="warning" compact>

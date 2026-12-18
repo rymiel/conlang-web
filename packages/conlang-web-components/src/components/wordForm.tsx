@@ -3,6 +3,7 @@ import { Dispatch, Fragment, memo, PropsWithChildren, SetStateAction, useId } fr
 
 import { ApiWord, WordLabels } from "../apiTypes";
 import { partName } from "../config";
+import { isCollocation } from "../site/collocations";
 import { PartTitle, useData, useEntryPoint, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
 import { StatusTags, WordLinks } from "../site/display";
@@ -142,7 +143,7 @@ function InheritedRows({
         <RelatedWord entry={a} />
       </Fragment>)}
     </FormRow>)}
-    {(set || (root && !linked)) && <FormRow>
+    {(set || (root && !linked && !isCollocation(value))) && <FormRow>
       <Checkbox
         checked={set}
         onChange={(e) => onChange(e.currentTarget.checked ? false : undefined)}

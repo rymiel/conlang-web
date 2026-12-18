@@ -17,6 +17,7 @@ import { KeyValue } from "../config";
 import { GenerationInstance } from "../lang/generation";
 import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
+import { type Collocations } from "./collocations";
 import { type Conversions } from "./conversions";
 import { type StatsConfig } from "./frequency";
 import { type LabelGroup } from "./labels";
@@ -62,6 +63,7 @@ export interface LangData {
   readonly config: LangConfigData;
   readonly etag: string | undefined;
   readonly conversions: Conversions<Entry>;
+  readonly collocations: Collocations<Entry>;
   /** The languages this one descends from or into (`DESCENT`), loaded with it; `null` if one failed to load. */
   readonly related: ReadonlyMap<LanguageId, RelatedLanguage | null>;
   /** Whether the word page generates an Etymology for the entry (`hasOrigin`). */

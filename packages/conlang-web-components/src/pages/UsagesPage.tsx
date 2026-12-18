@@ -2,6 +2,7 @@ import { Blockquote, H2, H4, Icon, IconSize, NonIdealState } from "@blueprintjs/
 import { Fragment, Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { CollocationLine } from "../components/collocations";
 import { TranslationGloss } from "../components/gloss";
 import { InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
@@ -79,10 +80,11 @@ function OtherLanguages({ entry }: { entry: Entry }) {
 
 function Usages({ entry }: { entry: Entry }) {
   const { id, language } = useSite();
-  const { config } = useData();
+  const { config, collocations: index } = useData();
   const links = useLinkIndex();
   const examples = useExampleIndex().get(entry.hash) ?? [];
   const mentions = mentionsOf(links, id, entry);
+  const collocations = index.of(entry.hash);
   const docs = links.docs.has(linkKey(id, entry.hash));
   const groups = SIMPLE_SECTIONS.map((kind) => ({
     kind,
@@ -93,7 +95,7 @@ function Usages({ entry }: { entry: Entry }) {
     <H2>
       Usages of <WordLink entry={entry} /> ({partName(config.parts, entry.part)})
     </H2>
-    {examples.length === 0 && groups.length === 0 && !docs && <NonIdealState
+    {examples.length === 0 && collocations.length === 0 && groups.length === 0 && !docs && <NonIdealState
       icon="search"
       title={`No usages in ${language}`}
     />}
@@ -102,6 +104,16 @@ function Usages({ entry }: { entry: Entry }) {
         Examples <Icon icon="label" size={IconSize.LARGE} />
       </H4>
       <ul>{examples.map((u) => <Example key={u.section.hash} usage={u} />)}</ul>
+    </>}
+    {collocations.length > 0 && <>
+      <H4>
+        Collocations <Icon icon="link" size={IconSize.LARGE} />
+      </H4>
+      <ul>
+        {collocations.map((c) => <li key={c.hash}>
+          <CollocationLine collocation={c} member={entry} />
+        </li>)}
+      </ul>
     </>}
     {groups.map(({ kind, found }) => <Fragment key={kind.title}>
       <SectionHeading kind={kind} />

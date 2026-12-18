@@ -1,6 +1,7 @@
 import { PropsWithChildren, startTransition, useEffect, useState } from "react";
 
 import { ApiData } from "../apiTypes";
+import { collocationIndex } from "../site/collocations";
 import { DataContext, useSite } from "../site/context";
 import { conversionIndex } from "../site/conversions";
 import { LanguageId } from "../site/languages";
@@ -16,13 +17,19 @@ type Loader = Pick<Site, "id" | "api" | "transformConfig" | "transformDictionary
 type Related = LangData["related"];
 
 /** The parts of the data that come from the site's own `/data` alone, kept when only related data changes. */
-type OwnData = Pick<LangData, "entries" | "config" | "etag" | "conversions">;
+type OwnData = Pick<LangData, "entries" | "config" | "etag" | "conversions" | "collocations">;
 
 function build({ transformConfig, transformDictionary }: Loader, data: ApiData): OwnData {
   const config = transformConfig(data.config ?? {});
   const entries = transformDictionary(config, data);
   share("etag", data.etag ?? "undefined");
-  return { entries, config, etag: data.etag, conversions: conversionIndex(entries) };
+  return {
+    entries,
+    config,
+    etag: data.etag,
+    conversions: conversionIndex(entries),
+    collocations: collocationIndex(entries),
+  };
 }
 
 function assemble(site: Loader, own: OwnData, related: Related, refresh: () => Promise<void>): LangData {
