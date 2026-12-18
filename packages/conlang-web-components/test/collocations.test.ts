@@ -5,6 +5,8 @@ import {
   appendMember,
   collocationIndex,
   collocationPart,
+  findMember,
+  FormLookup,
   inLemmaOrder,
   isCollocation,
   lemmaParts,
@@ -64,15 +66,37 @@ describe("collocationPart", () => {
   });
 });
 
+/** Finds lemmas exactly, and words with the suffix -tā on a lemma. */
+const lookup: FormLookup = (form) => {
+  const lemmas: Record<string, string> = { ŋít: "hurt", húm: "head", "wá tjī": "there", fěem: "rain", tjī: "cop" };
+  const found = [form, form.replace(/tā$/, "")].flatMap((f) => (f in lemmas ? [{ hash: lemmas[f] }] : []));
+  return found;
+};
+
+describe("findMember", () => {
+  it("finds a member by its lemma", () => {
+    expect(findMember("ŋít húm", "head", lookup)).toEqual({ start: 1, end: 2 });
+  });
+
+  it("finds a member written inflected", () => {
+    expect(findMember("ŋíttā húm", "hurt", lookup)).toEqual({ start: 0, end: 1 });
+  });
+
+  it("finds a member with a multi-word lemma, preferring the longest run", () => {
+    expect(findMember("wá tjī fěem", "there", lookup)).toEqual({ start: 0, end: 2 });
+    expect(findMember("wá tjī fěem", "cop", lookup)).toEqual({ start: 1, end: 2 });
+  });
+
+  it("misses a member that isn't in the lemma", () => {
+    expect(findMember("ŋíttā húm", "rain", lookup)).toBeUndefined();
+    expect(findMember("", "rain", lookup)).toBeUndefined();
+  });
+});
+
 describe("inLemmaOrder", () => {
-  it("sorts by position in the lemma, unknown words last", () => {
-    const words = [{ lemma: "gèetde" }, {}, { lemma: "x" }, { lemma: "eemǒk" }];
-    expect(inLemmaOrder("eemǒk gèetde", words, (w) => w.lemma)).toEqual([
-      { lemma: "eemǒk" },
-      { lemma: "gèetde" },
-      {},
-      { lemma: "x" },
-    ]);
+  it("sorts by position in the lemma, unfound members last", () => {
+    const members = ["head", "rain", "hurt"];
+    expect(inLemmaOrder(members, (m) => findMember("ŋíttā húm", m, lookup))).toEqual(["hurt", "head", "rain"]);
   });
 });
 
@@ -85,12 +109,23 @@ describe("appendMember", () => {
 });
 
 describe("lemmaParts", () => {
-  it("marks whole words equal to the member's lemma", () => {
-    expect(lemmaParts("pǎt gèetde", "gèetde")).toEqual([
-      { text: "pǎt", member: false },
-      { text: " ", member: false },
-      { text: "gèetde", member: true },
+  it("marks the member's run of words, with the spaces inside it", () => {
+    expect(lemmaParts("ŋíttā húm", { start: 0, end: 1 })).toEqual([
+      { text: "ŋíttā", member: true },
+      { text: " húm", member: false },
     ]);
-    expect(lemmaParts("pǎtpǎt gèetde", "pǎt").some((p) => p.member)).toBe(false);
+    expect(lemmaParts("wá tjī fěem", { start: 0, end: 2 })).toEqual([
+      { text: "wá tjī", member: true },
+      { text: " fěem", member: false },
+    ]);
+    expect(lemmaParts("a b c", { start: 1, end: 2 })).toEqual([
+      { text: "a ", member: false },
+      { text: "b", member: true },
+      { text: " c", member: false },
+    ]);
+  });
+
+  it("marks nothing without a run", () => {
+    expect(lemmaParts("pǎt gèetde", undefined)).toEqual([{ text: "pǎt gèetde", member: false }]);
   });
 });

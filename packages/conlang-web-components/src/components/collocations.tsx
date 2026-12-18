@@ -1,18 +1,27 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
-import { inLemmaOrder, lemmaParts } from "../site/collocations";
-import { useData } from "../site/context";
+import { CollocationMember } from "../apiTypes";
+import { findMember, FormLookup, inLemmaOrder, lemmaParts } from "../site/collocations";
+import { useData, useSite } from "../site/context";
 import { WordLink } from "../site/display";
 import { shortMeaning } from "../site/links";
 import { Entry } from "../site/types";
 
+/** The site's reverse lookup, which finds members written inflected in a collocation's lemma. */
+export function useFormLookup(): FormLookup {
+  const { entries } = useData();
+  const { lookup } = useSite().useReverseLookup(entries);
+  return (form) => lookup(form).entries;
+}
+
 /** A collocation as its member's page lists it: the lemma, with the member's words in bold, and its meanings. */
-export function CollocationLine({ collocation, member }: { collocation: Entry; member: Pick<Entry, "lemma"> }) {
+export function CollocationLine({ collocation, member }: { collocation: Entry; member: Entry }) {
+  const span = findMember(collocation.lemma, member.hash, useFormLookup());
   return <>
     <Link to={collocation.link}>
       <i>
-        {lemmaParts(collocation.lemma, member.lemma).map((p, i) => <Fragment key={i}>
+        {lemmaParts(collocation.lemma, span).map((p, i) => <Fragment key={i}>
           {p.member ? <b>{p.text}</b> : p.text}
         </Fragment>)}
       </i>
@@ -21,16 +30,19 @@ export function CollocationLine({ collocation, member }: { collocation: Entry; m
   </>;
 }
 
-/** A collocation's members, each with the meaning it uses. */
+/** A collocation's members, each with the meaning it uses, in the order its lemma has them. */
 export function CollocationMembers({ entry }: { entry: Entry }) {
+  const members = entry.stored.members ?? [];
+  return members.length === 0 ? null : <MemberList entry={entry} members={members} />;
+}
+
+function MemberList({ entry, members }: { entry: Entry; members: readonly CollocationMember[] }) {
   const { entries } = useData();
-  const members = (entry.stored.members ?? []).map((member) => ({
-    member,
-    word: entries.find((e) => e.hash === member.word),
-  }));
-  if (members.length === 0) return null;
+  const lookup = useFormLookup();
+  const resolved = members.map((member) => ({ member, word: entries.find((e) => e.hash === member.word) }));
+  const ordered = inLemmaOrder(resolved, (m) => findMember(entry.lemma, m.member.word, lookup));
   return <p className="collocation-members">
-    {inLemmaOrder(entry.lemma, members, (m) => m.word?.lemma).map(({ member, word }, i) => {
+    {ordered.map(({ member, word }, i) => {
       const meaning = word?.meanings.find((m) => m.hash === member.meaning);
       return <Fragment key={i}>
         {i > 0 && " + "}

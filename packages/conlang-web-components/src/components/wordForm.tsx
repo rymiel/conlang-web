@@ -3,7 +3,7 @@ import { Dispatch, Fragment, memo, PropsWithChildren, SetStateAction, useId } fr
 
 import { ApiWord, CollocationMember, WordLabels } from "../apiTypes";
 import { partName } from "../config";
-import { appendMember, isCollocation } from "../site/collocations";
+import { appendMember, findMember, isCollocation } from "../site/collocations";
 import { PartTitle, useData, useEntryPoint, usePartTitle, useSite } from "../site/context";
 import { groupedEntries } from "../site/conversions";
 import { StatusTags, WordLink, WordLinks } from "../site/display";
@@ -12,6 +12,7 @@ import { Descent, LANGUAGES } from "../site/languages";
 import { ancestryOf, descendancyOf, findAncestors } from "../site/lineage";
 import { Entry, LangConfigData, Site, WordFields } from "../site/types";
 import { uri } from "../util";
+import { useFormLookup } from "./collocations";
 import { FormRow } from "./formRow";
 import { NamedWord, RelatedWord } from "./lineage";
 import { RelatedWordField } from "./relatedWordField";
@@ -260,18 +261,29 @@ function LabelRows({ value, onChange }: { value: WordFields; onChange: (labels: 
  * A collocation's members: shown while the draft has any, or its part is one that collocations use. Adding one adds
  * its lemma to the end of the draft's.
  */
-function MemberRows({ value, onChange }: { value: WordFields; onChange: (patch: Partial<WordFields>) => void }) {
+function MemberRows(props: MemberRowsProps) {
   const { entries } = useData();
+  const { value } = props;
+  const shown = value.members !== undefined || entries.some((e) => e.part === value.part && isCollocation(e.stored));
+  return shown ? <MemberFields {...props} /> : null;
+}
+
+interface MemberRowsProps {
+  value: WordFields;
+  onChange: (patch: Partial<WordFields>) => void;
+}
+
+function MemberFields({ value, onChange }: MemberRowsProps) {
+  const { entries } = useData();
+  const lookup = useFormLookup();
   const id = useId();
   const members = value.members ?? [];
-  if (members.length === 0 && !entries.some((e) => e.part === value.part && isCollocation(e.stored))) return null;
   const set = (next: CollocationMember[]) => onChange({ members: next.length === 0 ? undefined : next });
   const add = (word: Entry) =>
     onChange({
       members: [...members, { word: word.hash, meaning: word.meanings[0]?.hash ?? "" }],
       lemma: appendMember(value.lemma, word.lemma),
     });
-  const words = value.lemma.split(" ");
 
   return <>
     {members.map((member, i) => {
@@ -307,7 +319,7 @@ function MemberRows({ value, onChange }: { value: WordFields; onChange: (patch: 
         {word !== undefined && !known && <FormWarning>
           {word.meanings.length === 0 ? "It has no meanings." : "Pick a meaning."}
         </FormWarning>}
-        {word !== undefined && value.lemma !== "" && !words.includes(word.lemma) && <FormWarning>
+        {word !== undefined && value.lemma !== "" && !findMember(value.lemma, word.hash, lookup) && <FormWarning>
           Not in the lemma.
         </FormWarning>}
       </Fragment>;

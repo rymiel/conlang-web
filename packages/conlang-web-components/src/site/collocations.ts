@@ -36,13 +36,32 @@ export function collocationPart(entries: readonly AnyEntry[]): string | undefine
   return best;
 }
 
-/** Items in the order their lemmas come in a collocation's lemma, those not in it last, in their own order. */
-export function inLemmaOrder<T>(lemma: string, items: readonly T[], lemmaOf: (item: T) => string | undefined): T[] {
+/** The entries a written form can be, such as through the site's reverse lookup. */
+export type FormLookup = (form: string) => readonly Pick<AnyEntry, "hash">[];
+
+/** A run of a lemma's words, from `start` up to `end`. */
+export interface WordSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Where a member is written in a collocation's lemma: the first run of whole words that `lookup` finds it in, the
+ * longest at each start, so a member with a multi-word lemma, or written inflected, is still found.
+ */
+export function findMember(lemma: string, member: string, lookup: FormLookup): WordSpan | undefined {
   const words = lemma.split(" ");
-  const position = (item: T) => {
-    const found = words.indexOf(lemmaOf(item) ?? "");
-    return found === -1 ? words.length : found;
-  };
+  for (let start = 0; start < words.length; start++) {
+    for (let end = words.length; end > start; end--) {
+      if (lookup(words.slice(start, end).join(" ")).some((e) => e.hash === member)) return { start, end };
+    }
+  }
+  return undefined;
+}
+
+/** Items in the order they're found in a collocation's lemma, those not in it last, in their own order. */
+export function inLemmaOrder<T>(items: readonly T[], span: (item: T) => WordSpan | undefined): T[] {
+  const position = (item: T) => span(item)?.start ?? Infinity;
   return [...items].sort((a, b) => position(a) - position(b));
 }
 
@@ -52,7 +71,18 @@ export function appendMember(lemma: string, member: string): string {
   return rest === "" ? member : `${rest} ${member}`;
 }
 
-/** The words of a collocation's lemma that are a member's lemma, for showing it in bold. */
-export function lemmaParts(lemma: string, member: string): { text: string; member: boolean }[] {
-  return lemma.split(/( )/).map((text) => ({ text, member: text === member }));
+/** A collocation's lemma in pieces, with the member's words, and the spaces between them, marked for bold. */
+export function lemmaParts(lemma: string, span: WordSpan | undefined): { text: string; member: boolean }[] {
+  const parts: { text: string; member: boolean }[] = [];
+  const add = (text: string, member: boolean) => {
+    const last = parts.at(-1);
+    if (last?.member === member) parts[parts.length - 1] = { text: last.text + text, member };
+    else parts.push({ text, member });
+  };
+  lemma.split(" ").forEach((word, i) => {
+    const member = span !== undefined && i >= span.start && i < span.end;
+    if (i > 0) add(" ", member && i > span!.start);
+    add(word, member);
+  });
+  return parts;
 }
