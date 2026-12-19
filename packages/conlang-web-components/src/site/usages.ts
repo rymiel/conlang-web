@@ -1,4 +1,5 @@
 import { ApiSection } from "../apiTypes";
+import { lemmaWords, NULL_SIGN, OPENING_PUNCTUATION, PUNCTUATION } from "../lang/word";
 import { cached } from "../util";
 import { useData, useSite } from "./context";
 import { parseWordLinks } from "./links";
@@ -44,8 +45,8 @@ export interface ExampleToken {
 
 const UNINDEXED_SECTIONS: ReadonlySet<string> = new Set([SectionTitle.TRANSLATION, SectionTitle.COORDINATE]);
 const SEGMENT_SEP = /([ =])/;
-const PUNCTUATION = /[“”()[\],?!.∅]/g;
-const LEADING_PUNCTUATION = /^[“([]*/;
+const PUNCTUATION_OR_NULL = new RegExp(`[${PUNCTUATION}${NULL_SIGN}]`, "g");
+const LEADING_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]*`);
 const INFIX = /<([^>]*)>/g;
 
 /** The index key of a word, or of one of its meanings when given. */
@@ -154,13 +155,14 @@ export function sharedRoots<E extends AnyEntry>(
 
 function wholeAndParts(token: string): string[] {
   const word = token.replaceAll("_", " ");
-  return word.includes(" ") ? [word, ...word.split(" ")] : [word];
+  const words = lemmaWords(word);
+  return words.length > 1 ? [word, ...words] : [word];
 }
 
 export function exampleTokens(source: string): ExampleToken[] {
   return source.split(SEGMENT_SEP).flatMap((segment, i) => {
     if (i % 2 === 1) return [];
-    const clean = segment.replaceAll("*", "").replaceAll("-", "").replace(PUNCTUATION, "");
+    const clean = segment.replaceAll("*", "").replaceAll("-", "").replace(PUNCTUATION_OR_NULL, "");
     const infixes = [...clean.matchAll(INFIX)].map((m) => m[1]);
     const words = [
       ...new Set([

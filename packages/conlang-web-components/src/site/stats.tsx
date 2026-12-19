@@ -2,18 +2,17 @@ import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
 import { Fragment, useMemo, useState } from "react";
 
 import { Flags } from "../lang/pipeline/run";
-import { phraseConvert } from "../lang/word";
+import { isMultiWord, phraseConvert } from "../lang/word";
 import { useData } from "./context";
 import { WordLink } from "./display";
 import { BasicWord, Entry, LangConfigData, LangData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
 export const MISSING_PART = "∅";
-const MULTI_WORD = /[\s_]/;
 
 /** The entries the lexicon's counts are made from: one per conversion group, without obsolete words or phrases. */
 export function lexiconEntries({ entries, conversions }: Pick<LangData, "entries" | "conversions">): Entry[] {
-  return entries.filter((e) => e.obsolete !== true && conversions.root(e) === e && !MULTI_WORD.test(e.lemma));
+  return entries.filter((e) => e.obsolete !== true && conversions.root(e) === e && !isMultiWord(e.lemma));
 }
 
 export function increment(m: Record<string, number>, k: string): Record<string, number> {

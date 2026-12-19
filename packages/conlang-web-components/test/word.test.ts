@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { hasLetter, phraseConvert, phraseWords, sentenceConvert, sentencePhrases } from "../src/lang/word";
+import {
+  hasLetter,
+  isMultiWord,
+  lemmaWords,
+  phraseConvert,
+  phraseWords,
+  sentenceConvert,
+  sentencePhrases,
+} from "../src/lang/word";
 
 const upper = (word: string) => word.toUpperCase();
 const tagged = (word: string) => `${word}˥`;
@@ -46,6 +54,19 @@ describe("phraseWords", () => {
   it("drops a word that is only hyphens", () => {
     expect(phraseWords("a - b")).toEqual(["a", "b"]);
   });
+
+  it("drops punctuation", () => {
+    expect(phraseWords("“(ab) cd”")).toEqual(["ab", "cd"]);
+  });
+});
+
+describe("lemmaWords", () => {
+  it("splits at spaces only, keeping each word as written", () => {
+    expect(lemmaWords("-rygà / -ygà")).toEqual(["-rygà", "/", "-ygà"]);
+    expect(lemmaWords("lem mǐt")).toEqual(["lem", "mǐt"]);
+    expect(isMultiWord("lem mǐt")).toBe(true);
+    expect(isMultiWord("-ka")).toBe(false);
+  });
 });
 
 describe("phraseConvert", () => {
@@ -67,7 +88,7 @@ describe("sentenceConvert", () => {
   });
 
   it("joins phrases with a minor prosodic break", () => {
-    expect(sentenceConvert("ab, cd? ef! gh", upper)).toBe("AB | CD | EF | GH");
+    expect(sentenceConvert("ab, cd? ef! gh: ij; kl", upper)).toBe("AB | CD | EF | GH | IJ | KL");
   });
 
   it("never converts an empty word", () => {

@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { NULL_SIGN, PUNCTUATION } from "../lang/word";
 import { useData, useSite } from "../site/context";
 import { uri } from "../util";
 import { Phonetic } from "./transcription";
@@ -8,9 +9,9 @@ import { Phonetic } from "./transcription";
 export type InterlinearLines = readonly [source: string, gloss: string, translation: string];
 
 const ABBR_SEP = /([-.()<>[\] ])/;
-const WORD_SEP = /([\u201c\u201d() \-,?!.])/;
+const WORD_SEP = new RegExp(`([${PUNCTUATION} -])`);
 /** A null morpheme or dropped word, shown only in the aligned source and gloss. */
-const NULL_SEGMENT = /=?\*?∅/g;
+const NULL_SEGMENT = new RegExp(`=?\\*?${NULL_SIGN}`, "g");
 
 export function Abbr({ children }: { children: string }): ReactNode {
   const { config } = useData();

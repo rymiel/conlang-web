@@ -1,3 +1,5 @@
+import { NULL_SIGN, PUNCTUATION } from "../lang/word";
+
 /** Gusein-Zade's "broken stick": the expected share of each rank in an inventory of n values. They sum to 1. */
 export function brokenStick(n: number): number[] {
   const shares: number[] = [];
@@ -31,7 +33,7 @@ export function shapeDistance(rows: readonly RankRow[]): number {
 }
 
 const CORPUS_SEPARATOR = /[\s=_<>-]+/;
-const CORPUS_PUNCTUATION = /[*“”()[\],?!.:;∅]/g;
+const CORPUS_PUNCTUATION = new RegExp(`[*${PUNCTUATION}${NULL_SIGN}]`, "g");
 
 /** The words of an interlinear source line, each morpheme of a compound, clitic or infixed form on its own. */
 export function corpusWords(source: string): string[] {

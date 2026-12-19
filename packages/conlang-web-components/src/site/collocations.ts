@@ -1,4 +1,5 @@
 import { AnyApiWord } from "../apiTypes";
+import { lemmaWords } from "../lang/word";
 import { AnyEntry } from "./types";
 
 export interface Collocations<E extends AnyEntry> {
@@ -50,7 +51,7 @@ export interface WordSpan {
  * longest at each start, so a member with a multi-word lemma, or written inflected, is still found.
  */
 export function findMember(lemma: string, member: string, lookup: FormLookup): WordSpan | undefined {
-  const words = lemma.split(" ");
+  const words = lemmaWords(lemma);
   for (let start = 0; start < words.length; start++) {
     for (let end = words.length; end > start; end--) {
       if (lookup(words.slice(start, end).join(" ")).some((e) => e.hash === member)) return { start, end };
@@ -79,7 +80,7 @@ export function lemmaParts(lemma: string, span: WordSpan | undefined): { text: s
     if (last?.member === member) parts[parts.length - 1] = { text: last.text + text, member };
     else parts.push({ text, member });
   };
-  lemma.split(" ").forEach((word, i) => {
+  lemmaWords(lemma).forEach((word, i) => {
     const member = span !== undefined && i >= span.start && i < span.end;
     if (i > 0) add(" ", member && i > span!.start);
     add(word, member);
