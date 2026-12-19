@@ -1,14 +1,20 @@
 import { Dialog, DialogBody, H4, HTMLTable } from "@blueprintjs/core";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
 import { Flags } from "../lang/pipeline/run";
 import { phraseConvert } from "../lang/word";
 import { useData } from "./context";
 import { WordLink } from "./display";
-import { BasicWord, Entry, LangConfigData, SlotValues } from "./types";
+import { BasicWord, Entry, LangConfigData, LangData, SlotValues } from "./types";
 
 const SYLLABLE_CHECK = "syllables";
 export const MISSING_PART = "∅";
+const MULTI_WORD = /[\s_]/;
+
+/** The entries the lexicon's counts are made from: one per conversion group, without obsolete words or phrases. */
+export function lexiconEntries({ entries, conversions }: Pick<LangData, "entries" | "conversions">): Entry[] {
+  return entries.filter((e) => e.obsolete !== true && conversions.root(e) === e && !MULTI_WORD.test(e.lemma));
+}
 
 export function increment(m: Record<string, number>, k: string): Record<string, number> {
   m[k] = (m[k] ?? 0) + 1;
@@ -132,14 +138,18 @@ export function MatchDialog({
   match,
   close,
   syllables,
+  entries: only,
   grouped = false,
 }: {
   match: SlotMatch | null;
   close: () => void;
   syllables: (word: BasicWord) => readonly SlotValues[];
+  /** The words to search, by default every entry. */
+  entries?: readonly Entry[];
   grouped?: boolean;
 }) {
-  const { entries } = useData();
+  const data = useData();
+  const entries = only ?? data.entries;
 
   if (match === null) return null;
 
@@ -168,8 +178,10 @@ export function syllableParts(config: LangConfigData): readonly string[] | null 
 export const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function SyllableSection() {
-  const { entries, config } = useData();
+  const data = useData();
+  const { config } = data;
   const [match, setMatch] = useState<SlotMatch | null>(null);
+  const entries = useMemo(() => lexiconEntries(data), [data]);
   const slots = syllableParts(config);
   if (slots === null) return null;
 
@@ -201,6 +213,6 @@ export function SyllableSection() {
         </HTMLTable>
       </div>;
     })}
-    <MatchDialog match={match} close={() => setMatch(null)} syllables={syllables} />
+    <MatchDialog match={match} close={() => setMatch(null)} syllables={syllables} entries={entries} />
   </div>;
 }

@@ -3,14 +3,20 @@ import { useMemo, useState } from "react";
 
 import { useData } from "../site/context";
 import { corpusWords, mergeCounts, RankRow, rankRows, shapeDistance } from "../site/frequency";
-import { capitalize, MISSING_PART, pipelineSyllables, syllableParts, wordSyllables } from "../site/stats";
+import {
+  capitalize,
+  lexiconEntries,
+  MISSING_PART,
+  pipelineSyllables,
+  syllableParts,
+  wordSyllables,
+} from "../site/stats";
 import { examplesOf } from "../site/translations";
 import { SlotValues } from "../site/types";
 
 type Source = "lexicon" | "noAffixes" | "corpus";
 
 const SMALL_SAMPLE = 500;
-const MULTI_WORD = /[\s_]/;
 const isAffix = (lemma: string) => lemma.startsWith("-") || lemma.endsWith("-");
 
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
@@ -168,7 +174,8 @@ function CategoryBlock({ category: { name, counts, parts, unknown = [] } }: { ca
 }
 
 export function FrequencySection() {
-  const { entries, config, conversions } = useData();
+  const data = useData();
+  const { entries, config } = data;
   const [source, setSource] = useState<Source>("lexicon");
   const parts = syllableParts(config);
 
@@ -187,15 +194,9 @@ export function FrequencySection() {
       );
     }
     const syllables = pipelineSyllables(config);
-    const words = entries.filter(
-      (e) =>
-        e.obsolete !== true &&
-        conversions.root(e) === e &&
-        !MULTI_WORD.test(e.lemma) &&
-        (source === "lexicon" || !isAffix(e.lemma)),
-    );
+    const words = lexiconEntries(data).filter((e) => source === "lexicon" || !isAffix(e.lemma));
     return tally(parts, words.flatMap(syllables));
-  }, [parts, source, config, corpus, entries, conversions]);
+  }, [parts, source, config, corpus, data]);
 
   const categories = useMemo((): Category[] => {
     if (parts === null) return [];
