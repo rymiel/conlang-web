@@ -126,7 +126,7 @@ export const SHARED_ROUTES: readonly RouteObject[] = [
     element: <UserOnly error>{privatePage("GeneratePage")}</UserOnly>,
   },
   {
-    path: "/config",
+    path: "/config/:key?",
     handle: { title: "Config" } satisfies RouteHandle,
     element: <UserOnly error>{privatePage("ConfigPage")}</UserOnly>,
   },

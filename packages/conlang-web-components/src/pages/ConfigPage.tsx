@@ -16,12 +16,13 @@ import {
 } from "@blueprintjs/core";
 import { monoDarkTheme } from "@json-edit-react/themes";
 import { JsonEditor } from "json-edit-react";
-import { Fragment, KeyboardEvent, useId, useState } from "react";
-import { Link } from "react-router-dom";
+import { Fragment, KeyboardEvent, PropsWithChildren, useEffect, useId, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { ApiConfig } from "../apiTypes";
 import { Arrows } from "../components/arrange";
+import { CoordinatesEditor } from "../components/coordinatesEditor";
 import { DocsView } from "../components/docs";
+import { useDiscardGuard } from "../components/editSession";
 import PendingFieldset from "../components/PendingFieldset";
 import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../config";
 import { DEFAULT_DOCS, DocsConfig } from "../lang/docs";
@@ -35,8 +36,10 @@ import {
 } from "../lang/generation";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
+import { DEFAULT_COORDINATES } from "../site/coordinates";
 import { Direction } from "../site/layout";
 import { showSuccess } from "../site/toast";
+import { uri } from "../util";
 
 interface EditorProps<T> {
   data: T;
@@ -268,24 +271,40 @@ function Editor(props: TopLevelEditor) {
       return <PipelinesEditor />;
     case "docs":
       return <DocsEditor {...configEntry(props, DEFAULT_DOCS)} />;
+    case "coordinates":
+      return <CoordinatesEditor {...configEntry(props, DEFAULT_COORDINATES)} />;
     default:
       return <DefaultEditor {...props} />;
   }
 }
 
-function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promise<void> }) {
-  const [key, setKey] = useState("");
-  const [data, setData] = useState<unknown>({});
+const KEYS = ["generation", "abbr", "parts", "pipelines", "docs", "stats", "labels", "coordinates"];
+
+function KeyContent({
+  configKey,
+  saved,
+  inspect,
+  raw,
+  children,
+}: PropsWithChildren<{
+  configKey: string;
+  saved: unknown;
+  inspect: boolean;
+  raw: boolean;
+}>) {
+  const [data, setData] = useState<unknown>(saved ?? {});
   const [loading, run] = useAction();
   const [errored, setErrored] = useState(false);
-  const [inspect, setInspect] = useState(false);
-  const [raw, setRaw] = useState(false);
   const { api } = useSite();
+  const { refresh } = useData();
+  const { setDirty, dialog } = useDiscardGuard();
+  const dirty = JSON.stringify(data) !== JSON.stringify(saved ?? {});
+  useEffect(() => setDirty(dirty ? `the ${configKey} config` : null), [dirty, configKey, setDirty]);
 
   const submit = () =>
     run(async () => {
       try {
-        await api.lang<string>(`/config/${key}`, "POST", JSON.stringify(data));
+        await api.lang<string>(`/config/${configKey}`, "POST", JSON.stringify(data));
       } catch (err) {
         setErrored(true);
         throw err;
@@ -295,49 +314,50 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
       await refresh();
     });
 
-  return <div className="config-page">
-    <PendingFieldset pending={loading}>
-      <ControlGroup className="fit-width fill-height">
-        <HTMLSelect
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            setData(value in config ? config[value] : {});
-            setKey(value);
-          }}
-          defaultValue=""
-        >
-          <option value="">Key</option>
-          <option value="generation">generation</option>
-          <option value="abbr">abbr</option>
-          <option value="parts">parts</option>
-          <option value="pipelines">pipelines</option>
-          <option value="docs">docs</option>
-          <option value="stats">stats</option>
-          <option value="labels">labels</option>
-          <option value="coordinates">coordinates</option>
-        </HTMLSelect>
-        <Switch label="Inspect mode" onChange={(e) => setInspect(e.currentTarget.checked)} />
-        <Switch label="Raw edit mode" onChange={(e) => setRaw(e.currentTarget.checked)} />
-        {key !== "" && inspect === false && <Button
-          intent={errored ? "danger" : "primary"}
-          loading={loading}
-          icon={errored ? "cross" : undefined}
-          text={errored ? undefined : "Submit"}
-          onClick={submit}
-        />}
-      </ControlGroup>
-      <Divider />
-      {key !== "" && inspect === false && raw === false && <Editor editorKey={key} data={data} setData={setData} />}
-      {key !== "" && inspect === false && raw === true && <DefaultEditor data={data} setData={setData} />}
-      {key !== "" && inspect === true && <Pre>{JSON.stringify(data, null, 2)}</Pre>}
-    </PendingFieldset>
-  </div>;
+  return <PendingFieldset pending={loading}>
+    <ControlGroup className="fit-width fill-height">
+      {children}
+      {inspect === false && <Button
+        intent={errored ? "danger" : "primary"}
+        loading={loading}
+        icon={errored ? "cross" : undefined}
+        text={errored ? undefined : "Submit"}
+        onClick={submit}
+      />}
+    </ControlGroup>
+    <Divider />
+    {inspect === false && raw === false && <Editor editorKey={configKey} data={data} setData={setData} />}
+    {inspect === false && raw === true && <DefaultEditor data={data} setData={setData} />}
+    {inspect === true && <Pre>{JSON.stringify(data, null, 2)}</Pre>}
+    {dialog}
+  </PendingFieldset>;
 }
 
 export default function ConfigPage() {
-  const { config: lang, refresh } = useData();
+  const { config } = useData();
+  const { key = "" } = useParams();
+  const navigate = useNavigate();
+  const [inspect, setInspect] = useState(false);
+  const [raw, setRaw] = useState(false);
 
-  return <div className="page-content">
-    <Content config={lang.config} refresh={refresh} />
+  const toolbar = <>
+    <HTMLSelect value={key} onChange={(e) => navigate(uri`/config/${e.currentTarget.value}`)}>
+      <option value="">Key</option>
+      {KEYS.map((k) => <option key={k} value={k}>
+        {k}
+      </option>)}
+    </HTMLSelect>
+    <Switch label="Inspect mode" checked={inspect} onChange={(e) => setInspect(e.currentTarget.checked)} />
+    <Switch label="Raw edit mode" checked={raw} onChange={(e) => setRaw(e.currentTarget.checked)} />
+  </>;
+
+  return <div className="page-content config-page">
+    {key === "" ? (
+      <ControlGroup className="fit-width fill-height">{toolbar}</ControlGroup>
+    ) : (
+      <KeyContent key={key} configKey={key} saved={config.config[key]} inspect={inspect} raw={raw}>
+        {toolbar}
+      </KeyContent>
+    )}
   </div>;
 }

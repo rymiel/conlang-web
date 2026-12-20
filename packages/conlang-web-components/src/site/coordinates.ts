@@ -8,14 +8,14 @@ export interface CoordinateSet {
   readonly glosses: boolean;
 }
 
-interface CoordinateConfig {
+export interface CoordinateConfig {
   readonly [name: string]: {
     readonly members?: readonly string[];
     readonly glosses?: boolean;
-  }
+  };
 }
 
-const DEFAULT_COORDINATES: CoordinateConfig = {};
+export const DEFAULT_COORDINATES: CoordinateConfig = {};
 
 export function loadCoordinates(config: unknown): readonly CoordinateSet[] {
   const coordinates = configOrEmpty(config, DEFAULT_COORDINATES);

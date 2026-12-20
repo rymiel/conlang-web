@@ -6,6 +6,7 @@ import { ApiSection, clientFields } from "../apiTypes";
 import { ArrangeForm } from "../components/arrange";
 import { AnchorButton } from "../components/button";
 import { CollocationLine } from "../components/collocations";
+import { CoordinateTerms } from "../components/coordinates";
 import {
   AddButton,
   BlockForm,
@@ -33,6 +34,7 @@ import { canSaveWord, WordForm, wordFormKeys } from "../components/wordForm";
 import { MeaningText, SectionContent, WordPageHeader } from "../components/wordView";
 import { collocationPart } from "../site/collocations";
 import { useData, usePartTitle, useSite } from "../site/context";
+import { setsOf } from "../site/coordinates";
 import { PartTitleText, StatusTags } from "../site/display";
 import { meaningLabelProblems, wordLabelProblems } from "../site/labels";
 import { allSections, sectionKind, SectionTitle } from "../site/sections";
@@ -258,6 +260,26 @@ function AddCollocation({ entry, meaning }: { entry: Entry; meaning: Meaning }) 
   />;
 }
 
+function CoordinateBlock({ entry }: { entry: Entry }) {
+  const { config } = useData();
+  const navigate = useNavigate();
+  if (setsOf(config.coordinates, entry.hash).length === 0) return null;
+  return <div className="edit-block">
+    <Button
+      className="edit-block-button"
+      icon="edit"
+      variant="minimal"
+      intent="primary"
+      title="Edit in config"
+      aria-label="Edit in config"
+      onClick={() => navigate(uri`/config/coordinates?word=${entry.hash}`)}
+    />
+    <div className="edit-block-view">
+      <CoordinateTerms entry={entry} />
+    </div>
+  </div>;
+}
+
 function MeaningItem({ entry, meaning, index }: { entry: Entry; meaning: Meaning; index: number }) {
   const { config, collocations } = useData();
   const problems = meaningLabelProblems(config.labels, entry, meaning.prefix);
@@ -374,6 +396,8 @@ function DeleteEntry({ entry }: { entry: Entry }) {
 function EditPageContent({ entry }: { entry: Entry }) {
   const { open, openBlock, close } = useEditSession();
   const adding = useAdding();
+  const addingWordSection = adding !== null && adding.to === entry.hash && adding.kind !== "meaning";
+  const navigate = useNavigate();
   const [arrival] = useState(open);
 
   useEffect(() => {
@@ -404,7 +428,12 @@ function EditPageContent({ entry }: { entry: Entry }) {
         <Meanings entry={entry} />
         <div className="edit-group">
           {entry.sections.map((s) => <SectionBlock key={s.hash} entry={entry} section={s} />)}
+          <CoordinateBlock entry={entry} />
           <AddSection entry={entry} to={entry.hash} />
+          {!addingWordSection && <AddButton
+            text="Coordinate terms"
+            onClick={() => navigate(uri`/config/coordinates?word=${entry.hash}`)}
+          />}
         </div>
       </>
     )}

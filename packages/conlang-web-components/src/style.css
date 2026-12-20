@@ -2,6 +2,7 @@
 @import "@blueprintjs/select/lib/css/blueprint-select.css" layer(blueprint);
 @import "./components/interlinear.css";
 @import "./pages/ConfigPage.css";
+@import "./components/coordinatesEditor.css";
 @import "./components/richText.css";
 @import "./pages/PipelinesPage.css";
 @import "./components/pipeline/shared.css";

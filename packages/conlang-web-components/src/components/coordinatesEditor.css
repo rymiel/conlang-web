@@ -1,0 +1,43 @@
+.coordinates-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.coordinate-set-header,
+.coordinate-set-footer,
+.coordinate-members li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coordinate-set-header .pipeline-name {
+  flex: 1;
+}
+
+.coordinate-set-header .bp6-switch {
+  margin: 0;
+}
+
+.coordinate-members {
+  margin-block: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.coordinate-index {
+  min-width: 3ch;
+  text-align: end;
+  color: var(--bp-typography-color-muted);
+}
+
+.coordinate-member-actions {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+.coordinate-meaning {
+  color: var(--bp-typography-color-muted);
+}
