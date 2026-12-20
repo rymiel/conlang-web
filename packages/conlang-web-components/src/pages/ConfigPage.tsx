@@ -10,7 +10,7 @@ import {
   Pre,
   Section,
   SectionCard,
-  Switch,
+  SegmentedControl,
   TagInput,
   TextArea,
 } from "@blueprintjs/core";
@@ -279,18 +279,17 @@ function Editor(props: TopLevelEditor) {
 }
 
 const KEYS = ["generation", "abbr", "parts", "pipelines", "docs", "stats", "labels", "coordinates"];
+type Mode = "edit" | "inspect" | "raw";
 
 function KeyContent({
   configKey,
   saved,
-  inspect,
-  raw,
+  mode,
   children,
 }: PropsWithChildren<{
   configKey: string;
   saved: unknown;
-  inspect: boolean;
-  raw: boolean;
+  mode: Mode;
 }>) {
   const [data, setData] = useState<unknown>(saved ?? {});
   const [loading, run] = useAction();
@@ -317,7 +316,7 @@ function KeyContent({
   return <PendingFieldset pending={loading}>
     <ControlGroup className="fit-width fill-height">
       {children}
-      {inspect === false && <Button
+      {mode !== "inspect" && <Button
         intent={errored ? "danger" : "primary"}
         loading={loading}
         icon={errored ? "cross" : undefined}
@@ -326,9 +325,9 @@ function KeyContent({
       />}
     </ControlGroup>
     <Divider />
-    {inspect === false && raw === false && <Editor editorKey={configKey} data={data} setData={setData} />}
-    {inspect === false && raw === true && <DefaultEditor data={data} setData={setData} />}
-    {inspect === true && <Pre>{JSON.stringify(data, null, 2)}</Pre>}
+    {mode === "edit" && <Editor editorKey={configKey} data={data} setData={setData} />}
+    {mode === "raw" && <DefaultEditor data={data} setData={setData} />}
+    {mode === "inspect" && <Pre>{JSON.stringify(data, null, 2)}</Pre>}
     {dialog}
   </PendingFieldset>;
 }
@@ -337,8 +336,7 @@ export default function ConfigPage() {
   const { config } = useData();
   const { key = "" } = useParams();
   const navigate = useNavigate();
-  const [inspect, setInspect] = useState(false);
-  const [raw, setRaw] = useState(false);
+  const [mode, setMode] = useState<Mode>("edit");
 
   const toolbar = <>
     <HTMLSelect value={key} onChange={(e) => navigate(uri`/config/${e.currentTarget.value}`)}>
@@ -347,15 +345,23 @@ export default function ConfigPage() {
         {k}
       </option>)}
     </HTMLSelect>
-    <Switch label="Inspect mode" checked={inspect} onChange={(e) => setInspect(e.currentTarget.checked)} />
-    <Switch label="Raw edit mode" checked={raw} onChange={(e) => setRaw(e.currentTarget.checked)} />
+    <SegmentedControl
+      size="small"
+      options={[
+        { label: "Edit", value: "edit" },
+        { label: "Inspect", value: "inspect" },
+        { label: "Raw", value: "raw" },
+      ]}
+      value={mode}
+      onValueChange={(m) => setMode(m as Mode)}
+    />
   </>;
 
   return <div className="page-content config-page">
     {key === "" ? (
       <ControlGroup className="fit-width fill-height">{toolbar}</ControlGroup>
     ) : (
-      <KeyContent key={key} configKey={key} saved={config.config[key]} inspect={inspect} raw={raw}>
+      <KeyContent key={key} configKey={key} saved={config.config[key]} mode={mode}>
         {toolbar}
       </KeyContent>
     )}
