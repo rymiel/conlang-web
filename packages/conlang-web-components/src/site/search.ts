@@ -2,6 +2,7 @@ import { type WordLabels } from "../apiTypes";
 import { type KeyValue } from "../config";
 import { type PipelineSet } from "../lang/pipeline/set";
 import { cached } from "../util";
+import { setsOf } from "./coordinates";
 import { type LabelGroup } from "./labels";
 import { parseQuery, type QueryTerm } from "./searchQuery";
 import { SectionTitle } from "./sections";
@@ -385,10 +386,13 @@ function labelKeywords<E extends KeywordEntry>(
     }));
 }
 
+/** Sections the site builds itself rather than stores, which `has:` matches as if they were stored. */
+export type GeneratedSections<E> = Partial<Record<SectionTitle, (entry: E) => boolean>>;
+
 export function standardKeywords<E extends KeywordEntry>(
   entries: readonly E[],
   parts: KeyValue,
-  origin?: (entry: E) => boolean,
+  generated: GeneratedSections<E> = {},
   labels: readonly LabelGroup[] = [],
 ): SearchKeyword<E>[] {
   const partKeys = [...new Set([...Object.keys(parts), ...entries.map((e) => e.part)])];
@@ -421,7 +425,7 @@ export function standardKeywords<E extends KeywordEntry>(
             (e: E) =>
               e.sections.some((s) => s.title === title) ||
               e.meanings.some((m) => m.sections.some((s) => s.title === title)) ||
-              (title === SectionTitle.ETYMOLOGY && origin !== undefined && origin(e)),
+              generated[title]?.(e) === true,
           ]),
         ),
         prefix: (e: E) => e.meanings.some((m) => !!m.prefix),
@@ -644,13 +648,17 @@ export function search<E>(prepare: () => PreparedSearch<E>, query: string, optio
 }
 
 /** A language's keywords: the standard ones, then `extra`. */
-export function languageKeywords<E extends KeywordEntry>(
+export function languageKeywords<E extends KeywordEntry & { readonly hash: string }>(
   entries: readonly E[],
-  { parts, labels }: Pick<LangConfigData, "parts" | "labels">,
+  { parts, labels, coordinates }: Pick<LangConfigData, "parts" | "labels" | "coordinates">,
   extra: readonly SearchKeyword<E>[] = [],
   origin?: (entry: E) => boolean,
 ): SearchKeywords<E> {
-  return searchKeywords([...standardKeywords(entries, parts, origin, labels), ...extra]);
+  const generated: GeneratedSections<E> = {
+    [SectionTitle.ETYMOLOGY]: origin,
+    [SectionTitle.COORDINATE]: (e: E) => setsOf(coordinates, e.hash).length > 0,
+  };
+  return searchKeywords([...standardKeywords(entries, parts, generated, labels), ...extra]);
 }
 
 // Keyed by the entries alone, so it outlives a reload of only the related data: that changes only value keywords.

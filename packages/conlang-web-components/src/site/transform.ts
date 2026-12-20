@@ -8,6 +8,7 @@ import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { sentenceConvert } from "../lang/word";
 import { uri } from "../util";
+import { loadCoordinates } from "./coordinates";
 import { DEFAULT_STATS } from "./frequency";
 import { labelClass, loadLabels } from "./labels";
 import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
@@ -46,6 +47,7 @@ export function createTransformConfig(
     const abbreviations = configOrEmpty(config.abbr, DEFAULT_KEY_VALUE);
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const labels = loadLabels(config.labels);
+    const coordinates = loadCoordinates(config.coordinates);
     const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
     const stats = configOrEmpty(config.stats, DEFAULT_STATS);
     const pipelines = loadPipelines(config.pipelines);
@@ -67,6 +69,7 @@ export function createTransformConfig(
       abbreviations,
       parts,
       labels,
+      coordinates,
       docs,
       stats,
       pipelines,

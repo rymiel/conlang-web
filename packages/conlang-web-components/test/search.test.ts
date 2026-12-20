@@ -295,7 +295,7 @@ describe("search", () => {
     });
 
     it("matches a generated etymology as has:etymology", () => {
-      const keywords = searchKeywords(standardKeywords(entries, {}, (e) => e.lemma === "tak"));
+      const keywords = searchKeywords(standardKeywords(entries, {}, { etymology: (e) => e.lemma === "tak" }));
       const found = search(() => prepareSearch(entries, keywords), "has:etymology", {
         folds: [],
         keywords,

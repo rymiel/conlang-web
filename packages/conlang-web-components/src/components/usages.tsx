@@ -1,7 +1,9 @@
 import { Callout, H4, Icon, IconSize } from "@blueprintjs/core";
+import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useData, useSite } from "../site/context";
+import { setsOf } from "../site/coordinates";
 import { WordLinks } from "../site/display";
 import { Entry } from "../site/types";
 import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
@@ -34,18 +36,29 @@ export function DerivedTerms({ entry }: { entry: Entry }) {
 export function LinkWarning({ entry, meaning }: { entry: Entry; meaning?: string }) {
   const { id } = useSite();
   const index = useLinkIndex();
-  const { collocations } = useData();
+  const { collocations, config } = useData();
   const linkers = [
     ...mentionsOf(index, id, entry, meaning).map((m) => m.entry),
     ...collocations.of(entry.hash, meaning),
   ];
   const linking = [...new Map(linkers.map((e) => [e.hash, e])).values()];
+  const sets = meaning === undefined ? setsOf(config.coordinates, entry.hash) : [];
   const docs = index.docs.has(linkKey(id, entry.hash, meaning));
-  if (linking.length === 0 && !docs) return null;
+  const sources: ReactNode[] = [
+    ...(linking.length > 0 ? [<WordLinks key="words" entries={linking} />] : []),
+    ...sets.map((set) => <Fragment key={set.name}>
+      the coordinate set <i>{set.name}</i>
+    </Fragment>),
+    ...(docs ? ["the grammar docs"] : []),
+  ];
+  if (sources.length === 0) return null;
   return <Callout intent="warning" compact>
-    Linked from <WordLinks entries={linking} />
-    {docs && (linking.length > 0 ? " and the grammar docs" : "the grammar docs")}. Deleting this{" "}
-    {meaning === undefined ? "entry" : "meaning"} leaves missing links there.{" "}
+    Linked from{" "}
+    {sources.map((source, i) => <Fragment key={i}>
+      {i > 0 && (i === sources.length - 1 ? " and " : ", ")}
+      {source}
+    </Fragment>)}
+    . Deleting this {meaning === undefined ? "entry" : "meaning"} leaves missing links there.{" "}
     <Link to={uri`/usages/${entry.hash}`}>All usages</Link>
   </Callout>;
 }

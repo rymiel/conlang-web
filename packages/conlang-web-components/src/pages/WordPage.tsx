@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 
 import { AnchorButton } from "../components/button";
 import { CollocationLine, CollocationMembers } from "../components/collocations";
+import { CoordinateTerms } from "../components/coordinates";
 import { Descendants, Origin, RelatedTerms } from "../components/lineage";
 import { DerivedTerms } from "../components/usages";
 import UserOnly from "../components/UserOnly";
@@ -67,6 +68,7 @@ function WordPageContent({
     </ol>
     {etymology === undefined && <Origin entry={entry} heading={<SectionHeading kind={ETYMOLOGY_SECTION} />} />}
     {entry.sections.map((s) => <SectionContent key={s.hash} entry={entry} section={s} origin={s === etymology} />)}
+    <CoordinateTerms entry={entry} />
     <DerivedTerms entry={entry} />
     <RelatedTerms entry={entry} />
     <Descendants entry={entry} />

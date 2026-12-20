@@ -31,11 +31,7 @@ function entry(
 describe("indexLinks", () => {
   const root = entry("root");
   const compound = entry("compound", [section("s1", "etymology", "From [root] + [root(-x)] + [other]")]);
-  const meaning = entry(
-    "meaning",
-    [section("s5", "coordinate", "[root]")],
-    [[section("s2", "usage", "[root]"), section("s3", "translation", "[root]")]],
-  );
+  const meaning = entry("meaning", [], [[section("s2", "usage", "[root]"), section("s3", "translation", "[root]")]]);
   const own = entry("own", [section("s4", "usage", "[own] and [solerian:root] and [fengrim:root]")]);
   const picked = entry("picked", [section("s6", "etymology", "From [root#m2] + [root!]")]);
   const index = indexLinks([root, compound, meaning, own, picked], "See [root].", "solerian");

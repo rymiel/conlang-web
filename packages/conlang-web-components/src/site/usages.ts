@@ -43,7 +43,7 @@ export interface ExampleToken {
   readonly words: readonly string[];
 }
 
-const UNINDEXED_SECTIONS: ReadonlySet<string> = new Set([SectionTitle.TRANSLATION, SectionTitle.COORDINATE]);
+const UNINDEXED_SECTIONS: ReadonlySet<string> = new Set([SectionTitle.TRANSLATION]);
 const SEGMENT_SEP = /([ =])/;
 const PUNCTUATION_OR_NULL = new RegExp(`[${PUNCTUATION}${NULL_SIGN}]`, "g");
 const LEADING_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]*`);

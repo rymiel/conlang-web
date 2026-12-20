@@ -314,6 +314,7 @@ function Content({ config, refresh }: { config: ApiConfig; refresh: () => Promis
           <option value="docs">docs</option>
           <option value="stats">stats</option>
           <option value="labels">labels</option>
+          <option value="coordinates">coordinates</option>
         </HTMLSelect>
         <Switch label="Inspect mode" onChange={(e) => setInspect(e.currentTarget.checked)} />
         <Switch label="Raw edit mode" onChange={(e) => setRaw(e.currentTarget.checked)} />

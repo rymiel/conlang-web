@@ -3,16 +3,18 @@ import { Fragment, Suspense } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { CollocationLine } from "../components/collocations";
+import { CoordinateLine } from "../components/coordinates";
 import { TranslationGloss } from "../components/gloss";
 import { InterlinearLines, parseInterlinear } from "../components/interlinear";
 import { RichText } from "../components/richText";
 import { SectionHeading } from "../components/wordView";
 import { partName } from "../config";
 import { useData, useSite } from "../site/context";
+import { setsOf } from "../site/coordinates";
 import { WordLink } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { useRelated } from "../site/related";
-import { SIMPLE_SECTIONS } from "../site/sections";
+import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
 import {
   ExampleUsage,
@@ -23,6 +25,8 @@ import {
   useExampleIndex,
   useLinkIndex,
 } from "../site/usages";
+
+const COORDINATE_SECTION = sectionKind(SectionTitle.COORDINATE)!;
 
 function markedExample({ section, segments }: ExampleUsage): InterlinearLines {
   const [source, gloss, translation] = parseInterlinear(section.content);
@@ -85,6 +89,7 @@ function Usages({ entry }: { entry: Entry }) {
   const examples = useExampleIndex().get(entry.hash) ?? [];
   const mentions = mentionsOf(links, id, entry);
   const collocations = index.of(entry.hash);
+  const sets = setsOf(config.coordinates, entry.hash);
   const docs = links.docs.has(linkKey(id, entry.hash));
   const groups = SIMPLE_SECTIONS.map((kind) => ({
     kind,
@@ -95,10 +100,11 @@ function Usages({ entry }: { entry: Entry }) {
     <H2>
       Usages of <WordLink entry={entry} /> ({partName(config.parts, entry.part)})
     </H2>
-    {examples.length === 0 && collocations.length === 0 && groups.length === 0 && !docs && <NonIdealState
-      icon="search"
-      title={`No usages in ${language}`}
-    />}
+    {examples.length === 0 &&
+      collocations.length === 0 &&
+      sets.length === 0 &&
+      groups.length === 0 &&
+      !docs && <NonIdealState icon="search" title={`No usages in ${language}`} />}
     {examples.length > 0 && <>
       <H4>
         Examples <Icon icon="label" size={IconSize.LARGE} />
@@ -112,6 +118,14 @@ function Usages({ entry }: { entry: Entry }) {
       <ul>
         {collocations.map((c) => <li key={c.hash}>
           <CollocationLine collocation={c} member={entry} />
+        </li>)}
+      </ul>
+    </>}
+    {sets.length > 0 && <>
+      <SectionHeading kind={COORDINATE_SECTION} />
+      <ul>
+        {sets.map((set) => <li key={set.name}>
+          <CoordinateLine set={set} current={entry.hash} />
         </li>)}
       </ul>
     </>}

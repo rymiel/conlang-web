@@ -19,6 +19,7 @@ import { Flags } from "../lang/pipeline/run";
 import { PipelineSet, WordTransform } from "../lang/pipeline/set";
 import { type Collocations } from "./collocations";
 import { type Conversions } from "./conversions";
+import { type CoordinateSet } from "./coordinates";
 import { type StatsConfig } from "./frequency";
 import { type LabelGroup } from "./labels";
 import { LanguageId } from "./languages";
@@ -79,6 +80,7 @@ export interface LangConfigData {
   abbreviations: KeyValue;
   parts: KeyValue;
   labels: readonly LabelGroup[];
+  coordinates: readonly CoordinateSet[];
   docs: string;
   stats: StatsConfig;
   pipelines: PipelineSet;
