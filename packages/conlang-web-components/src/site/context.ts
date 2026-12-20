@@ -3,7 +3,7 @@ import { createContext, use, useContext, useMemo } from "react";
 import { partTitle } from "../config";
 import { lemmaWords } from "../lang/word";
 import { labelClass, wordLabelList, type Label, type LabelledWord } from "./labels";
-import { BasicWord, LangData, Site } from "./types";
+import { BasicWord, LangConfigData, LangData, Site } from "./types";
 
 export const DataContext = createContext<Promise<LangData> | null>(null);
 
@@ -60,15 +60,18 @@ export function usePartTitle(): PartTitle {
 }
 
 /** One of the site's entry points, run on each space-separated word of a lemma with its part's flags. */
+export function entryPoint(config: LangConfigData, name: string): (word: BasicWord) => string {
+  const transform = config.transform(name);
+  return ({ lemma, part }) => {
+    const flags = config.pipelines.partFlags(part);
+    return lemmaWords(lemma)
+      .map((word) => transform(word, flags))
+      .join(" ");
+  };
+}
+
+/** `entryPoint` with the site's config. */
 export function useEntryPoint(name: string): (word: BasicWord) => string {
   const { config } = useData();
-  return useMemo(() => {
-    const transform = config.transform(name);
-    return ({ lemma, part }) => {
-      const flags = config.pipelines.partFlags(part);
-      return lemmaWords(lemma)
-        .map((word) => transform(word, flags))
-        .join(" ");
-    };
-  }, [config, name]);
+  return useMemo(() => entryPoint(config, name), [config, name]);
 }

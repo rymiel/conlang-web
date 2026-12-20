@@ -12,12 +12,14 @@ import { nameCheck, Named, NewName, renameKey, withoutKey } from "../components/
 import { PipelineEditor } from "../components/pipeline/source";
 import { FlagsBar, TryPanel } from "../components/pipeline/trace";
 import { configOrEmpty } from "../config";
+import { GenerationInstance } from "../lang/generation";
 import { DEFAULT_PIPELINES, PIPELINE_NAME, PipelinesConfig } from "../lang/pipeline/config";
 import { entryPoints } from "../lang/pipeline/preview";
 import { Flags } from "../lang/pipeline/run";
 import { PipelineSet } from "../lang/pipeline/set";
 import { useAction } from "../site/action";
 import { useData, useSite } from "../site/context";
+import { generatedSample } from "../site/generate";
 import { showSuccess } from "../site/toast";
 import { Entry, PipelineInputs } from "../site/types";
 import { plural, sameFields, uri } from "../util";
@@ -52,12 +54,25 @@ function sameConfig(a: Config, b: Config): boolean {
   );
 }
 
-function buildDefaultPipelineInputs(entries: readonly Entry[]): PipelineInputs {
+const GENERATED_SAMPLE = 200;
+
+function buildDefaultPipelineInputs(entries: readonly Entry[], generation: GenerationInstance): PipelineInputs {
   return {
     dictionary: {
       name: "Dictionary",
       get: () => entries.map((e) => ({ key: e.hash, text: e.lemma, entry: e })),
     },
+    ...(!generation.empty && {
+      generated: {
+        name: "Generated",
+        get: () =>
+          generatedSample(generation, GENERATED_SAMPLE).map((w) => ({
+            key: w,
+            text: w,
+            entry: { lemma: w, part: "" },
+          })),
+      },
+    }),
   };
 }
 
@@ -109,7 +124,8 @@ function Content({ saved }: { saved: Config }) {
   const [flags, setFlags] = useState<Flags>({});
   const [tryPart, setTryPart] = useState("");
   const id = useId();
-  const [pageInput, setPageInput] = useState<string>("dictionary");
+  /** The chosen Results input, or `null` for the default: generated words for `generate`, else the dictionary. */
+  const [pageInput, setPageInput] = useState<string | null>(null);
   const [chosenCallers, setChosenCallers] = useState<Named<string | null>>({});
   const [resultsOnly, setResultsOnly] = useState(false);
   const [saving, runSave] = useAction();
@@ -166,11 +182,14 @@ function Content({ saved }: { saved: Config }) {
   const pipelineInputs = useMemo(
     () => ({
       ...sitePipelineInputs,
-      ...buildDefaultPipelineInputs(entries),
+      ...buildDefaultPipelineInputs(entries, config.generation),
     }),
-    [entries, sitePipelineInputs],
+    [entries, config.generation, sitePipelineInputs],
   );
-  const rowInputs = useMemo(() => pipelineInputs[pageInput].get(), [pageInput, pipelineInputs]);
+  const shownInput =
+    pageInput ??
+    ((current === "generate" || caller === "generate") && "generated" in pipelineInputs ? "generated" : "dictionary");
+  const rowInputs = useMemo(() => pipelineInputs[shownInput].get(), [shownInput, pipelineInputs]);
   const runnable = current !== null && previewSet.errors.length === 0 && previewSet.has(current);
   const blocked =
     current !== null && !runnable && set.errors.length > 0
@@ -371,7 +390,7 @@ function Content({ saved }: { saved: Config }) {
                 <FormGroup inline label="Input" labelFor={`${id}-input`} className="pipeline-page-input">
                   <HTMLSelect
                     id={`${id}-input`}
-                    value={pageInput}
+                    value={shownInput}
                     onChange={(e) => setPageInput(e.currentTarget.value)}
                   >
                     {Object.entries(pipelineInputs).map(([value, { name }]) => <option key={value} value={value}>

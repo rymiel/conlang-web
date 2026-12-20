@@ -59,7 +59,10 @@ export class GenerationInstance {
     this.#config = config;
   }
 
-  // TODO: special syllables at boundaries?
+  /** Whether the config has no syllable structure, so every word is empty. */
+  public get empty(): boolean {
+    return this.#config.structure.length === 0;
+  }
 
   #makeSyllable(): string {
     return this.#config.structure.map((part) => resolve(this.#config.parts[part], this.#config.groups)).join("");

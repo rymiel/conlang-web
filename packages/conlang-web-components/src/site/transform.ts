@@ -13,8 +13,8 @@ import { DEFAULT_STATS } from "./frequency";
 import { labelClass, loadLabels } from "./labels";
 import { BasicWord, DerivedFields, LangConfigData, Meaning, Site } from "./types";
 
-/** The pipelines cwc runs by name, in every site. */
-export const KNOWN_PIPELINES = ["phonemic", "phonetic"] as const;
+/** The pipelines cwc runs by name, in every site. `generate` turns the generator's output into a lemma. */
+export const KNOWN_PIPELINES = ["phonemic", "phonetic", "generate"] as const;
 
 /** No-op pipelines for when there are load errors. */
 const NO_PIPELINES = new PipelineSet(DEFAULT_PIPELINES);
