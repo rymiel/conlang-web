@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useData, usePartTitle, useSite } from "../site/context";
 import { StatusIcons } from "../site/display";
-import { SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { COORDINATE_KIND, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry, Meaning } from "../site/types";
 import { plural } from "../util";
 import { AnchorButton } from "./button";
@@ -27,7 +27,14 @@ function Meanings({ meanings }: { meanings: readonly Meaning[] }) {
   });
 }
 
-function EnglishCell({ entry, origin }: { entry: Entry; origin: boolean }) {
+interface Generated {
+  /** Whether the word page generates an Etymology (`hasOrigin`). */
+  origin: boolean;
+  /** Whether the word is in a coordinate set. */
+  inSet: boolean;
+}
+
+function EnglishCell({ entry, origin, inSet }: { entry: Entry } & Generated) {
   return <span>
     <span className="dictionary-icons dictionary-icons-before">
       <StatusIcons entry={entry} />
@@ -43,6 +50,7 @@ function EnglishCell({ entry, origin }: { entry: Entry; origin: boolean }) {
           <Icon icon={k.icon} intent={k.intent} key={k.title} title={`has ${k.name.toLowerCase()}`} />
         ) : undefined,
       )}
+      {inSet && <Icon icon={COORDINATE_KIND.icon} title="has coordinate terms" />}
     </span>
   </span>;
 }
@@ -85,7 +93,7 @@ function useRowClick() {
   );
 }
 
-function DictionaryRow({ entry, origin }: { entry: Entry; origin: boolean }) {
+function DictionaryRow({ entry, origin, inSet }: { entry: Entry } & Generated) {
   return <tr>
     <td>
       <a href={entry.link} className="dictionary-row-link">
@@ -94,7 +102,7 @@ function DictionaryRow({ entry, origin }: { entry: Entry; origin: boolean }) {
     </td>
     <td>
       <a href={entry.link} className="dictionary-row-link">
-        <EnglishCell entry={entry} origin={origin} />
+        <EnglishCell entry={entry} origin={origin} inSet={inSet} />
       </a>
     </td>
     <td>
@@ -136,12 +144,17 @@ export function DictionaryList() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const deferredQuery = useDeferredValue(query);
-  const { entries, search, keywords, hasOrigin } = useData();
+  const { entries, search, keywords, hasOrigin, config } = useData();
 
-  const rows = useMemo(
-    () => new Map(entries.map((e) => [e.hash, <DictionaryRow key={e.hash} entry={e} origin={hasOrigin(e)} />])),
-    [entries, hasOrigin],
-  );
+  const rows = useMemo(() => {
+    const inSet = new Set(config.coordinates.flatMap((set) => set.members));
+    return new Map(
+      entries.map((e) => [
+        e.hash,
+        <DictionaryRow key={e.hash} entry={e} origin={hasOrigin(e)} inSet={inSet.has(e.hash)} />,
+      ]),
+    );
+  }, [entries, hasOrigin, config]);
   const onRowClick = useRowClick();
   const browse = useMemo(
     () => <HTMLTable className="dictionary-table" compact striped interactive onClick={onRowClick}>

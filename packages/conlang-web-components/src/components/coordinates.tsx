@@ -4,11 +4,9 @@ import { useData } from "../site/context";
 import { CoordinateSet, setsOf } from "../site/coordinates";
 import { WordLink } from "../site/display";
 import { shortMeaning } from "../site/links";
-import { sectionKind, SectionTitle } from "../site/sections";
+import { COORDINATE_KIND } from "../site/sections";
 import { Entry } from "../site/types";
 import { SectionHeading } from "./wordView";
-
-const COORDINATE_SECTION = sectionKind(SectionTitle.COORDINATE)!;
 
 /** A set's caption and its members, with `current` bold and unlinked. */
 export function CoordinateLine({ set, current }: { set: CoordinateSet; current: string }) {
@@ -40,7 +38,7 @@ export function CoordinateTerms({ entry }: { entry: Entry }) {
   const sets = setsOf(config.coordinates, entry.hash);
   if (sets.length === 0) return null;
   return <>
-    <SectionHeading kind={COORDINATE_SECTION} />
+    <SectionHeading kind={COORDINATE_KIND} />
     {sets.map((set) => <p key={set.name}>
       <CoordinateLine set={set} current={entry.hash} />
     </p>)}

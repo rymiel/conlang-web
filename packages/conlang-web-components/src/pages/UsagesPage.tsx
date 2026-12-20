@@ -14,7 +14,7 @@ import { setsOf } from "../site/coordinates";
 import { WordLink } from "../site/display";
 import { LanguageId, LANGUAGES } from "../site/languages";
 import { useRelated } from "../site/related";
-import { sectionKind, SectionTitle, SIMPLE_SECTIONS } from "../site/sections";
+import { COORDINATE_KIND, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
 import {
   ExampleUsage,
@@ -25,8 +25,6 @@ import {
   useExampleIndex,
   useLinkIndex,
 } from "../site/usages";
-
-const COORDINATE_SECTION = sectionKind(SectionTitle.COORDINATE)!;
 
 function markedExample({ section, segments }: ExampleUsage): InterlinearLines {
   const [source, gloss, translation] = parseInterlinear(section.content);
@@ -122,7 +120,7 @@ function Usages({ entry }: { entry: Entry }) {
       </ul>
     </>}
     {sets.length > 0 && <>
-      <SectionHeading kind={COORDINATE_SECTION} />
+      <SectionHeading kind={COORDINATE_KIND} />
       <ul>
         {sets.map((set) => <li key={set.name}>
           <CoordinateLine set={set} current={entry.hash} />

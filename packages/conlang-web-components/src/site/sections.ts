@@ -5,7 +5,7 @@ export enum SectionTitle {
   USAGE = "usage",
   ETYMOLOGY = "etymology",
   INSTEAD = "instead",
-  COORDINATE = "coordinate",
+  COORDINATE = "coordinate", // not stored
 }
 
 export interface SectionKind {
@@ -20,8 +20,13 @@ export const SECTION_KINDS: readonly SectionKind[] = [
   { title: SectionTitle.USAGE, name: "Usage note", icon: "info-sign" },
   { title: SectionTitle.ETYMOLOGY, name: "Etymology", icon: "book" },
   { title: SectionTitle.INSTEAD, name: "Use instead", icon: "flow-end", intent: "danger" },
-  { title: SectionTitle.COORDINATE, name: "Coordinate terms", icon: "compass" },
 ];
+
+export const COORDINATE_KIND: SectionKind = {
+  title: SectionTitle.COORDINATE,
+  name: "Coordinate terms",
+  icon: "compass",
+};
 
 /** The kinds shown as a heading and rich text, which is all but translations. */
 export const SIMPLE_SECTIONS = SECTION_KINDS.filter((k) => k.title !== SectionTitle.TRANSLATION);
