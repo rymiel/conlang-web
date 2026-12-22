@@ -14,10 +14,7 @@ export interface Mention<E extends AnyEntry = Entry> {
   readonly section: ApiSection;
 }
 
-export interface LinkIndex<E extends AnyEntry = Entry> {
-  readonly sections: ReadonlyMap<string, readonly Mention<E>[]>;
-  readonly docs: ReadonlySet<string>;
-}
+export type LinkIndex<E extends AnyEntry = Entry> = ReadonlyMap<string, readonly Mention<E>[]>;
 
 export interface Derivation<E extends AnyEntry = Entry> {
   readonly entry: E;
@@ -50,7 +47,7 @@ const LEADING_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]*`);
 const INFIX = /<([^>]*)>/g;
 
 /** The index key of a word, or of one of its meanings when given. */
-export function linkKey(language: string, hash: string, meaning?: string): string {
+function linkKey(language: string, hash: string, meaning?: string): string {
   return meaning === undefined ? `${language}:${hash}` : `${language}:${hash}#${meaning}`;
 }
 
@@ -63,15 +60,15 @@ function linkKeys(text: string, language: string): Set<string> {
   return keys;
 }
 
-export function indexLinks<E extends AnyEntry>(entries: readonly E[], docs: string, language: string): LinkIndex<E> {
-  const sections = new Map<string, Mention<E>[]>();
+export function indexLinks<E extends AnyEntry>(entries: readonly E[], language: string): LinkIndex<E> {
+  const index = new Map<string, Mention<E>[]>();
   const add = (entry: E, meaning: number | undefined, section: ApiSection) => {
     if (UNINDEXED_SECTIONS.has(section.title)) return;
     for (const key of linkKeys(section.content, language)) {
-      let mentions = sections.get(key);
+      let mentions = index.get(key);
       if (mentions === undefined) {
         mentions = [];
-        sections.set(key, mentions);
+        index.set(key, mentions);
       }
       mentions.push({ entry, meaning, section });
     }
@@ -80,7 +77,7 @@ export function indexLinks<E extends AnyEntry>(entries: readonly E[], docs: stri
     entry.meanings.forEach((m, i) => m.sections.forEach((s) => add(entry, i + 1, s)));
     entry.sections.forEach((s) => add(entry, undefined, s));
   }
-  return { sections, docs: linkKeys(docs, language) };
+  return index;
 }
 
 export function mentionsOf<E extends AnyEntry>(
@@ -89,7 +86,7 @@ export function mentionsOf<E extends AnyEntry>(
   entry: Pick<AnyEntry, "hash">,
   meaning?: string,
 ): readonly Mention<E>[] {
-  const mentions = index.sections.get(linkKey(language, entry.hash, meaning)) ?? [];
+  const mentions = index.get(linkKey(language, entry.hash, meaning)) ?? [];
   return mentions.filter((m) => m.entry.hash !== entry.hash);
 }
 
@@ -227,13 +224,13 @@ const relatedLinkCache = new WeakMap<readonly AnyEntry[], LinkIndex<AnyEntry>>()
 const exampleCache = new WeakMap<readonly Entry[], ExampleIndex>();
 
 export function relatedLinkIndex(related: RelatedLanguage): LinkIndex<AnyEntry> {
-  return cached(relatedLinkCache, related.entries, () => indexLinks(related.entries, related.config.docs, related.id));
+  return cached(relatedLinkCache, related.entries, () => indexLinks(related.entries, related.id));
 }
 
 export function useLinkIndex(): LinkIndex {
-  const { entries, config } = useData();
+  const { entries } = useData();
   const { id } = useSite();
-  return cached(linkCache, entries, () => indexLinks(entries, config.docs, id));
+  return cached(linkCache, entries, () => indexLinks(entries, id));
 }
 
 export function useExampleIndex(): ExampleIndex {

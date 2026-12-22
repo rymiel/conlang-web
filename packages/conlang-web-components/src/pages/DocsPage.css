@@ -1,0 +1,6 @@
+.docs-pdf {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - var(--header-height));
+  border: none;
+}

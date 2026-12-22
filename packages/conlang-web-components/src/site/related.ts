@@ -11,7 +11,7 @@ import { showError } from "./toast";
 import { createTransformConfig, KNOWN_PIPELINES, transformEntries } from "./transform";
 import { AnyEntry, LangConfigData } from "./types";
 
-export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "docs" | "pipelines" | "phonemic" | "phonetic">;
+export type RelatedConfig = Pick<LangConfigData, "config" | "parts" | "pipelines" | "phonemic" | "phonetic">;
 
 export interface RelatedLanguage {
   readonly id: LanguageId;

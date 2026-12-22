@@ -81,6 +81,7 @@ export interface LangConfigData {
   parts: KeyValue;
   labels: readonly LabelGroup[];
   coordinates: readonly CoordinateSet[];
+  /** The URL of the grammar docs PDF, or empty. */
   docs: string;
   stats: StatsConfig;
   pipelines: PipelineSet;

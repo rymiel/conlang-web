@@ -1,12 +1,10 @@
-import { HTMLTable, Icon } from "@blueprintjs/core";
-import { type Element } from "hast";
-import { Code, Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
+import { Icon } from "@blueprintjs/core";
+import { Literal, PhrasingContent, RootContent, type Root as RemarkRoot } from "mdast";
 import { findAndReplace } from "mdast-util-find-and-replace";
-import { defaultHandlers, Handlers } from "mdast-util-to-hast";
-import { ComponentType, Suspense, use, useId } from "react";
+import { Handlers } from "mdast-util-to-hast";
+import { Suspense, use } from "react";
 import Markdown, { Components } from "react-markdown";
 import { Link } from "react-router-dom";
-import remarkGfm from "remark-gfm";
 import { type Plugin } from "unified";
 
 import { useData, useSite } from "../site/context";
@@ -14,7 +12,6 @@ import { displayLemma, LanguageId, LANGUAGES } from "../site/languages";
 import { hideEscapes, linkMeaning, parseWordLinks, readWordLink, showEscapes, WORD_LINK } from "../site/links";
 import { loadRelated } from "../site/related";
 import { Entry } from "../site/types";
-import { GlossEmbed } from "./gloss";
 
 interface Missing extends Literal {
   type: "missing";
@@ -27,15 +24,6 @@ declare module "mdast" {
   interface PhrasingContentMap {
     missing: Missing;
   }
-}
-
-const GLOSS_FENCE = "gloss";
-
-function glossHashes(value: string): string[] {
-  return value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
 }
 
 const SITE_ORIGINS = new Set(Object.values(LANGUAGES).map((language) => new URL(language.url).origin));
@@ -64,18 +52,6 @@ function restoreEscapes(node: RemarkRoot | RootContent) {
   if ("title" in node && node.title) node.title = showEscapes(node.title);
   if ("alt" in node && node.alt) node.alt = showEscapes(node.alt);
   if ("children" in node) node.children.forEach(restoreEscapes);
-}
-
-function markRowHeaders(node: RemarkRoot | RootContent) {
-  if (node.type === "table") {
-    const [head, ...body] = node.children;
-    if (head?.children[0]?.children.length === 0) {
-      for (const cell of body.map((row) => row.children[0])) {
-        if (cell) cell.data = { ...cell.data, hName: "th", hProperties: { scope: "row" } };
-      }
-    }
-  }
-  if ("children" in node) node.children.forEach(markRowHeaders);
 }
 
 interface RemarkPluginOptions {
@@ -115,20 +91,10 @@ const remarkPlugin: Plugin<[RemarkPluginOptions], RemarkRoot> = function ({ on, 
       },
     ]);
     restoreEscapes(tree);
-    markRowHeaders(tree);
   };
 };
 
-const toHastHandlers = (language: LanguageId): Handlers => ({
-  code(state, node: Code) {
-    if (node.lang !== GLOSS_FENCE) return defaultHandlers.code(state, node);
-    return glossHashes(node.value).map((hash): Element => ({
-      type: "element",
-      tagName: "gloss",
-      properties: { dataHash: hash, dataLanguage: language },
-      children: [],
-    }));
-  },
+const toHastHandlers: Handlers = {
   missing(_state, node: Missing) {
     return {
       type: "element",
@@ -144,23 +110,9 @@ const toHastHandlers = (language: LanguageId): Handlers => ({
       ],
     };
   },
-});
+};
 
-interface GlossProps {
-  "data-hash": string;
-  "data-language": LanguageId;
-}
-
-const components: Components & { gloss: ComponentType<GlossProps> } = {
-  gloss: function glossComponentHandler(props) {
-    return <GlossEmbed hash={props["data-hash"]} language={props["data-language"]} />;
-  },
-  table: function tableComponentHandler(props) {
-    const { node, ...rest } = props;
-    return <div className="rich-table">
-      <HTMLTable {...rest} />
-    </div>;
-  },
+const components: Components = {
   a: function aComponentHandler(props) {
     const { node, href, children, ...rest } = props;
     if (href) {
@@ -195,7 +147,6 @@ interface RichTextProps {
 function RichTextContent({ text, on, language }: RichTextProps) {
   const { id } = useSite();
   const { entries, related } = useData();
-  const prefix = useId();
   const base = language ?? id;
   const escaped = hideEscapes(text);
   const dictionaries = new Map<LanguageId, readonly LinkTarget[]>([[id, entries]]);
@@ -205,11 +156,8 @@ function RichTextContent({ text, on, language }: RichTextProps) {
     dictionaries.set(linked, language?.entries ?? []);
   }
   return <Markdown
-    remarkPlugins={[
-      [remarkGfm, { singleTilde: false }],
-      [remarkPlugin, { on, base, dictionaries }],
-    ]}
-    remarkRehypeOptions={{ handlers: toHastHandlers(base), clobberPrefix: `${prefix}-` }}
+    remarkPlugins={[[remarkPlugin, { on, base, dictionaries }]]}
+    remarkRehypeOptions={{ handlers: toHastHandlers }}
     components={components}
   >
     {escaped}

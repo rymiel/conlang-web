@@ -1,5 +1,6 @@
 export interface DocsConfig {
-  content: string;
+  /** The URL of the grammar docs PDF. */
+  pdf: string;
 }
 
-export const DEFAULT_DOCS: DocsConfig = { content: "" };
+export const DEFAULT_DOCS: DocsConfig = { pdf: "" };

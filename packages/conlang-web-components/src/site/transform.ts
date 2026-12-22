@@ -48,7 +48,7 @@ export function createTransformConfig(
     const parts = configOrEmpty(config.parts, DEFAULT_KEY_VALUE);
     const labels = loadLabels(config.labels);
     const coordinates = loadCoordinates(config.coordinates);
-    const docs = configOrEmpty(config.docs, DEFAULT_DOCS).content;
+    const docs = configOrEmpty(config.docs, DEFAULT_DOCS).pdf;
     const stats = configOrEmpty(config.stats, DEFAULT_STATS);
     const pipelines = loadPipelines(config.pipelines);
     const transforms = new Map(entryPoints.map((name) => [name, pipelines.transform(name)]));

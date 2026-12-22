@@ -1,10 +1,6 @@
-import { Tag } from "@blueprintjs/core";
 import { Link } from "react-router-dom";
 
 import { ApiSection } from "../apiTypes";
-import { useData, useSite } from "../site/context";
-import { LanguageId, LANGUAGES } from "../site/languages";
-import { findTranslation } from "../site/translations";
 import { Entry } from "../site/types";
 import { uri } from "../util";
 import { InterlinearGloss, InterlinearLines, parseInterlinear } from "./interlinear";
@@ -38,27 +34,4 @@ export function TranslationGloss({
     highlight={highlight}
     extra={links ? <TranslationLinks entry={entry} section={section} /> : undefined}
   />;
-}
-
-export function GlossEmbed({ hash, language }: { hash: string; language: LanguageId }) {
-  const { id } = useSite();
-  const { entries } = useData();
-
-  if (language !== id) {
-    const { name, url } = LANGUAGES[language];
-    return <p>
-      <a href={url + uri`/translations#${hash}`}>{name} example sentence</a>
-    </p>;
-  }
-
-  const translation = findTranslation(entries, hash);
-  if (translation === undefined) {
-    return <p>
-      <Tag size="large" intent="danger">
-        Unknown translation {hash}
-      </Tag>
-    </p>;
-  }
-
-  return <TranslationGloss entry={translation.entry} section={translation.section} highlight={false} />;
 }

@@ -23,8 +23,7 @@
     "json-edit-react": "^2.0.5",
     "mdast-util-find-and-replace": "^3.0.2",
     "mdast-util-to-hast": "^13.2.2",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "react-markdown": "^10.1.0"
   },
   "peerDependencies": {
     "@blueprintjs/core": "^6.23.0",

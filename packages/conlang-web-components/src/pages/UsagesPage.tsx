@@ -1,6 +1,6 @@
 import { Blockquote, H2, H4, Icon, IconSize, NonIdealState } from "@blueprintjs/core";
 import { Fragment, Suspense } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { CollocationLine } from "../components/collocations";
 import { CoordinateLine } from "../components/coordinates";
@@ -16,15 +16,7 @@ import { LanguageId, LANGUAGES } from "../site/languages";
 import { useRelated } from "../site/related";
 import { COORDINATE_KIND, SIMPLE_SECTIONS } from "../site/sections";
 import { Entry } from "../site/types";
-import {
-  ExampleUsage,
-  linkKey,
-  markSource,
-  mentionsOf,
-  relatedLinkIndex,
-  useExampleIndex,
-  useLinkIndex,
-} from "../site/usages";
+import { ExampleUsage, markSource, mentionsOf, relatedLinkIndex, useExampleIndex, useLinkIndex } from "../site/usages";
 
 function markedExample({ section, segments }: ExampleUsage): InterlinearLines {
   const [source, gloss, translation] = parseInterlinear(section.content);
@@ -51,8 +43,7 @@ function LanguageMentions({ language, entry }: { language: LanguageId; entry: En
   if (related === null) return null;
   const index = relatedLinkIndex(related);
   const mentions = mentionsOf(index, id, entry);
-  const docs = index.docs.has(linkKey(id, entry.hash));
-  if (mentions.length === 0 && !docs) return null;
+  if (mentions.length === 0) return null;
   return <>
     <H4>
       {related.language.name} <Icon icon="translate" size={IconSize.LARGE} />
@@ -65,9 +56,6 @@ function LanguageMentions({ language, entry }: { language: LanguageId; entry: En
           <RichText text={m.section.content} language={related.id} on={entry.hash} />
         </Blockquote>
       </li>)}
-      {docs && <li>
-        Mentioned in the <a href={`${related.language.url}/docs`}>{related.language.name} grammar docs</a>.
-      </li>}
     </ul>
   </>;
 }
@@ -88,7 +76,6 @@ function Usages({ entry }: { entry: Entry }) {
   const mentions = mentionsOf(links, id, entry);
   const collocations = index.of(entry.hash);
   const sets = setsOf(config.coordinates, entry.hash);
-  const docs = links.docs.has(linkKey(id, entry.hash));
   const groups = SIMPLE_SECTIONS.map((kind) => ({
     kind,
     found: mentions.filter((m) => m.section.title === kind.title),
@@ -98,11 +85,10 @@ function Usages({ entry }: { entry: Entry }) {
     <H2>
       Usages of <WordLink entry={entry} /> ({partName(config.parts, entry.part)})
     </H2>
-    {examples.length === 0 &&
-      collocations.length === 0 &&
-      sets.length === 0 &&
-      groups.length === 0 &&
-      !docs && <NonIdealState icon="search" title={`No usages in ${language}`} />}
+    {examples.length === 0 && collocations.length === 0 && sets.length === 0 && groups.length === 0 && <NonIdealState
+      icon="search"
+      title={`No usages in ${language}`}
+    />}
     {examples.length > 0 && <>
       <H4>
         Examples <Icon icon="label" size={IconSize.LARGE} />
@@ -139,14 +125,6 @@ function Usages({ entry }: { entry: Entry }) {
         </li>)}
       </ul>
     </Fragment>)}
-    {docs && <>
-      <H4>
-        Docs <Icon icon="manual" size={IconSize.LARGE} />
-      </H4>
-      <p>
-        Mentioned in the <Link to="/docs">grammar docs</Link>.
-      </p>
-    </>}
     <OtherLanguages entry={entry} />
   </>;
 }

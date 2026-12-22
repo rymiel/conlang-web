@@ -12,7 +12,6 @@ import {
   SectionCard,
   SegmentedControl,
   TagInput,
-  TextArea,
 } from "@blueprintjs/core";
 import { monoDarkTheme } from "@json-edit-react/themes";
 import { JsonEditor } from "json-edit-react";
@@ -21,7 +20,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Arrows } from "../components/arrange";
 import { CoordinatesEditor } from "../components/coordinatesEditor";
-import { DocsView } from "../components/docs";
 import { useDiscardGuard } from "../components/editSession";
 import PendingFieldset from "../components/PendingFieldset";
 import { configOrEmpty, DEFAULT_KEY_VALUE, KeyValue } from "../config";
@@ -247,12 +245,10 @@ function PipelinesEditor() {
   </>;
 }
 
-function DocsEditor(props: EditorProps<DocsConfig>) {
-  const { data, setData } = subField(props, "content");
-  return <div className="docs-editor">
-    <TextArea value={data} onChange={(e) => setData(e.currentTarget.value)} fill />
-    <DocsView text={data} className="docs-editor-preview" />
-  </div>;
+function DocsEditor({ data, setData }: EditorProps<DocsConfig>) {
+  return <FormGroup label="PDF URL" labelFor="docs-pdf">
+    <InputGroup id="docs-pdf" type="url" value={data.pdf} onValueChange={(pdf) => setData({ pdf })} fill />
+  </FormGroup>;
 }
 
 function Editor(props: TopLevelEditor) {

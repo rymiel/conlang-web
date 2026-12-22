@@ -158,23 +158,6 @@ function MeaningEditForm({ entry, existing, index }: { entry: Entry; existing?: 
   </BlockForm>;
 }
 
-/** Where a translation is embedded with a `gloss` fence */
-function useEmbeds(hash: string): string[] {
-  const { config, entries } = useData();
-  const places: string[] = [];
-  if (config.docs.includes(hash)) places.push("the grammar docs");
-  for (const entry of entries) {
-    if (allSections(entry).some((s) => s.hash !== hash && s.content.includes(hash))) places.push(entry.lemma);
-  }
-  return places;
-}
-
-function EmbedWarning({ hash }: { hash: string }) {
-  const places = useEmbeds(hash);
-  if (places.length === 0) return null;
-  return <p>It's embedded in {places.join(", ")}, which will show it as an unknown translation.</p>;
-}
-
 function SectionEditForm({
   entry,
   to,
@@ -214,7 +197,7 @@ function SectionEditForm({
     pending={remove.deleting}
   >
     {kind !== undefined ? (
-      <SectionForm value={draft} onChange={setDraft} on={entry.hash} hash={existing?.hash} />
+      <SectionForm value={draft} onChange={setDraft} on={entry.hash} />
     ) : (
       <UnknownSection title={title} content={draft.content} />
     )}
@@ -223,7 +206,6 @@ function SectionEditForm({
         Delete this {name}
         {title === SectionTitle.TRANSLATION && <>, “{draft.content.split("\n", 1)[0]}”</>}?
       </p>
-      {title === SectionTitle.TRANSLATION && <EmbedWarning hash={existing.hash} />}
     </ConfirmDelete>}
   </BlockForm>;
 }

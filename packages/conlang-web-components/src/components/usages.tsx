@@ -6,7 +6,7 @@ import { useData, useSite } from "../site/context";
 import { setsOf } from "../site/coordinates";
 import { WordLinks } from "../site/display";
 import { Entry } from "../site/types";
-import { Derivation, derivedTerms, linkKey, mentionsOf, useLinkIndex } from "../site/usages";
+import { Derivation, derivedTerms, mentionsOf, useLinkIndex } from "../site/usages";
 import { uri } from "../util";
 import { InlineDescendants, RelatedWord } from "./lineage";
 
@@ -43,13 +43,11 @@ export function LinkWarning({ entry, meaning }: { entry: Entry; meaning?: string
   ];
   const linking = [...new Map(linkers.map((e) => [e.hash, e])).values()];
   const sets = meaning === undefined ? setsOf(config.coordinates, entry.hash) : [];
-  const docs = index.docs.has(linkKey(id, entry.hash, meaning));
   const sources: ReactNode[] = [
     ...(linking.length > 0 ? [<WordLinks key="words" entries={linking} />] : []),
     ...sets.map((set) => <Fragment key={set.name}>
       the coordinate set <i>{set.name}</i>
     </Fragment>),
-    ...(docs ? ["the grammar docs"] : []),
   ];
   if (sources.length === 0) return null;
   return <Callout intent="warning" compact>

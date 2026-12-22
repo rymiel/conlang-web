@@ -34,7 +34,7 @@ describe("indexLinks", () => {
   const meaning = entry("meaning", [], [[section("s2", "usage", "[root]"), section("s3", "translation", "[root]")]]);
   const own = entry("own", [section("s4", "usage", "[own] and [solerian:root] and [fengrim:root]")]);
   const picked = entry("picked", [section("s6", "etymology", "From [root#m2] + [root!]")]);
-  const index = indexLinks([root, compound, meaning, own, picked], "See [root].", "solerian");
+  const index = indexLinks([root, compound, meaning, own, picked], "solerian");
 
   it("lists each linking section once, with its meaning number", () => {
     expect(mentionsOf(index, "solerian", root).map((m) => [m.entry.hash, m.meaning, m.section.hash])).toEqual([
@@ -57,10 +57,6 @@ describe("indexLinks", () => {
   it("leaves out the word's own sections", () => {
     expect(mentionsOf(index, "solerian", own)).toEqual([]);
   });
-
-  it("indexes the docs", () => {
-    expect([...index.docs]).toEqual(["solerian:root"]);
-  });
 });
 
 describe("derivedTerms", () => {
@@ -76,7 +72,7 @@ describe("derivedTerms", () => {
     entry("y", etymology("y", "From [x]")),
     entry("d", etymology("d", "From [root] + [fengrim:z] + [d] + [missing]")),
   ];
-  const index = indexLinks(words, "", "solerian");
+  const index = indexLinks(words, "solerian");
   const hashes = (found: readonly Entry[]) => found.map((e) => e.hash);
 
   it("follows etymologies through every level", () => {
@@ -102,7 +98,7 @@ describe("derivedTerms", () => {
 
   it("derives only from an etymology's first line", () => {
     const analogy = [entry("root"), entry("n", etymology("n", "From [a]\n\nBy analogy with [root]")), entry("a")];
-    const analogyIndex = indexLinks(analogy, "", "solerian");
+    const analogyIndex = indexLinks(analogy, "solerian");
     expect(etymologyLinks(analogy[1], "solerian")).toEqual(["a"]);
     expect(derivedTerms(analogyIndex, "solerian", entry("root"))).toEqual([]);
     expect(hashes(flattenDerivations(derivedTerms(analogyIndex, "solerian", entry("a"))))).toEqual(["n"]);

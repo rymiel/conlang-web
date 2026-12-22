@@ -83,8 +83,6 @@ interface SectionFormProps {
   onChange: Dispatch<SetStateAction<SectionFields>>;
   /** The word the section belongs to, unless it's unsaved. */
   on?: string;
-  /** The saved section's hash, for the docs embed. */
-  hash?: string;
   autoFocus?: boolean;
   /** Shows "Compound" in an etymology, which appends a word to it and calls this with the word. */
   onCompound?: (word: Entry) => void;
@@ -98,7 +96,7 @@ interface ContentFormProps {
 }
 
 /** Controlled form for a section. */
-export function SectionForm({ value, onChange, on, hash, autoFocus = true, onCompound }: SectionFormProps) {
+export function SectionForm({ value, onChange, on, autoFocus = true, onCompound }: SectionFormProps) {
   const kind = sectionKind(value.title);
   const setContent: Setter = (action) =>
     onChange((s) => ({ ...s, content: typeof action === "function" ? action(s.content) : action }));
@@ -107,7 +105,7 @@ export function SectionForm({ value, onChange, on, hash, autoFocus = true, onCom
   return <div className="section-form">
     {kind && <SectionHeading kind={kind} />}
     {value.title === SectionTitle.TRANSLATION ? (
-      <TranslationForm value={value.content} onChange={setContent} on={on} hash={hash} autoFocus={autoFocus} />
+      <TranslationForm value={value.content} onChange={setContent} on={on} autoFocus={autoFocus} />
     ) : (
       <TextForm
         value={value.content}
@@ -267,7 +265,7 @@ function LinkMeaning({ at: { link }, onChange }: { at: LinkAt; onChange: (link: 
 /** Prevents a click on a button from taking focus from the text area. */
 const keepFocus = (e: MouseEvent) => e.preventDefault();
 
-function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormProps & { hash?: string }) {
+function TranslationForm({ value, onChange, on, autoFocus }: ContentFormProps) {
   const lines = parseInterlinear(value);
   const tokens = splitTokens(lines[0], lines[1]);
   const [rawCursor, setCursor] = useState<TokenCursor>(null);
@@ -303,7 +301,7 @@ function TranslationForm({ value, onChange, on, hash, autoFocus }: ContentFormPr
     <InputGroup value={lines[1]} onValueChange={setLine(1)} placeholder="Gloss" aria-label="Gloss" />
     <InputGroup value={lines[2]} onValueChange={setLine(2)} placeholder="Translation" aria-label="Translation" />
     <div className="section-form-tools">
-      <CopyAs lines={lines} hash={hash} />
+      <CopyAs lines={lines} />
       <WordSelect onSelect={(entry) => edit(addWord(tokens, cursor, wordToken(entry, on)))}>
         <Button size="small" icon="add" text="Add word" />
       </WordSelect>
@@ -379,10 +377,6 @@ function interlinearToReddit(data: InterlinearLines): string {
   ].join("\n");
 }
 
-function interlinearToDocs(hash: string): string {
-  return "```gloss\n" + hash + "\n```\n";
-}
-
 async function copyToClipboard(content: string): Promise<void> {
   console.log("Trying to copy to clipboard", content);
   try {
@@ -394,19 +388,13 @@ async function copyToClipboard(content: string): Promise<void> {
   }
 }
 
-function CopyAs({ lines, hash }: { lines: InterlinearLines; hash?: string }) {
+function CopyAs({ lines }: { lines: InterlinearLines }) {
   return <Popover
     placement="bottom-start"
     content={
       <Menu>
         <MenuItem text="Obsidian gloss" onClick={() => void copyToClipboard(interlinearToObsidian(lines))} />
         <MenuItem text="Reddit markdown" onClick={() => void copyToClipboard(interlinearToReddit(lines))} />
-        <MenuItem
-          text="Docs embed"
-          label={hash === undefined ? "after saving" : undefined}
-          disabled={hash === undefined}
-          onClick={() => hash !== undefined && void copyToClipboard(interlinearToDocs(hash))}
-        />
       </Menu>
     }
     renderTarget={({ isOpen, ...targetProps }) => <Button
