@@ -6,7 +6,6 @@ import {
   joinTokens,
   moveToken,
   removeToken,
-  setToken,
   splitTokens,
   WordToken,
   wordToken,
@@ -178,17 +177,5 @@ describe("moveToken", () => {
   it("does nothing at the ends", () => {
     expect(moveToken(abc, 0, -1)).toEqual({ tokens: abc, cursor: 0 });
     expect(moveToken(abc, 2, 1)).toEqual({ tokens: abc, cursor: 2 });
-  });
-});
-
-describe("setToken", () => {
-  it("sets one half, with spaces as _", () => {
-    expect(lines(setToken(tokens("a b", "x y"), 1, "gloss", "go away"))).toEqual(["a b", "x go_away"]);
-  });
-
-  it("writes an emptied token as a double space", () => {
-    const emptied = setToken(setToken(tokens("a b c", "x y z"), 1, "source", ""), 1, "gloss", "");
-    expect(lines(emptied)).toEqual(["a  c", "x  z"]);
-    expect(splitTokens("a  c", "x  z")).toEqual(emptied);
   });
 });

@@ -26,12 +26,10 @@
 }
 
 /* The insertion point is after the current slice, so its right edge is marked. */
-.token-current,
-.token-current:hover {
+.token-strip > [aria-current="true"] {
   border-color: color-mix(in srgb, var(--bp-palette-blue-3) 60%, transparent);
   box-shadow: 2px 0 0 var(--bp-palette-blue-4);
   background-color: color-mix(in srgb, var(--bp-palette-blue-3) 12%, transparent);
-  cursor: default;
 }
 
 .token-start {
@@ -44,39 +42,18 @@
   );
 }
 
-.token-current:focus {
+/* Blueprint's focus ring would hide the marked edge after a click. */
+.token-strip > :focus:not(:focus-visible) {
   outline: none;
 }
 
-.token-current:focus-visible {
-  outline: 2px solid var(--bp-palette-blue-4);
-}
-
-/* The read-only half and the input must take the same space, so picking a slice doesn't reflow the strip. */
 .token-half {
-  display: block;
-  box-sizing: content-box;
-  min-width: 1.5em;
+  min-width: 2em;
   min-height: 1.4em;
-  margin: 0;
   padding: 0 3px;
-  border: 0;
   border-radius: 2px;
-  background: none;
-  color: inherit;
-  font: inherit;
   line-height: 1.4;
   white-space: pre;
-}
-
-input.token-half {
-  field-sizing: content;
-  width: auto;
-  background-color: rgba(0, 0, 0, 0.3);
-}
-
-input.token-half:focus {
-  outline: 1px solid var(--bp-palette-blue-4);
 }
 
 .token-half:first-child {

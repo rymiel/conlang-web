@@ -100,13 +100,3 @@ export function moveToken(tokens: readonly GlossToken[], index: number, by: -1 |
   [next[index], next[to]] = [next[to], next[index]];
   return { tokens: next, cursor: to };
 }
-
-/** Sets one half of a token. A space becomes `_`, since it would split only one line. */
-export function setToken(
-  tokens: readonly GlossToken[],
-  index: number,
-  half: keyof GlossToken,
-  value: string,
-): GlossToken[] {
-  return tokens.map((t, i) => (i === index ? { ...t, [half]: value.replaceAll(" ", "_") } : t));
-}

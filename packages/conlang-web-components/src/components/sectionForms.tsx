@@ -271,7 +271,7 @@ function TranslationForm({ value, onChange, on, autoFocus }: ContentFormProps) {
   const [rawCursor, setCursor] = useState<TokenCursor>(null);
   const cursor = typeof rawCursor === "number" && rawCursor >= tokens.length ? null : rawCursor;
 
-  // An edit of a whole line is one the strip can't express, so it stops following the current word.
+  // Typing in a line may shift tokens, so we can't keep track of the focused one.
   const setLine =
     (index: number): Setter =>
     (action) => {
@@ -289,7 +289,7 @@ function TranslationForm({ value, onChange, on, autoFocus }: ContentFormProps) {
   };
 
   return <>
-    <TokenStrip tokens={tokens} cursor={cursor} onCursor={setCursor} onEdit={edit} />
+    <TokenStrip tokens={tokens} cursor={cursor} onCursor={setCursor} />
     <InputGroup
       value={lines[0]}
       onValueChange={setLine(0)}
